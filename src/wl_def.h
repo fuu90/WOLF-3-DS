@@ -1028,7 +1028,10 @@ extern  objtype         *player;
 extern  unsigned        tics;
 extern  int             viewsize;
 extern  unsigned int    bindings[6][2];     // button choices: 0 Open, 1 Fire, 2 Strafe (left,right), 3 Turn (left,right), 4 Gyro hold, 5 Gyro switch
-extern  int             gyroSensIdx;
+extern  int             gyroSensIdx, cstickIdx;
+#define NUMDIM 5
+extern  const int       dimPct[NUMDIM];     // touch screen brightness choices (percent)
+extern  int             touchDimIdx;
 void    ResetBindings (void);
 extern  bool            wallAuto;          // WallPressing: Automatic
 extern  bool            wallSound;          // WallPressing: Sound
@@ -1038,6 +1041,7 @@ bool    StereoPausePresent (SDL_Surface *pic, int px, int py);
 extern  bool            barRedirect;        // true while the status bar is being drawn for the touch screen
 void    DrawBottomPrompts (SDL_Surface *ps);   // menu button prompts, drawn for the touch screen
 extern  bool            circleTurn;
+extern  bool            bottomRed;
 extern  bool            showFps, dynRes;
 #define NUMSPEEDS 6
 extern  const int       speedPct[NUMSPEEDS];

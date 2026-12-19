@@ -25,6 +25,8 @@ Based on [Wolf4SDL-3DS by hax0kartik](https://github.com/hax0kartik/wolf4sdl-3ds
 ### 🖥️ Looks and screens
 - 🕶️ **Simple stereo 3D.** Turn the 3D slider up and the gun, the status bar and the pause message pop out of the screen.
 - 📱 **Fullscreen mode with the status bar on the touch screen.** Health, ammo, face and weapons are shown on the bottom screen, so the top screen is all game.
+- 🔆 **Touch Screen Brightness** option in More Options (100% down to 20%).
+- 🔴 **The touch screen turns red when you die**, and stays black in menus.
 - 🔫 **Gun drawn above the status bar**, and a tidy pause message in the middle of the screen.
 - 🧹 **Cleaner menus.** Reordered main menu (Load, New, Save, End game first), a simpler Sound menu, and centred text and boxes.
 - 💾 **Save slots name themselves.** No more typing names.
@@ -36,6 +38,7 @@ Based on [Wolf4SDL-3DS by hax0kartik](https://github.com/hax0kartik/wolf4sdl-3ds
   - **X** = gyro while you hold it (default)
   - **Y** = gyro on/off switch (default)
   - Choose your own buttons and a **Gyro Sensitivity** (50% to 200%).
+- 🎯 **C-Stick support** (New 3DS): push left or right to turn, with its own **C-Stick Sensitivity**.
 - ⚙️ **Circle Pad choice:** Move + Turn, or Move + Strafe.
 - 🏃 **Strafe Speed and Turn Speed** options (50% to 200%).
 - 🔄 **Double-tap L or R** for an instant 180° turn. You can switch it off in More Options if you hit it by accident.
@@ -63,7 +66,7 @@ The light now reacts to what's happening. Each one has its own On/Off switch in 
 
 ### 🏷️ Home Menu
 - 🎬 **Custom 3D banner** with sound and a custom icon.
-- 🆔 App name "Wolf 3D", author "NukularKoffee", version 1.0.0.
+- 🆔 App name "Wolf 3D", author "NukularKoffee", version 1.1.0.
 
 ---
 

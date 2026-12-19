@@ -212,6 +212,8 @@ void ReadConfig(void)
                     bindings[5][0] = gk[1];
                 }
                 if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) gyroSensIdx = ct;
+                if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) cstickIdx = ct;
+                if (read(file,&ct,1) == 1 && ct < NUMDIM) touchDimIdx = ct;
             }
         }
 
@@ -370,6 +372,10 @@ void WriteConfig(void)
         unsigned int gk[2] = { bindings[4][0], bindings[5][0] };
         write(file,gk,sizeof(gk));
         ct = gyroSensIdx;
+        write(file,&ct,1);
+        ct = cstickIdx;
+        write(file,&ct,1);
+        ct = touchDimIdx;
         write(file,&ct,1);
 
         close(file);

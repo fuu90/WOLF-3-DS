@@ -1622,19 +1622,14 @@ static void StereoPresent (float s)
         {
             const byte *srow = base + (statusY + ry) * bp;
             byte *row = stat + ry * W;
-            memcpy (row, srow, W);
+            // the whole bar (blue and teal together) moves as one picture: one plane
             for (int x = 0; x < W; x++)
-                if (cls[srow[x]] != 1)
-                {
-                    const int nx = x + sign * dteal;
-                    if (nx >= 0 && nx < W) row[nx] = srow[x];
-                }
-            for (int x = 0; x < W; x++)
-                if (cls[srow[x]] == 1)
-                {
-                    const int nx = x + sign * dblue;
-                    if (nx >= 0 && nx < W) row[nx] = srow[x];
-                }
+            {
+                int sx = x - sign * dteal;
+                if (sx < 0) sx = 0;
+                if (sx >= W) sx = W - 1;
+                row[x] = srow[sx];
+            }
         }
 
         for (int x = 0; x < W; x++)

@@ -378,6 +378,21 @@ static void MenuBottomScreen (SDL_Surface *src)
 void VL_PresentBuffer (SDL_Surface *src)
 {
     // Touch screen in menus (red background + prompts) is switched off while we hunt the submenu crash
+    // in menus the touch screen is plain black (never the in-game status bar), once per menu visit
+    if(menuStereo && bottomDirty && !menuBottomPreview)
+    {
+        VL_BottomSingleBuffer();
+        u8 *bfb = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+        if(bfb)
+        {
+            const GSPGPU_FramebufferFormat bf = gfxGetScreenFormat(GFX_BOTTOM);
+            const int bb = bf == GSP_RGBA8_OES ? 4 : bf == GSP_BGR8_OES ? 3 : 2;
+            memset(bfb, 0, 240 * 320 * bb);
+            gfxFlushBuffers();
+        }
+        bottomDirty = false;
+    }
+
     const bool menuBottomEnabled = false;
     if(menuBottomEnabled && menuStereo)
         MenuBottomScreen(src);

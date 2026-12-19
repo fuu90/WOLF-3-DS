@@ -948,6 +948,7 @@ void DrawPlayScreen (void)
 bool barRedirect = false;
 static SDL_Surface *barSurf = NULL;
 bool bottomDirty = false;               // the touch screen holds something we drew (clear it when done)
+bool bottomRed = false;                 // the player died: touch screen is red
 bool menuBottomPreview = false;         // Change View menu at max fullscreen: show the touch screen layout
 static SDL_Surface *botSurf = NULL;
 
@@ -984,6 +985,28 @@ void DrawBottomBar (void)
     }
 
     SDL_SetColors (barSurf, screenBuffer->format->palette->colors, 0, 256);
+
+    // the player died: the whole touch screen turns red (same red as the fade on the top screen)
+    if (bottomRed)
+    {
+        SDL_Color rc = screenBuffer->format->palette->colors[4];
+        rc.r = rc.r * dimPct[touchDimIdx] / 100;
+        rc.g = rc.g * dimPct[touchDimIdx] / 100;
+        rc.b = rc.b * dimPct[touchDimIdx] / 100;
+        for (int i = 0; i < 240 * 320; i++)
+        {
+            u8 *p = fb + bpp * i;
+            if (bpp == 4)      { p[0] = 255; p[1] = rc.b; p[2] = rc.g; p[3] = rc.r; }
+            else if (bpp == 3) { p[0] = rc.b; p[1] = rc.g; p[2] = rc.r; }
+            else
+            {
+                const u16 v = ((rc.r >> 3) << 11) | ((rc.g >> 2) << 5) | (rc.b >> 3);
+                p[0] = v & 255; p[1] = v >> 8;
+            }
+        }
+        gfxFlushBuffers ();
+        return;
+    }
 
     // tapping a weapon in the right-hand column switches to it
     if (hidKeysHeld () & KEY_TOUCH)
@@ -1099,6 +1122,9 @@ void DrawBottomBar (void)
         const SDL_Color &c = pal[i];
         const bool teal = c.g > c.r + 30 && c.b > c.r + 30 && c.g * 100 >= c.b * 55;
         tpal[i] = teal ? pal[bg] : c;
+        tpal[i].r = tpal[i].r * dimPct[touchDimIdx] / 100;      // touch screen brightness
+        tpal[i].g = tpal[i].g * dimPct[touchDimIdx] / 100;
+        tpal[i].b = tpal[i].b * dimPct[touchDimIdx] / 100;
     }
 
     for (int y = 0; y < 240; y++)
@@ -1422,6 +1448,8 @@ void Died (void)
 
     gamestate.weapon = (weapontype) -1;                     // take away weapon
     SD_PlaySound (PLAYERDEATHSND);
+    bottomRed = true;                                       // touch screen turns red too
+    DrawBottomBar ();
 
     //
     // swing around to face attacker

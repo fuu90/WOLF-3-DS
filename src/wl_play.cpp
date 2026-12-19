@@ -403,12 +403,15 @@ bool circleTurn = true;   // Controls menu: circle pad moves + turns (true) or o
 unsigned int bindings[6][2] = { { KEY_B, 0 }, { KEY_A, 0 }, { KEY_L, KEY_R }, { KEY_DLEFT, KEY_DRIGHT },
                                 { KEY_X, 0 }, { KEY_Y, 0 } };
 int gyroSensIdx = 2;        // Controls menu: gyro sensitivity (100%)
+int cstickIdx = 2;          // Controls menu: C-Stick sensitivity (100%)
+const int dimPct[NUMDIM] = { 100, 80, 60, 40, 20 };     // More Options: touch screen brightness
+int touchDimIdx = 0;
 static bool gyroSwitched = false;   // the on / off switch state
 
 void ResetBindings (void)
 {
     circleTurn = true;
-    strafeSpeedIdx = turnSpeedIdx = gyroSensIdx = 2;
+    strafeSpeedIdx = turnSpeedIdx = gyroSensIdx = cstickIdx = 2;
     gyroSwitched = false;
     bindings[4][0] = KEY_X;  bindings[4][1] = 0;
     bindings[5][0] = KEY_Y;  bindings[5][1] = 0;
@@ -626,6 +629,24 @@ void PollControls (void)
         cy = (0-(cpos.dy)) >> 2;
 	else 
         cy = 0;
+
+    // C-Stick (New 3DS): left / right turns
+    {
+        static bool irTried = false, irOk = false;
+        if (!irTried)
+        {
+            irTried = true;
+            irOk = R_SUCCEEDED (irrstInit ());
+        }
+        if (irOk)
+        {
+            irrstScanInput ();
+            circlePosition cs;
+            irrstCstickRead (&cs);
+            if (abs (cs.dx) > 24)
+                cx += ((cs.dx) >> 1) * speedPct[cstickIdx] / 100;
+        }
+    }
 
     controlx += cx * 10/(13-mouseadjustment);
 	controly += cy * 20/(13-mouseadjustment);
@@ -1444,6 +1465,7 @@ void PlayLoop (void)
 #endif
 
     LedOff ();
+    bottomRed = false;              // a new life or level: the touch screen is normal again
     playstate = ex_stillplaying;
     lasttimecount = GetTimeCount();
     frameon = 0;

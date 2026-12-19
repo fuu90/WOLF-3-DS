@@ -253,7 +253,8 @@ CP_itemtype WallMenu[] = {
     {1, "Health LED", 0},
     {1, "Ammo LED", 0},
     {1, "Treasure LED", 0},
-    {1, "L/R Double-tap 180", 0}
+    {1, "L/R Double-tap 180", 0},
+    {1, "Touch Screen Brightness", 0}
 };
 
 int MainMenuFirst = 1;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
@@ -1514,6 +1515,13 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();          // one press = one click, even if the button is held
         }
+        else if (which == 8)            // A steps through the touch screen brightness levels
+        {
+            touchDimIdx = (touchDimIdx + 1) % NUMDIM;
+            bottomDirty = false;        // draw the touch screen again with the new brightness
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
     }
     while (which >= 0);
 
@@ -1533,7 +1541,7 @@ DrawWallMenu (void)
     WallItems.y = box1 + 3;
     const bool vals[8] = { wallAuto, hitLed, secretLed, shootLed, healthLed, ammoLed, treasureLed, turn180 };
 
-    DrawWindow (SM_X - 8, box1, SM_W, 8 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 9 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1550,6 +1558,13 @@ DrawWallMenu (void)
         PrintX = SM_X + 190;
         PrintY = WallItems.y + i * 13;
         US_Print (vals[i] ? "On" : "Off");
+    }
+    {
+        char bp[16];
+        snprintf (bp, sizeof (bp), "%d%%", dimPct[touchDimIdx]);
+        PrintX = SM_X + 190;
+        PrintY = WallItems.y + 8 * 13;
+        US_Print (bp);
     }
 
     DrawMenuGun (&WallItems);
@@ -1980,14 +1995,15 @@ CP_itemtype CtlMenu2[] = {
     {1, "Gyro (Hold)", 0},
     {1, "Gyro (On/Off)", 0},
     {1, "Gyro Sensitivity", 0},
+    {1, "C-Stick Sensitivity", 0},
     {1, "Circle Pad", 0},
     {1, "Strafe Speed", 0},
     {1, "Turn Speed", 0}
 };
-CP_iteminfo CtlItems2 = { CTL_X, CTL_Y, 11, 0, 24 };
+CP_iteminfo CtlItems2 = { CTL_X, CTL_Y, 12, 0, 24 };
 
 #define CTL2_VALX   (CTL_X + 150)
-#define CTL2_H      (11 * 13 + 10)
+#define CTL2_H      (12 * 13 + 10)
 
 static const struct { unsigned int key; const char *name; } padKeys[] = {
     { KEY_A, "A" }, { KEY_B, "B" }, { KEY_X, "X" }, { KEY_Y, "Y" },
@@ -2057,13 +2073,17 @@ static void DrawCtl2 (void)
     US_Print (sp);
     PrintX = CTL2_VALX;
     PrintY = CtlItems2.y + 8 * 13;
-    US_Print (circleTurn ? "Move + Turn" : "Move + Strafe");
+    snprintf (sp, sizeof (sp), "%d%%", speedPct[cstickIdx]);
+    US_Print (sp);
     PrintX = CTL2_VALX;
     PrintY = CtlItems2.y + 9 * 13;
+    US_Print (circleTurn ? "Move + Turn" : "Move + Strafe");
+    PrintX = CTL2_VALX;
+    PrintY = CtlItems2.y + 10 * 13;
     snprintf (sp, sizeof (sp), "%d%%", speedPct[strafeSpeedIdx]);
     US_Print (sp);
     PrintX = CTL2_VALX;
-    PrintY = CtlItems2.y + 10 * 13;
+    PrintY = CtlItems2.y + 11 * 13;
     snprintf (sp, sizeof (sp), "%d%%", speedPct[turnSpeedIdx]);
     US_Print (sp);
     DrawMenuGun (&CtlItems2);
@@ -2215,15 +2235,15 @@ CP_Control (int)
             Rebind (which - 1);
             DrawCtl2 ();
         }
-        else if (which == 8)
+        else if (which == 9)
         {
             circleTurn = !circleTurn;
             WaitPadRelease ();
             DrawCtl2 ();
         }
-        else if (which == 7 || which == 9 || which == 10)      // A steps through the speeds
+        else if (which == 7 || which == 8 || which == 10 || which == 11)      // A steps through the speeds
         {
-            int &idx = which == 7 ? gyroSensIdx : which == 9 ? strafeSpeedIdx : turnSpeedIdx;
+            int &idx = which == 7 ? gyroSensIdx : which == 8 ? cstickIdx : which == 10 ? strafeSpeedIdx : turnSpeedIdx;
             idx = (idx + 1) % NUMSPEEDS;
             WaitPadRelease ();
             DrawCtl2 ();
