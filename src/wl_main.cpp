@@ -177,6 +177,44 @@ void ReadConfig(void)
         read(file,&viewsize,sizeof(viewsize));
         read(file,&mouseadjustment,sizeof(mouseadjustment));
 
+        // WallPressing settings (saved after the older settings; missing in older config files)
+        {
+            unsigned char wp[2];
+            if (read(file,wp,2) == 2) { wallAuto = wp[0] != 0; wallSound = wp[1] != 0; }
+
+            unsigned int b[4][2];
+            if (read(file,b,sizeof(b)) == (int) sizeof(b))
+            {
+                const unsigned int allowed = KEY_A | KEY_B | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_ZL | KEY_ZR | KEY_DLEFT | KEY_DRIGHT;
+                bool ok = true;
+                for (int i = 0; i < 4; i++)
+                    for (int j = 0; j < 2; j++)
+                        if (b[i][j] & ~allowed) ok = false;
+                if (ok) memcpy(bindings, b, sizeof(b));
+
+                unsigned char ct;
+                if (read(file,&ct,1) == 1) circleTurn = ct != 0;
+                if (read(file,&ct,1) == 1) hitLed = ct != 0;
+                if (read(file,&ct,1) == 1) secretLed = ct != 0;
+                if (read(file,&ct,1) == 1) shootLed = ct != 0;
+                if (read(file,&ct,1) == 1) healthLed = ct != 0;
+                if (read(file,&ct,1) == 1) ammoLed = ct != 0;
+                if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) strafeSpeedIdx = ct;
+                if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) turnSpeedIdx = ct;
+                read(file,&ct,1);       // (FPS counter and dynamic resolution are removed for now)
+                read(file,&ct,1);
+                if (read(file,&ct,1) == 1) treasureLed = ct != 0;
+                if (read(file,&ct,1) == 1) turn180 = ct != 0;
+                unsigned int gk[2];
+                if (read(file,gk,sizeof(gk)) == (int) sizeof(gk) && !(gk[0] & ~allowed) && !(gk[1] & ~allowed))
+                {
+                    bindings[4][0] = gk[0];
+                    bindings[5][0] = gk[1];
+                }
+                if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) gyroSensIdx = ct;
+            }
+        }
+
         close(file);
 
         if ((sd == sdm_AdLib || sm == smm_AdLib) && !AdLibPresent
@@ -205,7 +243,11 @@ void ReadConfig(void)
         if(viewsize<4) viewsize=4;
         else if(viewsize>21) viewsize=21;
 
-        MainMenu[6].active=1;
+#ifndef GOODTIMES
+#ifndef SPEAR
+        MainMenu[readthis].active=1;
+#endif
+#endif
         MainItems.curpos=0;
     }
     else
@@ -239,6 +281,10 @@ noconfig:
         viewsize = 19;                          // start with a good size
         mouseadjustment=5;
     }
+
+    // Simplified sound: effects and music are just On or Off, always at the best quality
+    if (sd != sdm_Off || sds != sds_Off) { sd = sdm_AdLib; sds = sds_SoundBlaster; }
+    if (sm != smm_Off) sm = smm_AdLib;
 
     SD_SetMusicMode (sm);
     SD_SetSoundMode (sd);
@@ -293,6 +339,38 @@ void WriteConfig(void)
 
         write(file,&viewsize,sizeof(viewsize));
         write(file,&mouseadjustment,sizeof(mouseadjustment));
+
+        unsigned char wp[2] = { (unsigned char) wallAuto, (unsigned char) wallSound };
+        write(file,wp,2);
+        write(file,bindings,4 * 2 * sizeof(unsigned int));      // the first 4 rows (older layout)
+        unsigned char ct = circleTurn;
+        write(file,&ct,1);
+        ct = hitLed;
+        write(file,&ct,1);
+        ct = secretLed;
+        write(file,&ct,1);
+        ct = shootLed;
+        write(file,&ct,1);
+        ct = healthLed;
+        write(file,&ct,1);
+        ct = ammoLed;
+        write(file,&ct,1);
+        ct = strafeSpeedIdx;
+        write(file,&ct,1);
+        ct = turnSpeedIdx;
+        write(file,&ct,1);
+        ct = showFps;
+        write(file,&ct,1);
+        ct = dynRes;
+        write(file,&ct,1);
+        ct = treasureLed;
+        write(file,&ct,1);
+        ct = turn180;
+        write(file,&ct,1);
+        unsigned int gk[2] = { bindings[4][0], bindings[5][0] };
+        write(file,gk,sizeof(gk));
+        ct = gyroSensIdx;
+        write(file,&ct,1);
 
         close(file);
     }
@@ -837,6 +915,7 @@ void SetupWalls (void)
 void SignonScreen (void)                        // VGA version
 {
     VL_SetVGAPlaneMode ();
+    stretchScreen = true;           // boot screen fills the whole top screen
 
     VL_MungePic (signon,320,200);
     VL_MemToScreen (signon,320,200,0,0);
@@ -891,11 +970,13 @@ void FinishSignon (void)
     #endif
 
     SETFONTCOLOR(0,15);
+    if (param_nowait) stretchScreen = false;   // otherwise PG13 turns it off after its fade-out
 #else
     VH_UpdateScreen();
 
     if (!param_nowait)
         VW_WaitVBL(3*70);
+    if (param_nowait) stretchScreen = false;
 #endif
 }
 
@@ -1147,7 +1228,7 @@ void DoJukebox(void)
 
     fontnumber=1;
     ClearMScreen ();
-    VWB_DrawPic(112,184,C_MOUSELBACKPIC);
+    DrawMenuPrompts ((CTL_X) - 2, CTL_Y - 6, 280, 13*7);
     DrawStripes (10);
     SETFONTCOLOR (TEXTCOLOR,BKGDCOLOR);
 
@@ -1210,7 +1291,7 @@ static void InitGame()
 #ifndef SPEARDEMO
     boolean didjukebox=false;
 #endif
-  printf("GAME START");
+  ;
     // initialize SDL
 /*#if defined _WIN32
     putenv("SDL_VIDEODRIVER=directx");
@@ -1221,7 +1302,7 @@ static void InitGame()
         exit(1);
     }
     atexit(SDL_Quit);
-  printf("SDL INITIALISED");
+  ;
     int numJoysticks = SDL_NumJoysticks();
     if(param_joystickindex && (param_joystickindex < -1 || param_joystickindex >= numJoysticks))
     {
@@ -1255,19 +1336,19 @@ static void InitGame()
 #endif*/
 	VW_UpdateScreen();
 
-  printf("VW_UpdateScreen DONE\n");
+  ;
     VH_Startup ();
-  printf("VH DONE\n");
+  ;
     IN_Startup ();
-  printf("IN DONE\n");
+  ;
     PM_Startup ();
-  printf("RM DONE\n");
+  ;
     SD_Startup ();
-  printf("SD DONE\n");
+  ;
     CA_Startup ();
-  printf("CA DONE\n");
+  ;
     US_Startup ();
-  printf("US DONE\n");
+  ;
 
     // TODO: Will any memory checking be needed someday??
 #ifdef NOTYET
@@ -1439,6 +1520,7 @@ void NewViewSize (int width)
 
 void Quit (const char *errorStr, ...)
 {
+  LedOff ();
   printf(errorStr);
 #ifdef NOTYET
     byte *screen;
@@ -1550,7 +1632,7 @@ static void DemoLoop()
         gamestate.episode = 0;
         gamestate.mapon = param_tedlevel;
 #endif
-      printf("BEFORE GAME LOOP\n");
+      ;
         GameLoop(); // start game skipping intro
         Quit (NULL);
     }
@@ -1581,13 +1663,13 @@ static void DemoLoop()
         #endif
         #endif
     #endif
-  printf("START MUSIC\n");
+  ;
     StartCPMusic(INTROSONG);
 
 #ifndef JAPAN
     if (!param_nowait)
     {
-      printf("SHOW PG\n");
+      ;
         PG13 ();
     }
 #endif
@@ -1621,7 +1703,7 @@ static void DemoLoop()
             UNCACHEGRCHUNK (TITLEPALETTE);
 #else
 
-            printf("SHOW TITLE\n");
+            ;
             VWB_Bar (0, 0, screenWidth, screenHeight, VIEWCOLOR);     // background
             CA_CacheScreenxy (TITLEPIC, 40, 20);
             VW_UpdateScreen ();
@@ -1633,17 +1715,22 @@ static void DemoLoop()
 //
 // credits page
 //
-          printf("SHOW CREDITS\n");
+          ;
+            stretchScreen = true;           // credits fill the whole top screen
             CA_CacheScreen (CREDITSPIC);
             VW_UpdateScreen();
             VW_FadeIn ();
             if (IN_UserInput(TickBase*10))
+            {
+                stretchScreen = false;
                 break;
+            }
             VW_FadeOut ();
+            stretchScreen = false;
 //
 // high scores
 //
-          printf("SHOW HIGH SCORES\n");
+          ;
             DrawHighScores ();
             VW_UpdateScreen ();
             VW_FadeIn ();
@@ -1654,7 +1741,7 @@ static void DemoLoop()
 //
 // demo
 //
-          printf("SHOW DEMO\n");
+          ;
             #ifndef SPEARDEMO
             PlayDemo (LastDemo++%4);
             #else
@@ -1679,7 +1766,7 @@ static void DemoLoop()
 #else
         US_ControlPanel (0);
 #endif
-      printf("END SPLASHSCREENS\n");
+      ;
 
         if (startgame || loadedgame)
         {

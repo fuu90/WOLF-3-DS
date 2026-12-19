@@ -64,12 +64,15 @@ CP_itemtype MainMenu[] = {
     {1, "", 0}
 #else
 
+    {1, STR_BD, 0},
+    {1, STR_LG, CP_LoadGame},
     {1, STR_NG, CP_NewGame},
+    {0, STR_SG, CP_SaveGame},
+    {1, STR_VS, CP_ViewScores},
     {1, STR_SD, CP_Sound},
     {1, STR_CL, CP_Control},
-    {1, STR_LG, CP_LoadGame},
-    {0, STR_SG, CP_SaveGame},
     {1, STR_CV, CP_ChangeView},
+    {1, "More Options", CP_WallPress},
 
 #ifndef GOODTIMES
 #ifndef SPEAR
@@ -83,8 +86,6 @@ CP_itemtype MainMenu[] = {
 #endif
 #endif
 
-    {1, STR_VS, CP_ViewScores},
-    {1, STR_BD, 0},
     {1, STR_QT, 0}
 #endif
 };
@@ -104,18 +105,20 @@ CP_itemtype SndMenu[] = {
     {1, "", 0},
     {1, "", 0},
 #else
-    {1, STR_NONE, 0},
-    {1, STR_PC, 0},
-    {1, STR_ALSB, 0},
+    // simplified: Sound Effects Off/On (rows 0-1), Music Off/On (rows 4-5)
+    {1, "Off", 0},
+    {1, "On", 0},
     {0, "", 0},
     {0, "", 0},
-    {1, STR_NONE, 0},
-    {0, STR_DISNEY, 0},
-    {1, STR_SB, 0},
     {0, "", 0},
     {0, "", 0},
-    {1, STR_NONE, 0},
-    {1, STR_ALSB, 0}
+    {1, "Off", 0},
+    {1, "On", 0},
+    // Wallpressing Sound Off/On (rows 10-11)
+    {0, "", 0},
+    {0, "", 0},
+    {1, "Off", 0},
+    {1, "On", 0}
 #endif
 };
 
@@ -241,9 +244,44 @@ CP_itemtype CusMenu[] = {
     {1, "", 0}
 };
 
+// WallPressing menu: Automatic Off/On (rows 0-1), Sound Off/On (rows 4-5)
+CP_itemtype WallMenu[] = {
+    {1, "Auto Wallpress", 0},
+    {1, "Hit LED", 0},
+    {1, "Secret LED", 0},
+    {1, "Shooting LED", 0},
+    {1, "Health LED", 0},
+    {1, "Ammo LED", 0},
+    {1, "Treasure LED", 0},
+    {1, "L/R Double-tap 180", 0}
+};
+
+int MainMenuFirst = 1;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
+int lsmY = 55;              // top row of the Load/Save list
+static unsigned int menuEnterTime = 0;   // when the control panel was last opened
+
+// The Control screen is the layout reference: its red box sits a fixed gap below its title picture.
+static int TitleGap (void)
+{
+    return (CTL_Y - 5) - pictable[C_CONTROLPIC - STARTPICS].height;
+}
+
+// Top edge of a red box that sits under the given title picture (drawn at y = 0)
+static int BoxTopUnder (int pic)
+{
+    return pictable[pic - STARTPICS].height + TitleGap ();
+}
+
+// x that centres a picture on the screen
+static int PicCenterX (int pic)
+{
+    return CENTERX - pictable[pic - STARTPICS].width / 2;
+}
+
 // CP_iteminfo struct format: short x, y, amount, curpos, indent;
 CP_iteminfo MainItems = { MENU_X, MENU_Y, lengthof(MainMenu), STARTITEM, 24 },
             SndItems  = { SM_X, SM_Y1, lengthof(SndMenu), 0, 52 },
+            WallItems = { SM_X, SM_Y1, lengthof(WallMenu), 0, 52 },
             LSItems   = { LSM_X, LSM_Y, lengthof(LSMenu), 0, 24 },
             CtlItems  = { CTL_X, CTL_Y, lengthof(CtlMenu), -1, 56 },
             CusItems  = { 8, CST_Y + 13 * 2, lengthof(CusMenu), -1, 0},
@@ -396,6 +434,8 @@ US_ControlPanel (ScanCode scancode)
 {
     int which;
 
+    menuEnterTime = SDL_GetTicks ();
+
 #ifdef _arch_dreamcast
     DC_StatusClearLCD();
 #endif
@@ -409,6 +449,12 @@ US_ControlPanel (ScanCode scancode)
     else
         StartCPMusic (MENUSONG);
     SetupControlPanel ();
+    menuStereo = true;              // menus use the 3D slider (layers pop out / push in)
+
+    // "Back to Game" is the first row while a game is running; otherwise that row is hidden
+    MainMenuFirst = ingame ? 0 : 1;
+    MainItems.amount = lengthof(MainMenu) - MainMenuFirst;
+    MainItems.curpos = ingame ? 0 : newgame - MainMenuFirst;
 
     //
     // F-KEYS FROM WITHIN GAME
@@ -468,7 +514,9 @@ US_ControlPanel (ScanCode scancode)
     //
     do
     {
-        which = HandleMenu (&MainItems, &MainMenu[0], NULL);
+        which = HandleMenu (&MainItems, &MainMenu[MainMenuFirst], NULL);
+        if (which >= 0)
+            which += MainMenuFirst;         // back to the full-list numbering
 
 #ifdef SPEAR
 #ifndef SPEARDEMO
@@ -541,6 +589,15 @@ US_ControlPanel (ScanCode scancode)
                 break;
 
             case -1:
+                if (ingame)         // B during a game: straight back to the game, no quit question
+                {
+                    StartGame = 1;
+                    VL_FadeOut (0, 255, 0, 0, 0, 10);
+                }
+                else
+                    CP_Quit (0);
+                break;
+
             case quit:
                 CP_Quit (0);
                 break;
@@ -597,14 +654,16 @@ DrawMainMenu (void)
 #else
     ClearMScreen ();
 
-    VWB_DrawPic ((screenWidth / 2) - 48, 184, C_MOUSELBACKPIC); // 160 - 48
+    int boxTop = BoxTopUnder (C_OPTIONSPIC);
+    MainItems.y = boxTop + 3;
+    DrawMenuPrompts ((MENU_X) - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst);
     DrawStripes (10);
-    VWB_DrawPic ((screenWidth / 2) - 76 , 0, C_OPTIONSPIC); // 76 is size of the picture in pixels
+    VWB_DrawPic (PicCenterX (C_OPTIONSPIC), 0, C_OPTIONSPIC);
 
 #ifdef SPANISH
-    DrawWindow (MENU_X - 8, MENU_Y - 3, MENU_W + 8, MENU_H, BKGDCOLOR);
+    DrawWindow (MENU_X - 8, boxTop, MENU_W + 8, MENU_H, BKGDCOLOR);
 #else
-    DrawWindow (MENU_X - 8, MENU_Y - 3, MENU_W, MENU_H, BKGDCOLOR);
+    DrawWindow (MENU_X - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst, BKGDCOLOR);
 #endif
 #endif
 
@@ -650,7 +709,7 @@ DrawMainMenu (void)
         MainMenu[backtodemo].active = 1;
     }
 
-    DrawMenu (&MainItems, &MainMenu[0]);
+    DrawMenu (&MainItems, &MainMenu[MainMenuFirst]);
     VW_UpdateScreen ();
 }
 
@@ -1151,7 +1210,7 @@ DrawNewEpisode (void)
     CA_CacheScreen (S_EPISODEPIC);
 #else
     ClearMScreen ();
-    VWB_DrawPic ((screenWidth / 2) - 48, 184, C_MOUSELBACKPIC); // 160 - 48
+    DrawMenuPrompts (NE_X - 4, NE_Y - 4, NE_W + 8, NE_H + 8);
     DrawWindow (NE_X - 4, NE_Y - 4, NE_W + 8, NE_H + 8, BKGDCOLOR);
     SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
     PrintY = 2;
@@ -1186,7 +1245,7 @@ DrawNewGame (void)
     CA_CacheScreen (S_SKILLPIC);
 #else
     ClearMScreen ();
-    VWB_DrawPic ((screenWidth / 2) - 48, 184, C_MOUSELBACKPIC); // 160 - 48
+    DrawMenuPrompts ((NM_X) - 5, NM_Y - 10, NM_W, NM_H);
 
     SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
     PrintX = NM_X + 20;
@@ -1255,57 +1314,22 @@ CP_Sound (int)
                 //
                 // SOUND EFFECTS
                 //
-            case 0:
-                if (SoundMode != sdm_Off)
+            case 0:     // sound effects OFF (this also turns the digitised voices off)
+                if (SoundMode != sdm_Off || DigiMode != sds_Off)
                 {
                     SD_WaitSoundDone ();
                     SD_SetSoundMode (sdm_Off);
-                    DrawSoundMenu ();
-                }
-                break;
-            case 1:
-                if (SoundMode != sdm_PC)
-                {
-                    SD_WaitSoundDone ();
-                    SD_SetSoundMode (sdm_PC);
-                    CA_LoadAllSounds ();
-                    DrawSoundMenu ();
-                    ShootSnd ();
-                }
-                break;
-            case 2:
-                if (SoundMode != sdm_AdLib)
-                {
-                    SD_WaitSoundDone ();
-                    SD_SetSoundMode (sdm_AdLib);
-                    CA_LoadAllSounds ();
-                    DrawSoundMenu ();
-                    ShootSnd ();
-                }
-                break;
-
-                //
-                // DIGITIZED SOUND
-                //
-            case 5:
-                if (DigiMode != sds_Off)
-                {
                     SD_SetDigiDevice (sds_Off);
                     DrawSoundMenu ();
                 }
                 break;
-            case 6:
-/*                if (DigiMode != sds_SoundSource)
+            case 1:     // sound effects ON (best quality: AdLib effects + digitised sound)
+                if (SoundMode == sdm_Off || DigiMode == sds_Off)
                 {
-                    SD_SetDigiDevice (sds_SoundSource);
-                    DrawSoundMenu ();
-                    ShootSnd ();
-                }*/
-                break;
-            case 7:
-                if (DigiMode != sds_SoundBlaster)
-                {
+                    SD_WaitSoundDone ();
+                    SD_SetSoundMode (sdm_AdLib);
                     SD_SetDigiDevice (sds_SoundBlaster);
+                    CA_LoadAllSounds ();
                     DrawSoundMenu ();
                     ShootSnd ();
                 }
@@ -1314,7 +1338,7 @@ CP_Sound (int)
                 //
                 // MUSIC
                 //
-            case 10:
+            case 6:     // music OFF
                 if (MusicMode != smm_Off)
                 {
                     SD_SetMusicMode (smm_Off);
@@ -1322,7 +1346,7 @@ CP_Sound (int)
                     ShootSnd ();
                 }
                 break;
-            case 11:
+            case 7:     // music ON
                 if (MusicMode != smm_AdLib)
                 {
                     SD_SetMusicMode (smm_AdLib);
@@ -1330,6 +1354,16 @@ CP_Sound (int)
                     ShootSnd ();
                     StartCPMusic (MENUSONG);
                 }
+                break;
+
+                //
+                // WALLPRESSING SOUND
+                //
+            case 10:
+                if (wallSound) { wallSound = false; DrawSoundMenu (); }
+                break;
+            case 11:
+                if (!wallSound) { wallSound = true; DrawSoundMenu (); ShootSnd (); }
                 break;
         }
     }
@@ -1362,32 +1396,35 @@ DrawSoundMenu (void)
     // DRAW SOUND MENU
     //
     ClearMScreen ();
-    VWB_DrawPic (112, 184, C_MOUSELBACKPIC);
+    // two boxes: Sound Effects (rows 0-1) and Music (rows 6-7)
+    // each title sits just above its own box, with a small gap
+    // three boxes need the room: the first box sits close under its title picture, near the top
+    int box1 = pictable[C_FXTITLEPIC - STARTPICS].height + 10;
+    if (box1 > BoxTopUnder (C_CONTROLPIC))
+        box1 = BoxTopUnder (C_CONTROLPIC);
+    SndItems.y = box1 + 3;
+    int box2 = SndItems.y + 6 * 13 - 3;
+    int pic1 = box1 - pictable[C_FXTITLEPIC - STARTPICS].height - 4;
+    int pic2 = box2 - pictable[C_MUSICTITLEPIC - STARTPICS].height - 4;
 
-    DrawWindow (SM_X - 8, SM_Y1 - 3, SM_W, SM_H1, BKGDCOLOR);
-    DrawWindow (SM_X - 8, SM_Y2 - 3, SM_W, SM_H2, BKGDCOLOR);
-    DrawWindow (SM_X - 8, SM_Y3 - 3, SM_W, SM_H3, BKGDCOLOR);
+    const int box3 = SndItems.y + 10 * 13 - 3;
+
+    DrawMenuPrompts (SM_X - 8, box2, SM_W, 2 * 13 + 6);
+    DrawWindow (SM_X - 8, box1, SM_W, 2 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box2, SM_W, 2 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box3, SM_W, 2 * 13 + 6, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = box3 - 14;
+    US_CPrint ("Wallpressing Sound");
 #endif
-
-    //
-    // IF NO ADLIB, NON-CHOOSENESS!
-    //
-    if (!AdLibPresent && !SoundBlasterPresent)
-    {
-        SndMenu[2].active = SndMenu[10].active = SndMenu[11].active = 0;
-    }
-
-    if (!SoundBlasterPresent)
-        SndMenu[7].active = 0;
-
-    if (!SoundBlasterPresent)
-        SndMenu[5].active = 0;
 
     DrawMenu (&SndItems, &SndMenu[0]);
 #ifndef JAPAN
-    VWB_DrawPic (100, SM_Y1 - 20, C_FXTITLEPIC);
-    VWB_DrawPic (100, SM_Y2 - 20, C_DIGITITLEPIC);
-    VWB_DrawPic (100, SM_Y3 - 20, C_MUSICTITLEPIC);
+    VWB_DrawPic (PicCenterX (C_FXTITLEPIC), pic1, C_FXTITLEPIC);
+    VWB_DrawPic (PicCenterX (C_MUSICTITLEPIC), pic2, C_MUSICTITLEPIC);
 #endif
 
     for (i = 0; i < SndItems.amount; i++)
@@ -1407,54 +1444,115 @@ DrawSoundMenu (void)
                     // SOUND EFFECTS
                     //
                 case 0:
-                    if (SoundMode == sdm_Off)
+                    if (SoundMode == sdm_Off && DigiMode == sds_Off)
                         on = 1;
                     break;
                 case 1:
-                    if (SoundMode == sdm_PC)
-                        on = 1;
-                    break;
-                case 2:
-                    if (SoundMode == sdm_AdLib)
-                        on = 1;
-                    break;
-
-                    //
-                    // DIGITIZED SOUND
-                    //
-                case 5:
-                    if (DigiMode == sds_Off)
-                        on = 1;
-                    break;
-                case 6:
-//                    if (DigiMode == sds_SoundSource)
-//                        on = 1;
-                    break;
-                case 7:
-                    if (DigiMode == sds_SoundBlaster)
+                    if (SoundMode != sdm_Off || DigiMode != sds_Off)
                         on = 1;
                     break;
 
                     //
                     // MUSIC
                     //
-                case 10:
+                case 6:
                     if (MusicMode == smm_Off)
                         on = 1;
                     break;
-                case 11:
+                case 7:
                     if (MusicMode == smm_AdLib)
+                        on = 1;
+                    break;
+
+                    //
+                    // WALLPRESSING SOUND
+                    //
+                case 10:
+                    if (!wallSound)
+                        on = 1;
+                    break;
+                case 11:
+                    if (wallSound)
                         on = 1;
                     break;
             }
 
             if (on)
-                VWB_DrawPic (SM_X + 24, SM_Y1 + i * 13 + 2, C_SELECTEDPIC);
+                VWB_DrawPic (SM_X + 24, SndItems.y + i * 13 + 2, C_SELECTEDPIC);
             else
-                VWB_DrawPic (SM_X + 24, SM_Y1 + i * 13 + 2, C_NOTSELECTEDPIC);
+                VWB_DrawPic (SM_X + 24, SndItems.y + i * 13 + 2, C_NOTSELECTEDPIC);
         }
 
     DrawMenuGun (&SndItems);
+    VW_UpdateScreen ();
+}
+
+
+////////////////////////////////////////////////////////////////////
+//
+// HANDLE WALLPRESSING MENU: Automatic On/Off, Sound On/Off
+//
+////////////////////////////////////////////////////////////////////
+static void WaitPadRelease (void);
+
+int
+CP_WallPress (int)
+{
+    int which;
+
+    DrawWallMenu ();
+    MenuFadeIn ();
+    WaitKeyUp ();
+
+    do
+    {
+        which = HandleMenu (&WallItems, &WallMenu[0], NULL);
+        if (which >= 0 && which < 8)        // A switches the chosen option On / Off
+        {
+            bool *opt[8] = { &wallAuto, &hitLed, &secretLed, &shootLed, &healthLed, &ammoLed, &treasureLed, &turn180 };
+            *opt[which] = !*opt[which];
+            DrawWallMenu ();
+            WaitPadRelease ();          // one press = one click, even if the button is held
+        }
+    }
+    while (which >= 0);
+
+    MenuFadeOut ();
+    return 0;
+}
+
+void
+DrawWallMenu (void)
+{
+    ClearMScreen ();
+
+    // one box with six options; A switches the option On / Off
+    const int box1 = 50;
+    WallItems.x = SM_X - 6;
+    WallItems.indent = 28;
+    WallItems.y = box1 + 3;
+    const bool vals[8] = { wallAuto, hitLed, secretLed, shootLed, healthLed, ammoLed, treasureLed, turn180 };
+
+    DrawWindow (SM_X - 8, box1, SM_W, 8 * 13 + 6, BKGDCOLOR);
+
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = box1 - 14;
+    US_CPrint ("More Options");
+
+    DrawMenu (&WallItems, &WallMenu[0]);
+
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    for (int i = 0; i < 8; i++)
+    {
+        PrintX = SM_X + 190;
+        PrintY = WallItems.y + i * 13;
+        US_Print (vals[i] ? "On" : "Off");
+    }
+
+    DrawMenuGun (&WallItems);
     VW_UpdateScreen ();
 }
 
@@ -1623,6 +1721,37 @@ TrackWhichGame (int w)
 }
 
 
+// Name for a new save slot: the 3DS owner's name, then the date and time
+static void MakeSaveName (char *out)
+{
+    static char owner[16] = "";
+    static bool tried = false;
+    if (!tried)
+    {
+        tried = true;
+        u16 raw[16] = { 0 };
+        if (R_SUCCEEDED (cfguInit ()))
+        {
+            if (R_SUCCEEDED (CFGU_GetConfigInfoBlk2 (0x1C, 0xA0000, raw)))
+            {
+                int n = 0;
+                for (int i = 0; i < 10 && raw[i] && n < 7; i++)
+                    owner[n++] = raw[i] < 128 ? (char) raw[i] : '?';
+                owner[n] = 0;
+            }
+            cfguExit ();
+        }
+    }
+
+    static const char *months[12] = { "Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec" };
+    time_t t = time (NULL);
+    struct tm *tm = localtime (&t);
+    if (owner[0])
+        snprintf (out, 32, "%s %d %s %02d:%02d", owner, tm->tm_mday, months[tm->tm_mon % 12], tm->tm_hour, tm->tm_min);
+    else
+        snprintf (out, 32, "%d %s %02d:%02d", tm->tm_mday, months[tm->tm_mon % 12], tm->tm_hour, tm->tm_min);
+}
+
 ////////////////////////////
 //
 // DRAW THE LOAD/SAVE SCREEN
@@ -1638,14 +1767,16 @@ DrawLoadSaveScreen (int loadsave)
 
     ClearMScreen ();
     fontnumber = 1;
-    VWB_DrawPic (112, 184, C_MOUSELBACKPIC);
+    lsmY = BoxTopUnder (C_LOADGAMEPIC) + 5;
+    LSItems.y = lsmY;
+    DrawMenuPrompts (LSM_X - 10, LSM_Y - 5, LSM_W, LSM_H);
     DrawWindow (LSM_X - 10, LSM_Y - 5, LSM_W, LSM_H, BKGDCOLOR);
     DrawStripes (10);
 
     if (!loadsave)
-        VWB_DrawPic (60, 0, C_LOADGAMEPIC);
+        VWB_DrawPic (PicCenterX (C_LOADGAMEPIC), 0, C_LOADGAMEPIC);
     else
-        VWB_DrawPic (60, 0, C_SAVEGAMEPIC);
+        VWB_DrawPic (PicCenterX (C_SAVEGAMEPIC), 0, C_SAVEGAMEPIC);
 
     for (i = 0; i < 10; i++)
         PrintLSEntry (i, TEXTCOLOR);
@@ -1776,9 +1907,9 @@ CP_SaveGame (int quick)
                          LSM_W - LSItems.indent - 16, 10, BKGDCOLOR);
             VW_UpdateScreen ();
 
-            if (US_LineInput
-                (LSM_X + LSItems.indent + 2, LSM_Y + which * 13 + 1, input, input, true, 31,
-                 LSM_W - LSItems.indent - 30))
+            // the 3DS has no keyboard: the slot is named "<3DS owner name> <day> <month> <hh:mm>"
+            MakeSaveName (input);
+            if (true)
             {
                 SaveGamesAvail[which] = 1;
                 strcpy (&SaveGameNames[which][0], input);
@@ -1837,8 +1968,275 @@ CP_SaveGame (int quick)
 // DEFINE CONTROLS
 //
 ////////////////////////////////////////////////////////////////////
+// ---------------------------------------------------------------------------
+// OUR OWN CONTROLS MENU: Return to default, Open, Fire, Strafe, Turn
+// ---------------------------------------------------------------------------
+CP_itemtype CtlMenu2[] = {
+    {1, "Return to default", 0},
+    {1, "Open", 0},
+    {1, "Fire", 0},
+    {1, "Strafe", 0},
+    {1, "Turn", 0},
+    {1, "Gyro (Hold)", 0},
+    {1, "Gyro (On/Off)", 0},
+    {1, "Gyro Sensitivity", 0},
+    {1, "Circle Pad", 0},
+    {1, "Strafe Speed", 0},
+    {1, "Turn Speed", 0}
+};
+CP_iteminfo CtlItems2 = { CTL_X, CTL_Y, 11, 0, 24 };
+
+#define CTL2_VALX   (CTL_X + 150)
+#define CTL2_H      (11 * 13 + 10)
+
+static const struct { unsigned int key; const char *name; } padKeys[] = {
+    { KEY_A, "A" }, { KEY_B, "B" }, { KEY_X, "X" }, { KEY_Y, "Y" },
+    { KEY_L, "L" }, { KEY_R, "R" }, { KEY_ZL, "ZL" }, { KEY_ZR, "ZR" }
+};
+// pairs: a pressed button of a pair is automatically joined with its left/right partner
+static const struct { unsigned int a, b; const char *name; } padPairs[] = {
+    { KEY_L, KEY_R, "L / R" }, { KEY_ZL, KEY_ZR, "ZL / ZR" }, { KEY_DLEFT, KEY_DRIGHT, "D-Pad" }
+};
+static const char *actionNames[6] = { "Open", "Fire", "Strafe", "Turn", "Gyro (Hold)", "Gyro (On/Off)" };
+
+static bool ActionIsPair (int act) { return act >= 2 && act < 4; }
+
+static const char *BindingName (unsigned int a, unsigned int b)
+{
+    if (!a) return "---";
+    for (int i = 0; i < 3; i++)
+        if (padPairs[i].a == a && padPairs[i].b == b) return padPairs[i].name;
+    for (int i = 0; i < 8; i++)
+        if (padKeys[i].key == a) return padKeys[i].name;
+    return "?";
+}
+
+// turn the old choice of one action into something the other action can use (or nothing)
+static void ConvertBinding (int toAct, unsigned int a, unsigned int b, unsigned int *outA, unsigned int *outB)
+{
+    *outA = *outB = 0;
+    if (!a) return;
+    if (ActionIsPair (toAct))
+    {
+        for (int i = 0; i < 3; i++)
+            if (padPairs[i].a == a || padPairs[i].b == a) { *outA = padPairs[i].a; *outB = padPairs[i].b; return; }
+    }
+    else
+    {
+        for (int i = 0; i < 8; i++)
+            if (padKeys[i].key == a) { *outA = a; return; }
+    }
+    (void) b;
+}
+
+static void DrawCtl2 (void)
+{
+    ClearMScreen ();
+    const int top = BoxTopUnder (C_CONTROLPIC);
+    CtlItems2.x = CTL_X;
+    CtlItems2.y = top + 5;
+    DrawStripes (10);
+    VWB_DrawPic (PicCenterX (C_CONTROLPIC), 0, C_CONTROLPIC);
+    DrawMenuPrompts (CTL_X - 8, top, CTL_W, CTL2_H);
+    DrawWindow (CTL_X - 8, top, CTL_W, CTL2_H, BKGDCOLOR);
+
+    fontnumber = 0;             // same font for the list now and when it is redrawn (was drawn twice, big and small)
+    DrawMenu (&CtlItems2, &CtlMenu2[0]);
+
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    for (int act = 0; act < 6; act++)
+    {
+        PrintX = CTL2_VALX;
+        PrintY = CtlItems2.y + (act + 1) * 13;
+        US_Print (BindingName (bindings[act][0], bindings[act][1]));
+    }
+    char sp[16];
+    PrintX = CTL2_VALX;
+    PrintY = CtlItems2.y + 7 * 13;
+    snprintf (sp, sizeof (sp), "%d%%", speedPct[gyroSensIdx]);
+    US_Print (sp);
+    PrintX = CTL2_VALX;
+    PrintY = CtlItems2.y + 8 * 13;
+    US_Print (circleTurn ? "Move + Turn" : "Move + Strafe");
+    PrintX = CTL2_VALX;
+    PrintY = CtlItems2.y + 9 * 13;
+    snprintf (sp, sizeof (sp), "%d%%", speedPct[strafeSpeedIdx]);
+    US_Print (sp);
+    PrintX = CTL2_VALX;
+    PrintY = CtlItems2.y + 10 * 13;
+    snprintf (sp, sizeof (sp), "%d%%", speedPct[turnSpeedIdx]);
+    US_Print (sp);
+    DrawMenuGun (&CtlItems2);
+    VW_UpdateScreen ();
+}
+
+// wait for a button press while a "?" pulses; false = cancelled with START
+static bool CaptureBinding (int act, unsigned int *nA, unsigned int *nB)
+{
+    const int px = CTL2_VALX, py = CtlItems2.y + (act + 1) * 13;
+    const unsigned int watch = KEY_A | KEY_B | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_ZL | KEY_ZR
+                             | KEY_DLEFT | KEY_DRIGHT | KEY_START;
+
+    // wait until every button has been let go
+    do { SDL_Delay (10); hidScanInput (); } while (hidKeysHeld () & watch);
+    SDL_JoystickUpdate ();      // the game's own button reader must see the release too
+
+    unsigned int lastToggle = 0, prevHeld = 0;
+    bool shown = false;
+    for (;;)
+    {
+        // read the buttons ourselves (a new press = held now but not on the previous check)
+        hidScanInput ();
+        const unsigned int held = hidKeysHeld ();
+        const unsigned int down = held & ~prevHeld;
+        prevHeld = held;
+
+        if (down & KEY_START)
+            return false;
+
+        if (ActionIsPair (act))
+        {
+            for (int i = 0; i < 3; i++)
+                if (down & (padPairs[i].a | padPairs[i].b))
+                {
+                    *nA = padPairs[i].a;
+                    *nB = padPairs[i].b;
+                    return true;
+                }
+        }
+        else
+        {
+            for (int i = 0; i < 8; i++)
+                if (down & padKeys[i].key)
+                {
+                    *nA = padKeys[i].key;
+                    *nB = 0;
+                    return true;
+                }
+        }
+
+        const unsigned int now = SDL_GetTicks ();
+        if (now - lastToggle > 280)
+        {
+            lastToggle = now;
+            shown = !shown;
+            VWB_Bar (px, py, 90, 12, BKGDCOLOR);
+            if (shown)
+            {
+                SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+                PrintX = px;
+                PrintY = py;
+                US_Print ("?");
+            }
+            VW_UpdateScreen ();
+        }
+        SDL_Delay (5);
+    }
+}
+
+// wait until every button has been let go (so a held button isn't read again by the menu or a popup)
+static void WaitPadRelease (void)
+{
+    const unsigned int watch = KEY_A | KEY_B | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_ZL | KEY_ZR
+                             | KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN | KEY_START;
+    do { SDL_Delay (10); hidScanInput (); } while (hidKeysHeld () & watch);
+    // let the game's own button reader see the "released" now, before anything else scans the buttons
+    // (otherwise it can think the button is still held down and repeat the action forever)
+    SDL_JoystickUpdate ();
+    SDL_Delay (60);
+}
+
+static void RebindInner (int act);
+
+static void Rebind (int act)
+{
+    RebindInner (act);
+    WaitPadRelease ();
+}
+
+static void RebindInner (int act)
+{
+    unsigned int nA = 0, nB = 0;
+    if (!CaptureBinding (act, &nA, &nB))
+        return;
+    WaitPadRelease ();          // the pressed button must not answer the popup below
+
+    const unsigned int newMask = nA | nB;
+    int first = -1;
+    for (int o = 0; o < 6; o++)
+        if (o != act && (bindings[o][0] | bindings[o][1]) & newMask)
+        {
+            first = o;
+            break;
+        }
+
+    if (first >= 0)
+    {
+        char msg[120];
+        snprintf (msg, sizeof (msg), "%s is already used\nby %s. Switch them?",
+                  BindingName (nA, nB), actionNames[first]);
+        if (!Confirm (msg))
+            return;
+
+        const unsigned int oldA = bindings[act][0], oldB = bindings[act][1];
+        // anything else that used these buttons loses them
+        for (int o = 0; o < 6; o++)
+            if (o != act && (bindings[o][0] | bindings[o][1]) & newMask)
+                bindings[o][0] = bindings[o][1] = 0;
+        // the first one takes over the old choice of this action
+        ConvertBinding (first, oldA, oldB, &bindings[first][0], &bindings[first][1]);
+    }
+    bindings[act][0] = nA;
+    bindings[act][1] = nB;
+}
+
 int
 CP_Control (int)
+{
+    int which;
+
+    DrawCtl2 ();
+    MenuFadeIn ();
+    WaitKeyUp ();
+
+    do
+    {
+        which = HandleMenu (&CtlItems2, &CtlMenu2[0], NULL);
+        if (which == 0)
+        {
+            WaitPadRelease ();
+            if (Confirm ("Return the controls\nto default?"))
+                ResetBindings ();
+            WaitPadRelease ();
+            DrawCtl2 ();
+        }
+        else if (which >= 1 && which <= 6)
+        {
+            Rebind (which - 1);
+            DrawCtl2 ();
+        }
+        else if (which == 8)
+        {
+            circleTurn = !circleTurn;
+            WaitPadRelease ();
+            DrawCtl2 ();
+        }
+        else if (which == 7 || which == 9 || which == 10)      // A steps through the speeds
+        {
+            int &idx = which == 7 ? gyroSensIdx : which == 9 ? strafeSpeedIdx : turnSpeedIdx;
+            idx = (idx + 1) % NUMSPEEDS;
+            WaitPadRelease ();
+            DrawCtl2 ();
+        }
+    }
+    while (which >= 0);
+
+    MenuFadeOut ();
+    return 0;
+}
+
+int
+CP_ControlOld (int)
 {
     int which;
 
@@ -1903,7 +2301,7 @@ DrawMouseSens (void)
     CA_CacheScreen (S_MOUSESENSPIC);
 #else
     ClearMScreen ();
-    VWB_DrawPic (112, 184, C_MOUSELBACKPIC);
+    DrawMenuPrompts (10, 80, 300, 30);
 #ifdef SPANISH
     DrawWindow (10, 80, 300, 43, BKGDCOLOR);
 #else
@@ -2030,7 +2428,7 @@ DrawCtlScreen (void)
     ClearMScreen ();
     DrawStripes (10);
     VWB_DrawPic (CENTERX - (160 - 80), 0, C_CONTROLPIC);
-    VWB_DrawPic (CENTERX - (160 - 112), 184, C_MOUSELBACKPIC);
+    DrawMenuPrompts ((CTL_X) - 8, CTL_Y - 5, CTL_W, CTL_H);
     DrawWindow (CTL_X - 8, CTL_Y - 5, CTL_W, CTL_H, BKGDCOLOR);
 #endif
     WindowX = 0;
@@ -2532,7 +2930,7 @@ DrawCustomScreen (void)
     ClearMScreen ();
     WindowX = 0;
     WindowW = 320;
-    VWB_DrawPic (112, 184, C_MOUSELBACKPIC);
+    DrawMenuPrompts (5, 168, 310, 10);
     DrawStripes (10);
     VWB_DrawPic (80, 0, C_CUSTOMIZEPIC);
 
@@ -2832,6 +3230,7 @@ CP_ChangeView (int)
     WindowW = 320;
     WindowH = 200;
     newview = oldview = viewsize;
+    menuBottomPreview = (viewsize == 21);       // touch screen shows its preview at max fullscreen
     DrawChangeView (oldview);
     MenuFadeIn ();
 
@@ -2849,6 +3248,7 @@ CP_ChangeView (int)
                     newview = 4;
                 if(newview >= 19) DrawChangeView(newview);
                 else ShowViewSize (newview);
+                menuBottomPreview = (newview == 21);
                 VW_UpdateScreen ();
                 SD_PlaySound (HITWALLSND);
                 TicDelay (10);
@@ -2863,6 +3263,7 @@ CP_ChangeView (int)
                     DrawChangeView(newview);
                 }
                 else ShowViewSize (newview);
+                menuBottomPreview = (newview == 21);
                 VW_UpdateScreen ();
                 SD_PlaySound (HITWALLSND);
                 TicDelay (10);
@@ -2874,6 +3275,7 @@ CP_ChangeView (int)
         else if (ci.button1 || Keyboard[sc_Escape])
         {
             SD_PlaySound (ESCPRESSEDSND);
+            menuBottomPreview = false;
             MenuFadeOut ();
             if(screenHeight % 200 != 0)
                 VL_ClearScreen(0);
@@ -2882,6 +3284,7 @@ CP_ChangeView (int)
     }
     while (!exit);
 
+    menuBottomPreview = false;
     if (oldview != newview)
     {
         SD_PlaySound (SHOOTSND);
@@ -2917,6 +3320,7 @@ DrawChangeView (int view)
 
     PrintY = (screenHeight / scaleFactor) - 39;
     WindowX = 0;
+    WindowW = screenWidth;                          // centre the text on the whole 400 pixel wide screen
     WindowY = 320;                                  // TODO: Check this!
     SETFONTCOLOR (HIGHLIGHT, BKGDCOLOR);
 
@@ -3067,11 +3471,92 @@ IntroScreen (void)
 void
 ClearMScreen (void)
 {
+    menuDepthForce = 0;             // stereo: the whole background is the back layer
 #ifndef SPEAR
     VWB_Bar (0, 0, 400, 240, BORDCOLOR);
 #else
     VWB_DrawPic (0, 0, C_BACKDROPPIC);
 #endif
+    menuDepthForce = -1;
+    menuDepth = 2;                  // everything drawn after this pops out
+}
+
+
+////////////////////////////////////////////////////////////////////
+//
+// Button prompts under the menu list (they replace the old
+// "arrows move / enter selects / esc back" picture on every menu screen)
+//
+////////////////////////////////////////////////////////////////////
+void
+DrawMenuPrompts (int wx, int wy, int ww, int wh)
+{
+    // the button prompts now live on the touch screen (see DrawBottomPrompts), nothing is drawn here
+    if (true)
+        return;
+
+    // wx, wy, ww, wh = the red menu rectangle of this screen; the prompts go centred just below it
+    const char *prompts = ingame ? "A Select  B Back  START Resume"
+                                 : "A Select  B Back";
+    byte oldfc = fontcolor, oldbc = backcolor;
+    int oldfont = fontnumber;
+    word oldx = PrintX, oldy = PrintY, w, h;
+
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    VW_MeasurePropString (prompts, &w, &h);
+    PrintX = wx + ww / 2 - w / 2;                   // centred under the rectangle
+    PrintY = wy + wh + 6;                           // just below it
+    VWB_DrawPropString (prompts);
+
+    fontnumber = oldfont;
+    fontcolor = oldfc;
+    backcolor = oldbc;
+    PrintX = oldx;
+    PrintY = oldy;
+}
+
+
+// Draws the button prompts, as simple text, into a small 160x120 picture that is
+// enlarged 2x onto the touch screen while a menu is open.
+void
+DrawBottomPrompts (SDL_Surface *ps)
+{
+    SDL_Surface *oldSurf = curSurface;
+    unsigned oldPitch = curPitch;
+    const bool oldStereo = menuStereo;
+    const byte oldfc = fontcolor, oldbc = backcolor;
+    const int oldfont = fontnumber;
+    const word oldx = PrintX, oldy = PrintY;
+
+    SDL_FillRect (ps, NULL, BORDCOLOR);
+    curSurface = ps;
+    curPitch = ps->pitch;
+    menuStereo = false;                     // this picture is not part of the top screen's depth layers
+
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+
+    const char *lines[3] = { "A   Select", "B   Back", ingame ? "START   Resume" : "" };
+    const int count = ingame ? 3 : 2;
+    int y = (120 - count * 24) / 2 + 4;
+    for (int i = 0; i < count; i++, y += 24)
+    {
+        word w, h;
+        VW_MeasurePropString (lines[i], &w, &h);
+        PrintX = 80 - w / 2;
+        PrintY = y;
+        VWB_DrawPropString (lines[i]);
+    }
+
+    menuStereo = oldStereo;
+    curSurface = oldSurf;
+    curPitch = oldPitch;
+    fontnumber = oldfont;
+    fontcolor = oldfc;
+    backcolor = oldbc;
+    PrintX = oldx;
+    PrintY = oldy;
 }
 
 
@@ -3109,8 +3594,10 @@ UnCacheLump (int lumpstart, int lumpend)
 void
 DrawWindow (int x, int y, int w, int h, int wcolor)
 {
+    menuDepthForce = 1;             // stereo: the red box is pushed in
     VWB_Bar (x, y, w, h, wcolor);
     DrawOutline (x, y, w, h, BORD2COLOR, DEACTIVE);
+    menuDepthForce = -1;
 }
 
 
@@ -3210,6 +3697,8 @@ void SetupSaveGames()
 void
 CleanupControlPanel (void)
 {
+    menuStereo = false;             // back to the flat game view
+    menuDepthForce = -1;
 #ifndef SPEAR
     UnCacheLump (CONTROLS_LUMP_START, CONTROLS_LUMP_END);
 #else
@@ -3670,10 +4159,11 @@ ReadAnyControl (ControlInfo * ci)
         jb = IN_JoyButtons ();
         if (jb)
         {
-            ci->button0 = jb & 1;
-            ci->button1 = jb & 2;
-            ci->button2 = jb & 4;
-            ci->button3 = jb & 8;
+            // 3DS buttons (bit 0 = START is never used here): A = confirm, B = back, X, Y
+            ci->button0 = jb & 2;   // A
+            ci->button1 = jb & 4;   // B
+            ci->button2 = jb & 8;   // X
+            ci->button3 = jb & 16;  // Y
         }
     }
 
@@ -3692,6 +4182,49 @@ ReadAnyControl (ControlInfo * ci)
 
     if((kHeld & KEY_RIGHT) || (kDown & KEY_RIGHT))
         ci->dir = dir_East;
+
+    // START while a game is running: close the menu and go straight back to the game,
+    // from any sub-menu (it presses "back" every 120 ms until the menu is gone).
+    // With no game running (main menu at start-up) START does nothing here.
+    // The press that opened the menu is ignored until START has been let go.
+    static unsigned int lastCall = 0, lastPulse = 0;
+    static bool startArmed = false, startClosing = false;
+    unsigned int now = SDL_GetTicks();
+    if(now - lastCall > 300 || now - menuEnterTime < 600)
+    {
+        // just opened (or a long pause): the START press that opened the menu must not close it
+        startArmed = false;
+        startClosing = false;
+    }
+    lastCall = now;
+
+    // holding START for 4 seconds in any menu quits the app completely
+    static unsigned int holdBegin = 0;
+    if(kHeld & KEY_START)
+    {
+        if(!holdBegin)
+            holdBegin = now;
+        else if(now - holdBegin >= 4000)
+            Quit (NULL);
+    }
+    else
+        holdBegin = 0;
+
+    if(now - menuEnterTime < 600)
+        ;
+    else if(!(kHeld & KEY_START))
+        startArmed = true;
+    else if(startArmed && ingame)
+    {
+        startClosing = true;
+        startArmed = false;
+        lastPulse = 0;
+    }
+    if(startClosing && now - lastPulse >= 120)
+    {
+        ci->button1 = true;
+        lastPulse = now;
+    }
 
 }
 
@@ -3959,7 +4492,9 @@ DrawMenuGun (CP_iteminfo * iteminfo)
 
     x = iteminfo->x;
     y = iteminfo->y + iteminfo->curpos * 13 - 2;
+    menuDepth = 3;                  // stereo: the gun pops out the most
     VWB_DrawPic (x, y, C_CURSOR1PIC);
+    menuDepth = 2;
 }
 
 
@@ -3971,6 +4506,7 @@ DrawMenuGun (CP_iteminfo * iteminfo)
 void
 DrawStripes (int y)
 {
+    menuDepthForce = 0;
 #ifndef SPEAR
     VWB_Bar (0, y, 400, 24, 0);
     VWB_Hlin (0, 400 - 1, y + 22, STRIPE);
@@ -3978,6 +4514,7 @@ DrawStripes (int y)
     VWB_Bar (0, y, 400, 22, 0);
     VWB_Hlin (0, 400 - 1, y + 23, 0);
 #endif
+    menuDepthForce = -1;
 }
 
 void
@@ -3986,6 +4523,54 @@ ShootSnd (void)
     SD_PlaySound (SHOOTSND);
 }
 
+
+///////////////////////////////////////////////////////////////////////////
+//
+// GAME FILES MISSING: a plain, friendly message on the top screen
+//
+///////////////////////////////////////////////////////////////////////////
+static void
+MissingFilesScreen (void)
+{
+    gfxInitDefault ();
+    hidInit ();
+    static PrintConsole top;
+    consoleInit (GFX_TOP, &top);
+
+    printf ("\n");
+    printf ("   WOLF 3D  -  GAME FILES NOT FOUND\n");
+    printf ("   --------------------------------\n\n");
+    printf ("   This app does not include the game\n");
+    printf ("   itself. You need the game files from\n");
+    printf ("   your own copy of Wolfenstein 3D.\n\n");
+    printf ("   HOW TO FIX IT\n\n");
+    printf ("   1. Take the SD card out of the 3DS and\n");
+    printf ("      put it in your computer (or use FTP).\n\n");
+    printf ("   2. On the SD card, open the folder:\n");
+    printf ("         3ds / wolf4sdl / wolf3d\n");
+    printf ("      (make the folders if they are missing)\n\n");
+    printf ("   3. Copy the game files in there. They\n");
+    printf ("      end in .WL6 (full game) or .WL1\n");
+    printf ("      (free shareware version), like:\n");
+    printf ("         VSWAP.WL6  MAPHEAD.WL6  GAMEMAPS.WL6\n");
+    printf ("         AUDIOHED.WL6  AUDIOT.WL6\n");
+    printf ("         VGAHEAD.WL6  VGAGRAPH.WL6  VGADICT.WL6\n\n");
+    printf ("   4. Put the card back and start again.\n\n");
+    printf ("   Press A to close this message.\n");
+
+    while (aptMainLoop ())
+    {
+        hidScanInput ();
+        if (hidKeysDown () & (KEY_A | KEY_START))
+            break;
+        gfxFlushBuffers ();
+        gfxSwapBuffers ();
+        gspWaitForVBlank ();
+    }
+    hidExit ();
+    gfxExit ();
+    exit (0);
+}
 
 ///////////////////////////////////////////////////////////////////////////
 //
@@ -4098,7 +4683,7 @@ CheckForEpisodes (void)
                 numEpisodesMissing = 5;
             }
             else
-                Quit ("NO WOLFENSTEIN 3-D DATA FILES to be found!");
+                MissingFilesScreen ();
         }
     }
 #endif

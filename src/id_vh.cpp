@@ -36,6 +36,7 @@ void VWB_DrawPropString(const char* string)
 			{
 				if(source[i*step])
 				{
+					if(menuStereo) VL_MarkDepth(px, py+i, 1, 1, -1);
 					for(sy=0; sy<scaleFactor; sy++)
 						for(sx=0; sx<scaleFactor; sx++)
 							dest[(scaleFactor*i+sy)*curPitch+sx]=fontcolor;
@@ -118,7 +119,7 @@ void VW_MeasurePropString (const char *string, word *width, word *height)
 
 void VH_UpdateScreen()
 {
-	SDL_BlitSurface(screenBuffer, NULL, screen, NULL);
+	VL_PresentBuffer(screenBuffer);
 	SDL_Flip(screen);
 }
 

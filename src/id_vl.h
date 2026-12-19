@@ -15,6 +15,13 @@ extern SDL_Surface *screen, *screenBuffer, *curSurface;
 
 extern  boolean  fullscreen, usedoublebuffering;
 extern  unsigned screenWidth, screenHeight, screenBits, screenPitch, bufferPitch, curPitch;
+extern  bool stretchScreen;
+void VL_PresentBuffer (SDL_Surface *src);
+void VL_BottomSingleBuffer (void);
+extern bool menuStereo;             // true while a menu is open: tag drawing with depth layers
+extern int  menuDepth;              // layer for what is drawn now (0 background, 1 box, 2 front, 3 gun)
+extern int  menuDepthForce;         // >= 0: force every drawing to this layer
+void VL_MarkDepth (int x, int y, int w, int h, int color);
 extern  unsigned scaleFactor;
 
 extern	boolean  screenfaded;

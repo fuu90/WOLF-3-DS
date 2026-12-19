@@ -785,6 +785,7 @@ void PushWall (int checkx, int checky, int dir)
     *(mapsegs[0]+(pwally<<mapshift)+pwallx) = *(mapsegs[0]+(player->tiley<<mapshift)+player->tilex); // set correct floorcode (BrotherTank's fix)
 
     SD_PlaySound (PUSHWALLSND);
+    LedSecret ();               // blue pulsing light
 }
 
 
@@ -830,6 +831,7 @@ void MovePWalls (void)
             // the block has been pushed two tiles
             //
             pwallstate = 0;
+            LedSecretEnd ();
             tilemap[pwallx+dx][pwally+dy] = oldtile;
             return;
         }
@@ -848,6 +850,7 @@ void MovePWalls (void)
                 || xl<=pwallx+dx && pwallx+dx<=xh && yl<=pwally+dy && pwally+dy<=yh)
             {
                 pwallstate = 0;
+                LedSecretEnd ();
                 tilemap[pwallx][pwally] = oldtile;
                 return;
             }

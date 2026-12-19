@@ -1,5 +1,6 @@
 // WL_DRAW.C
 
+#include <3ds.h>
 #include "wl_def.h"
 #pragma hdrstop
 
@@ -1562,8 +1563,192 @@ void CalcViewVariables()
 ========================
 */
 
+//
+// SIMPLE STEREO 3D (uses the 3DS depth slider)
+// Three flat layers: the world stays at screen depth, the status bar floats a little in front,
+// the player's gun floats furthest in front. Each eye gets the layers shifted sideways.
+//
+static SDL_Surface *gunA = NULL, *gunB = NULL;
+static SDL_Surface *ovSurf = NULL;      // picture floating above everything (the pause message)
+static int ovX = 0, ovY = 0;
+
+static void StereoPresent (float s)
+{
+    const int dov = (int) (12 * s + 0.5f);      // pause message pop-out
+    // from the farthest to the nearest: world 0, gun, teal parts of the status bar, dark blue status bar
+    const int dg = (int) (3 * s + 0.5f);        // gun pop-out, in pixels per eye
+    const int dteal = (int) (6 * s + 0.5f);     // teal rectangle / parts of the status bar
+    const int dblue = dteal;                    // dark blue status bar: same plane as the teal parts
+
+    gfxSet3D (true);
+    const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_TOP);
+    const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
+
+    u32 map[256];
+    const SDL_Color *pal = screenBuffer->format->palette->colors;
+    for (int i = 0; i < 256; i++)
+    {
+        const SDL_Color &c = pal[i];
+        if (bpp == 4)      map[i] = ((u32) c.r << 24) | ((u32) c.g << 16) | ((u32) c.b << 8) | 255;
+        else if (bpp == 3) map[i] = ((u32) c.r << 16) | ((u32) c.g << 8) | c.b;
+        else               map[i] = ((c.r >> 3) << 11) | ((c.g >> 2) << 5) | (c.b >> 3);
+    }
+
+    const int W = screenWidth, H = screenHeight;
+    const int statusY = viewsize < 21 ? H - STATUSLINES * (int) scaleFactor : H;
+    const byte *base = (const byte *) screenBuffer->pixels;
+    const byte *ga = (const byte *) gunA->pixels;
+    const byte *gb = (const byte *) gunB->pixels;
+    const int bp = screenBuffer->pitch, gp = gunA->pitch;
+
+    // which palette colours are the status bar's dark blue (1); everything else in the bar is a "part"
+    byte cls[256];
+    for (int i = 0; i < 256; i++)
+    {
+        const SDL_Color &c = pal[i];
+        cls[i] = (c.b > c.r + 20 && c.g < c.b - 45) ? 1 : 0;
+    }
+
+    static byte stat[64 * 400];     // the status bar rows for the current eye
+    const int statRows = H - statusY;
+
+    for (int eye = 0; eye < 2; eye++)
+    {
+        u8 *fb = gfxGetFramebuffer (GFX_TOP, eye ? GFX_RIGHT : GFX_LEFT, NULL, NULL);
+        const int sign = eye ? -1 : 1;
+
+        // status bar: the parts first, then the dark blue bar on top of them (it is the nearest)
+        for (int ry = 0; ry < statRows && ry < 64; ry++)
+        {
+            const byte *srow = base + (statusY + ry) * bp;
+            byte *row = stat + ry * W;
+            memcpy (row, srow, W);
+            for (int x = 0; x < W; x++)
+                if (cls[srow[x]] != 1)
+                {
+                    const int nx = x + sign * dteal;
+                    if (nx >= 0 && nx < W) row[nx] = srow[x];
+                }
+            for (int x = 0; x < W; x++)
+                if (cls[srow[x]] == 1)
+                {
+                    const int nx = x + sign * dblue;
+                    if (nx >= 0 && nx < W) row[nx] = srow[x];
+                }
+        }
+
+        for (int x = 0; x < W; x++)
+        {
+            u8 *col = fb + x * 240 * bpp;
+            const int gx = x - sign * dg;
+            for (int y = 0; y < H; y++)
+            {
+                int idx;
+                if (y >= statusY)
+                    idx = stat[(y - statusY) * W + x];
+                else
+                    idx = base[y * bp + x];
+                if (gx >= 0 && gx < W)
+                {
+                    const byte a = ga[y * gp + gx];
+                    if (a == gb[y * gp + gx]) idx = a;
+                }
+                if (ovSurf)         // the pause picture floats above everything, even the gun
+                {
+                    const int ox = x - sign * dov - ovX, oy = y - ovY;
+                    if (ox >= 0 && oy >= 0 && ox < ovSurf->w && oy < ovSurf->h)
+                        idx = ((const byte *) ovSurf->pixels)[oy * ovSurf->pitch + ox];
+                }
+                u8 *p = col + (239 - y) * bpp;
+                const u32 v = map[idx];
+                if (bpp == 4)      *(u32 *) p = v;
+                else if (bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
+                else               *(u16 *) p = (u16) v;
+            }
+        }
+    }
+    gfxFlushBuffers ();
+    gfxSwapBuffers ();
+    gspWaitForVBlank ();
+}
+
+// Show the last game picture in stereo with a picture (the pause message) floating above everything.
+// Returns false if stereo isn't on (slider down), then the caller draws it flat.
+bool StereoPausePresent (SDL_Surface *pic, int px, int py)
+{
+    const float s = osGet3DSliderState ();
+    if (s <= 0.03f || !gunA)
+        return false;
+    ovSurf = pic;
+    ovX = px;
+    ovY = py;
+    StereoPresent (s);
+    ovSurf = NULL;
+    DrawBottomBar ();
+    return true;
+}
+
+//
+// FPS counter and DYNAMIC RESOLUTION
+// When the game runs slowly the picture is drawn at half the size (a quarter of the pixels)
+// and enlarged. It goes back to full size when there is speed to spare.
+//
+bool showFps = false;           // More Options: FPS counter
+bool dynRes = false;            // Dynamic Resolution: removed for now (stays off, nothing in the menu)
+static int dynDiv = 1;          // 1 = full resolution, 2 = half
+static int lastFps = 0;
+static int fpsAtDrop = 0;
+
+static void Upscale (const SDL_Surface *s, SDL_Surface *d, int dw, int dh)
+{
+    static int xmap[1024];
+    for (int x = 0; x < dw; x++)
+        xmap[x] = x * s->w / dw;
+    for (int y = 0; y < dh; y++)
+    {
+        const byte *srow = (const byte *) s->pixels + (y * s->h / dh) * s->pitch;
+        byte *drow = (byte *) d->pixels + y * d->pitch;
+        for (int x = 0; x < dw; x++)
+            drow[x] = srow[xmap[x]];
+    }
+}
+
+static SDL_Surface *MakeLow (SDL_Surface *old, int w, int h)
+{
+    if (old && old->w == w && old->h == h)
+        return old;
+    if (old)
+        SDL_FreeSurface (old);
+    return SDL_CreateRGBSurface (SDL_SWSURFACE, w, h, 8, 0, 0, 0, 0);
+}
+
+static void UpdateFps (void)
+{
+    static unsigned t0 = 0, frames = 0;
+    const unsigned now = SDL_GetTicks ();
+    frames++;
+    if (!t0) { t0 = now; frames = 0; return; }
+    if (now - t0 < 1000)
+        return;
+    lastFps = frames * 1000 / (now - t0);
+    t0 = now;
+    frames = 0;
+
+    if (!dynRes)
+        dynDiv = 1;
+    else if (dynDiv == 1 && lastFps < 40)
+    {
+        dynDiv = 2;
+        fpsAtDrop = lastFps;
+    }
+    else if (dynDiv == 2 && lastFps >= 58 && lastFps > fpsAtDrop * 19 / 10)
+        dynDiv = 1;
+}
+
 void    ThreeDRefresh (void)
 {
+    static SDL_Surface *lowS = NULL, *lowGA = NULL, *lowGB = NULL;
+    static short fullAng[1024];
 //
 // clear out the traced array
 //
@@ -1580,6 +1765,39 @@ void    ThreeDRefresh (void)
 
     vbuf += screenofs;
     vbufPitch = bufferPitch;
+
+    // dynamic resolution: draw the view at half size into a small spare picture
+    const bool low = dynDiv > 1 && viewsize >= 20 && !fizzlein && viewwidth == (int) screenWidth
+                     && viewscreenx == 0 && screenofs == 0;
+    const int fullW = viewwidth, fullH = viewheight;
+    const fixed fullScale = scale;
+    const int32_t fullHN = heightnumerator;
+    if (low)
+    {
+        memcpy (fullAng, pixelangle, screenWidth * sizeof (short));
+        viewwidth = fullW / 2;
+        viewheight = (fullH / 2) & ~1;
+        lowS = MakeLow (lowS, viewwidth, viewheight);
+        if (lowS)
+        {
+            centerx = viewwidth / 2 - 1;
+            shootdelta = viewwidth / 10;
+            CalcProjection (0x5700l);       // same value the game uses everywhere (FOCALLENGTH)
+            vbuf = (byte *) lowS->pixels;
+            vbufPitch = lowS->pitch;
+        }
+        else
+        {
+            viewwidth = fullW;
+            viewheight = fullH;
+        }
+    }
+    const bool lowOn = low && lowS && viewwidth != fullW;
+    if (!lowOn)
+    {
+        centerx = viewwidth / 2 - 1;
+        shootdelta = viewwidth / 10;
+    }
 
     CalcViewVariables();
 
@@ -1620,13 +1838,96 @@ void    ThreeDRefresh (void)
         DrawSnow(vbuf, vbufPitch);
 #endif
 
-    DrawPlayerWeapon ();    // draw player's hands
+    const float slider = osGet3DSliderState ();
+    const bool stereo = slider > 0.03f && !fizzlein;
+    if (stereo)
+    {
+        // draw the gun twice onto spare pictures (one filled with 0, one with 1):
+        // a pixel is part of the gun only where both pictures got the same colour
+        if (!gunA)
+        {
+            gunA = SDL_CreateRGBSurface (SDL_SWSURFACE, screenWidth, screenHeight, 8, 0, 0, 0, 0);
+            gunB = SDL_CreateRGBSurface (SDL_SWSURFACE, screenWidth, screenHeight, 8, 0, 0, 0, 0);
+        }
+        byte *saveBuf = vbuf;
+        unsigned savePitch = vbufPitch;
+        SDL_FillRect (gunA, NULL, 0);
+        SDL_FillRect (gunB, NULL, 1);
+        if (lowOn)
+        {
+            lowGA = MakeLow (lowGA, viewwidth, viewheight);
+            lowGB = MakeLow (lowGB, viewwidth, viewheight);
+            SDL_FillRect (lowGA, NULL, 0);
+            SDL_FillRect (lowGB, NULL, 1);
+            vbuf = (byte *) lowGA->pixels;
+            vbufPitch = lowGA->pitch;
+            DrawPlayerWeapon ();
+            vbuf = (byte *) lowGB->pixels;
+            vbufPitch = lowGB->pitch;
+            DrawPlayerWeapon ();
+        }
+        else
+        {
+            vbuf = (byte *) gunA->pixels + screenofs;
+            vbufPitch = gunA->pitch;
+            DrawPlayerWeapon ();
+            vbuf = (byte *) gunB->pixels + screenofs;
+            vbufPitch = gunB->pitch;
+            DrawPlayerWeapon ();
+        }
+        vbuf = saveBuf;
+        vbufPitch = savePitch;
+    }
+    else
+        DrawPlayerWeapon ();    // draw player's hands
+
+    if (lowOn)
+    {
+        // enlarge the small picture to the full view, then go back to the full size settings
+        Upscale (lowS, screenBuffer, fullW, fullH);
+        if (stereo)
+        {
+            Upscale (lowGA, gunA, fullW, fullH);
+            Upscale (lowGB, gunB, fullW, fullH);
+        }
+        viewwidth = fullW;
+        viewheight = fullH;
+        scale = fullScale;
+        heightnumerator = fullHN;
+        memcpy (pixelangle, fullAng, screenWidth * sizeof (short));
+    }
 
     if(Keyboard[sc_Tab] && viewsize == 21 && gamestate.weapon != -1)
         ShowActStatus();
 
     VL_UnlockSurface(screenBuffer);
     vbuf = NULL;
+
+    if (showFps && !fizzlein && curSurface == screenBuffer)
+    {
+        char buf[32];
+        snprintf (buf, sizeof (buf), "%d FPS%s", lastFps, dynDiv > 1 ? " LOW" : "");
+        const SDL_Color *pal = screenBuffer->format->palette->colors;
+        int white = 0, best = -1;
+        for (int i = 0; i < 256; i++)
+        {
+            const int sum = pal[i].r + pal[i].g + pal[i].b;
+            if (sum > best) { best = sum; white = i; }
+        }
+        const byte ofc = fontcolor, obc = backcolor;
+        const int ofont = fontnumber;
+        const word ox = PrintX, oy = PrintY;
+        fontnumber = 0;
+        SETFONTCOLOR (white, white);
+        PrintX = viewscreenx + 4;
+        PrintY = viewscreeny + 4;
+        VWB_DrawPropString (buf);
+        fontnumber = ofont;
+        fontcolor = ofc;
+        backcolor = obc;
+        PrintX = ox;
+        PrintY = oy;
+    }
 
 //
 // show screen and time last cycle
@@ -1647,9 +1948,18 @@ void    ThreeDRefresh (void)
         //VWB_Bar(0,220,45,10,bordercol);
         //US_PrintSigned(fps);
        // US_Print(" fps");
-        SDL_BlitSurface(screenBuffer, NULL, screen, NULL);
-        SDL_Flip(screen);
+        if (stereo)
+            StereoPresent (slider);
+        else
+        {
+            gfxSet3D (false);
+            SDL_BlitSurface(screenBuffer, NULL, screen, NULL);
+            SDL_Flip(screen);
+        }
+        DrawBottomBar ();       // fullscreen view: status bar on the touch screen
     }
+
+    UpdateFps ();
 
     //fps_frames++;
     //fps_time+=tics;

@@ -1,6 +1,7 @@
 // WL_GAME.C
 
 #include <math.h>
+#include <3ds.h>
 #include "wl_def.h"
 #include <SDL/SDL_mixer.h>
 #pragma hdrstop
@@ -938,6 +939,192 @@ void DrawPlayScreen (void)
     DrawKeys ();
     DrawWeapon ();
     DrawScore ();
+}
+
+//
+// FULLSCREEN VIEW: draw the status bar on the touch (bottom) screen, aligned to the top.
+// The normal status functions are drawn into a spare picture, then copied to the bottom screen.
+//
+bool barRedirect = false;
+static SDL_Surface *barSurf = NULL;
+bool bottomDirty = false;               // the touch screen holds something we drew (clear it when done)
+bool menuBottomPreview = false;         // Change View menu at max fullscreen: show the touch screen layout
+static SDL_Surface *botSurf = NULL;
+
+void DrawBottomBar (void)
+{
+    VL_BottomSingleBuffer ();
+    u8 *fb = gfxGetFramebuffer (GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    if (!fb) return;
+
+    // the touch screen keeps whatever picture format it already has: read it and match it
+    const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_BOTTOM);
+    const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
+
+    if (!((viewsize == 21 || menuBottomPreview) && ingame))
+    {
+        if (bottomDirty)            // leaving fullscreen: wipe the touch screen
+        {
+            memset (fb, 0, 240 * 320 * bpp);
+            gfxFlushBuffers ();
+            bottomDirty = false;
+        }
+        return;
+    }
+
+    if (!barSurf)
+    {
+        barSurf = SDL_CreateRGBSurface (SDL_SWSURFACE, screenWidth, screenHeight, 8, 0, 0, 0, 0);
+        if (!barSurf) return;
+    }
+    if (!bottomDirty)
+    {
+        memset (fb, 0, 240 * 320 * bpp);
+        bottomDirty = true;
+    }
+
+    SDL_SetColors (barSurf, screenBuffer->format->palette->colors, 0, 256);
+
+    // tapping a weapon in the right-hand column switches to it
+    if (hidKeysHeld () & KEY_TOUCH)
+    {
+        touchPosition tp;
+        hidTouchRead (&tp);
+        if (tp.px >= 240)
+        {
+            int slot = tp.py / 48;
+            if (slot >= 0 && slot < 4 && slot <= gamestate.bestweapon && (slot == 0 || gamestate.ammo))
+                gamestate.weapon = gamestate.chosenweapon = (weapontype) slot;
+        }
+    }
+
+    SDL_Surface *oldSurf = curSurface;
+    int oldPitch = curPitch;
+    curSurface = barSurf;
+    curPitch = barSurf->pitch;
+    barRedirect = true;
+
+    VWB_DrawPicScaledCoord ((screenWidth - scaleFactor * 320) / 2, screenHeight - scaleFactor * STATUSLINES, STATUSBARPIC);
+    DrawFace ();
+    DrawHealth ();
+    DrawLives ();
+    DrawLevel ();
+    DrawAmmo ();
+    DrawKeys ();
+    DrawScore ();
+    // the four weapon icons, drawn in the top-left corner of the spare picture (used for the touch screen column)
+    for (int i = 0; i < 4; i++)
+        LatchDrawPicScaledCoord (i * 6, 0, KNIFEPIC + i);
+
+    barRedirect = false;
+    curSurface = oldSurf;
+    curPitch = oldPitch;
+
+    // copy the 320x40 bar to the top of the touch screen (240 wide x 320 tall, turned sideways)
+    const SDL_Color *pal = barSurf->format->palette->colors;
+    const int x0 = (screenWidth - 320) / 2;
+    const int y0 = screenHeight - STATUSLINES;
+
+    // Build the touch screen (320x240): numbers enlarged on the left, a column of weapons on the right
+    if (!botSurf)
+    {
+        botSurf = SDL_CreateRGBSurface (SDL_SWSURFACE, 320, 240, 8, 0, 0, 0, 0);
+        if (!botSurf) return;
+    }
+    const byte *src = (const byte *) barSurf->pixels;
+    const int sp = barSurf->pitch;
+    byte *dst = (byte *) botSurf->pixels;
+    const int dp = botSurf->pitch;
+    const byte bg = src[(y0 + 5) * sp + x0 + 130];          // plain colour of the status bar
+    for (int y = 0; y < 240; y++)
+        memset (dst + y * dp, bg, 320);
+
+    // nearest-neighbour enlarge of a piece of the status bar
+    #define BLIT(sx, sy, sw, sh, dx, dy, dw, dh) \
+        for (int yy = 0; yy < (dh); yy++) \
+            for (int xx = 0; xx < (dw); xx++) \
+                dst[((dy) + yy) * dp + (dx) + xx] = src[((sy) + yy * (sh) / (dh)) * sp + (sx) + xx * (sw) / (dw)];
+
+    // one single bar at the top: floor, score, lives + health + keys joined together (no face, no ammo)
+    // (the top and bottom edge rows of the status bar are left out: they hold thin light lines)
+    BLIT (x0, y0 + 3, 136, 34, 0, 0, 167, 49)
+    BLIT (x0 + 160, y0 + 3, 44, 34, 167, 0, 54, 49)
+    BLIT (x0 + 236, y0 + 3, 16, 34, 221, 0, 19, 49)
+
+    // the face, big, below the bar; the grey behind the face becomes the bar's blue
+    const byte facebg = src[(y0 + 5) * sp + x0 + 138];
+    // (the top rows of the face picture hold a thin light line, so they are left out)
+    BLIT (x0 + 136, y0 + 8, 24, 28, 60, 70, 120, 140)
+    for (int yy = 64; yy < 224; yy++)
+        for (int xx = 60; xx < 180; xx++)
+            if (dst[yy * dp + xx] == facebg)
+                dst[yy * dp + xx] = bg;
+
+    // brightest palette colour = white (for the selected weapon)
+    int whiteIdx = 0, bestSum = -1;
+    for (int i = 0; i < 256; i++)
+    {
+        const int sum = pal[i].r + pal[i].g + pal[i].b;
+        if (sum > bestSum) { bestSum = sum; whiteIdx = i; }
+    }
+
+    // right column: four weapons, then the ammo count at the end
+    for (int i = 0; i < 4; i++)
+    {
+        const bool owned = i <= gamestate.bestweapon;
+        for (int yy = 0; yy < 46; yy++)
+            memset (dst + (i * 48 + 1 + yy) * dp + 242, bg, 76);
+        if (owned)
+        {
+            BLIT (i * 48, 0, 48, 24, 244, i * 48 + 6, 72, 36)
+            if (i == gamestate.weapon)      // the chosen weapon turns white (instead of black)
+                for (int yy = i * 48 + 6; yy < i * 48 + 42; yy++)
+                    for (int xx = 244; xx < 316; xx++)
+                    {
+                        const SDL_Color &c = pal[dst[yy * dp + xx]];
+                        if (c.r + c.g + c.b < 150)
+                            dst[yy * dp + xx] = whiteIdx;
+                    }
+        }
+    }
+    for (int yy = 0; yy < 46; yy++)
+        memset (dst + (4 * 48 + 1 + yy) * dp + 242, bg, 76);
+    BLIT (x0 + 216, y0 + 16, 16, 16, 262, 4 * 48 + 8, 36, 36)      // ammo digits, enlarged, with space around them
+    #undef BLIT
+
+    // every teal colour on the touch screen becomes the same blue as the rest of the bar
+    SDL_Color tpal[256];
+    for (int i = 0; i < 256; i++)
+    {
+        const SDL_Color &c = pal[i];
+        const bool teal = c.g > c.r + 30 && c.b > c.r + 30 && c.g * 100 >= c.b * 55;
+        tpal[i] = teal ? pal[bg] : c;
+    }
+
+    for (int y = 0; y < 240; y++)
+    {
+        const byte *row = dst + y * dp;
+        for (int x = 0; x < 320; x++)
+        {
+            u8 *p = fb + bpp * (240 * x + (239 - y));
+            const SDL_Color &c = tpal[row[x]];
+            if (bpp == 4)
+            {
+                p[0] = 255; p[1] = c.b; p[2] = c.g; p[3] = c.r;
+            }
+            else if (bpp == 3)
+            {
+                p[0] = c.b; p[1] = c.g; p[2] = c.r;
+            }
+            else
+            {
+                u16 v = ((c.r >> 3) << 11) | ((c.g >> 2) << 5) | (c.b >> 3);
+                p[0] = v & 255; p[1] = v >> 8;
+            }
+        }
+    }
+    if (SDL_MUSTLOCK (barSurf)) SDL_UnlockSurface (barSurf);
+    gfxFlushBuffers ();
 }
 
 // Uses LatchDrawPic instead of StatusDrawPic

@@ -1027,6 +1027,39 @@ extern  objtype         *player;
 
 extern  unsigned        tics;
 extern  int             viewsize;
+extern  unsigned int    bindings[6][2];     // button choices: 0 Open, 1 Fire, 2 Strafe (left,right), 3 Turn (left,right), 4 Gyro hold, 5 Gyro switch
+extern  int             gyroSensIdx;
+void    ResetBindings (void);
+extern  bool            wallAuto;          // WallPressing: Automatic
+extern  bool            wallSound;          // WallPressing: Sound
+extern  bool            quietDigi;          // next digitised sound plays quietly
+boolean TouchingWall (void);
+bool    StereoPausePresent (SDL_Surface *pic, int px, int py);
+extern  bool            barRedirect;        // true while the status bar is being drawn for the touch screen
+void    DrawBottomPrompts (SDL_Surface *ps);   // menu button prompts, drawn for the touch screen
+extern  bool            circleTurn;
+extern  bool            showFps, dynRes;
+#define NUMSPEEDS 6
+extern  const int       speedPct[NUMSPEEDS];
+extern  int             strafeSpeedIdx, turnSpeedIdx;
+extern  bool            hitLed;
+extern  bool            secretLed;
+extern  bool            shootLed;
+extern  bool            healthLed;
+extern  bool            treasureLed;
+extern  bool            turn180;
+void    LedTreasure (void);
+extern  bool            ammoLed;
+void    LedSecretEnd (void);
+void    LedHealth (bool full);
+void    LedAmmo (bool full);
+void    LedSecret (void);
+void    LedShoot (void);
+void    LedOff (void);                     // red notification light
+void    LedTick (void);
+extern  bool            bottomDirty;
+extern  bool            menuBottomPreview;
+void    DrawBottomBar (void);              // fullscreen view: status bar on the touch screen
 
 extern  int             lastgamemusicoffset;
 

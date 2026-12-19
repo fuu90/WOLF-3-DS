@@ -444,6 +444,8 @@ void SD_PrepareSound(int which)
     free(wavebuffer);
 }
 
+bool quietDigi = false;     // set while the quiet "wall press" sound is played
+
 int SD_PlayDigitized(word which,int leftpos,int rightpos)
 {
     if (!DigiMode)
@@ -454,6 +456,7 @@ int SD_PlayDigitized(word which,int leftpos,int rightpos)
 
     int channel = SD_GetChannelForDigi(which);
     SD_SetPosition(channel, leftpos,rightpos);
+    Mix_Volume(channel, quietDigi ? 44 : MIX_MAX_VOLUME);
 
     DigiPlaying = true;
 

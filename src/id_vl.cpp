@@ -1,6 +1,7 @@
 // ID_VL.C
 
 #include <string.h>
+#include <3ds.h>
 #include "wl_def.h"
 #pragma hdrstop
 
@@ -191,6 +192,232 @@ void VL_FillPalette (int red, int green, int blue)
 =================
 */
 
+// When stretchScreen is on, the 320x200 picture area is stretched to fill the whole
+// 400x240 top screen (used for the boot screen and the credits screen).
+bool stretchScreen = false;
+
+//
+// MENU STEREO 3D
+// While a menu is open, everything drawn is also tagged with a depth layer:
+//   0 = background, 1 = red box (pushed in), 2 = text/titles/options (pop out), 3 = selection gun (pops out most)
+//
+bool menuStereo = false;
+static bool presentFading = false;      // true while a palette change / fade step is being shown
+int menuDepth = 2;          // layer given to what is drawn now
+int menuDepthForce = -1;    // >= 0: every drawing goes to this layer
+static byte *depthMap = NULL;
+
+void VL_MarkDepth (int x, int y, int w, int h, int color)
+{
+    return;     // menu 3D is switched off for now: nothing to record
+    if(!menuStereo) return;
+    if(!depthMap)
+    {
+        depthMap = (byte *) calloc(screenWidth * screenHeight, 1);
+        if(!depthMap) return;
+    }
+    int d = menuDepth;
+    if(menuDepthForce >= 0) d = menuDepthForce;
+    else if(color == 0x2d) d = 1;       // the red menu box colour
+    else if(color == 0x29) d = 0;       // the plain background colour
+
+    if(x < 0) { w += x; x = 0; }
+    if(y < 0) { h += y; y = 0; }
+    if(x + w > (int) screenWidth) w = screenWidth - x;
+    if(y + h > (int) screenHeight) h = screenHeight - y;
+    for(int yy = 0; yy < h; yy++)
+        memset(depthMap + (y + yy) * screenWidth + x, d, w > 0 ? w : 0);
+}
+
+static void MenuStereoPresent (SDL_Surface *src, float s)
+{
+    gfxSet3D(true);
+    const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat(GFX_TOP);
+    const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
+
+    const SDL_Color *pal = src->format->palette->colors;
+    Uint32 mapL[256];
+    u32 mapR[256];
+    for(int i = 0; i < 256; i++)
+    {
+        const SDL_Color &c = pal[i];
+        mapL[i] = SDL_MapRGB(screen->format, c.r, c.g, c.b);
+        if(bpp == 4)      mapR[i] = ((u32) c.r << 24) | ((u32) c.g << 16) | ((u32) c.b << 8) | 255;
+        else if(bpp == 3) mapR[i] = ((u32) c.r << 16) | ((u32) c.g << 8) | c.b;
+        else              mapR[i] = ((c.r >> 3) << 11) | ((c.g >> 2) << 5) | (c.b >> 3);
+    }
+
+    // layer 0 background, 1 red box (pushed in), 2 text and titles, 3 selection gun
+    const int layerShift[4] = { 0, (int) (-5 * s - 0.5f), (int) (5 * s + 0.5f), (int) (10 * s + 0.5f) };
+    const int order[4] = { 1, 0, 2, 3 };       // back to front
+
+    const int W = screenWidth, H = screenHeight;
+    u8 *fbR = gfxGetFramebuffer(GFX_TOP, GFX_RIGHT, NULL, NULL);
+    if(SDL_MUSTLOCK(screen)) SDL_LockSurface(screen);
+
+    static byte line[1024];
+    for(int eye = 0; eye < 2; eye++)
+    {
+        const int sign = eye ? -1 : 1;
+        for(int y = 0; y < H; y++)
+        {
+            const byte *srow = (const byte *) src->pixels + y * src->pitch;
+            const byte *drow = depthMap ? depthMap + y * W : NULL;
+            // what is behind the text and the gun: the nearest red-box / background colour on this row
+            // (so no red "shadow" is left where a front piece moved away)
+            {
+                int last = -1;
+                for(int x = 0; x < W; x++)
+                {
+                    if(!drow || drow[x] < 2) { line[x] = srow[x]; last = x; }
+                    else if(last >= 0) line[x] = line[last];
+                    else line[x] = 0x29;
+                }
+                int next = -1;
+                for(int x = W - 1; x >= 0; x--)
+                {
+                    if(!drow || drow[x] < 2) next = x;
+                    else if(last < 0 || line[x] == 0x29) { if(next >= 0) line[x] = srow[next]; }
+                }
+            }
+            if(s <= 0.001f)
+                memcpy(line, srow, W);          // fading: both eyes get the same flat picture
+            else
+            for(int oi = 0; oi < 4; oi++)
+            {
+                const int d = order[oi];
+                const int sh = sign * layerShift[d];
+                for(int x = 0; x < W; x++)
+                {
+                    if((drow ? drow[x] : 0) != d) continue;
+                    const int nx = x + sh;
+                    if(nx >= 0 && nx < W) line[nx] = srow[x];
+                }
+            }
+            if(eye == 0)
+            {
+                Uint32 *out = (Uint32 *) ((Uint8 *) screen->pixels + y * screen->pitch);
+                for(int x = 0; x < W; x++) out[x] = mapL[line[x]];
+            }
+            else if(fbR)
+            {
+                for(int x = 0; x < W; x++)
+                {
+                    u8 *p = fbR + bpp * (240 * x + (239 - y));
+                    const u32 v = mapR[line[x]];
+                    if(bpp == 4)      *(u32 *) p = v;
+                    else if(bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
+                    else              *(u16 *) p = (u16) v;
+                }
+            }
+        }
+    }
+    if(SDL_MUSTLOCK(screen)) SDL_UnlockSurface(screen);
+}
+
+// In menus the touch screen is filled with the menu's background red (and fades with it);
+// only the Change View preview at max fullscreen shows the touch screen layout.
+// The touch screen must have ONE picture buffer: with two, every screen update swaps them and the
+// picture we drew jumps back and forth (this made the bar and the prompts "move around").
+void VL_BottomSingleBuffer (void)
+{
+    static bool done = false;
+    if(!done)
+    {
+        done = true;
+        gfxSetDoubleBuffering(GFX_BOTTOM, false);
+    }
+}
+
+static void MenuBottomScreen (SDL_Surface *src)
+{
+    VL_BottomSingleBuffer();
+    if(menuBottomPreview && ingame)
+    {
+        DrawBottomBar();
+        return;
+    }
+    u8 *fb = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    if(!fb || !src->format->palette) return;
+
+    const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat(GFX_BOTTOM);
+    const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
+    // red background with the button prompts: drawn small, then enlarged 2x over the whole touch screen
+    static SDL_Surface *ps = NULL;
+    if(!ps)
+    {
+        ps = SDL_CreateRGBSurface(SDL_SWSURFACE, 160, 120, 8, 0, 0, 0, 0);
+        if(!ps) return;
+    }
+    SDL_SetColors(ps, src->format->palette->colors, 0, 256);
+    DrawBottomPrompts(ps);
+
+    u8 pix[256][4];
+    for(int i = 0; i < 256; i++)
+    {
+        const SDL_Color &c = src->format->palette->colors[i];
+        if(bpp == 4)      { pix[i][0] = 255; pix[i][1] = c.b; pix[i][2] = c.g; pix[i][3] = c.r; }
+        else if(bpp == 3) { pix[i][0] = c.b; pix[i][1] = c.g; pix[i][2] = c.r; }
+        else
+        {
+            const u16 v = ((c.r >> 3) << 11) | ((c.g >> 2) << 5) | (c.b >> 3);
+            pix[i][0] = v & 255; pix[i][1] = v >> 8;
+        }
+    }
+    for(int bx = 0; bx < 320; bx++)
+        for(int by = 0; by < 240; by++)
+        {
+            const byte idx = ((const byte *) ps->pixels)[(by / 2) * ps->pitch + bx / 2];
+            // the touch screen is 240 wide x 320 tall, turned sideways
+            memcpy(fb + bpp * (240 * bx + (239 - by)), pix[idx], bpp);
+        }
+    gfxFlushBuffers();
+    bottomDirty = true;         // the game clears it again when it takes over
+}
+
+void VL_PresentBuffer (SDL_Surface *src)
+{
+    // Touch screen in menus (red background + prompts) is switched off while we hunt the submenu crash
+    const bool menuBottomEnabled = false;
+    if(menuBottomEnabled && menuStereo)
+        MenuBottomScreen(src);
+
+    // Stereo 3D on the menus is switched off for now (set to true to bring it back)
+    const bool menuStereoEnabled = false;
+    if(menuStereoEnabled && menuStereo && screen->format->BytesPerPixel == 4 && src->w == (int) screenWidth
+        && src->h == (int) screenHeight && !stretchScreen)
+    {
+        const float slider = osGet3DSliderState();
+        if(slider > 0.03f)
+        {
+            // while the screen fades, show the plain picture in both eyes (steadier, faster)
+            MenuStereoPresent(src, presentFading ? 0.0f : slider);
+            return;
+        }
+    }
+    gfxSet3D (false);       // other screens and fades are flat (only the 3D game view and menus use stereo)
+    if(!stretchScreen || src->w < 320 || src->h < 200 || screen->format->BytesPerPixel != 4)
+    {
+        SDL_BlitSurface(src, NULL, screen, NULL);
+        return;
+    }
+
+    Uint32 map[256];
+    SDL_Color *pal = src->format->palette->colors;
+    for(int i = 0; i < 256; i++)
+        map[i] = SDL_MapRGB(screen->format, pal[i].r, pal[i].g, pal[i].b);
+
+    if(SDL_MUSTLOCK(screen)) SDL_LockSurface(screen);
+    for(unsigned y = 0; y < screenHeight; y++)
+    {
+        Uint8 *srow = (Uint8 *) src->pixels + (y * 200 / screenHeight) * src->pitch;
+        Uint32 *drow = (Uint32 *) ((Uint8 *) screen->pixels + y * screen->pitch);
+        for(unsigned x = 0; x < screenWidth; x++)
+            drow[x] = map[srow[x * 320 / screenWidth]];
+    }
+    if(SDL_MUSTLOCK(screen)) SDL_UnlockSurface(screen);
+}
+
 void VL_SetColor	(int color, int red, int green, int blue)
 {
     SDL_Color col = { (Uint8) red, (Uint8) green, (Uint8) blue };
@@ -201,7 +428,9 @@ void VL_SetColor	(int color, int red, int green, int blue)
     else
     {
         SDL_SetPalette(curSurface, SDL_LOGPAL, &col, color, 1);
-        SDL_BlitSurface(curSurface, NULL, screen, NULL);
+        presentFading = true;
+        VL_PresentBuffer(curSurface);
+        presentFading = false;
         SDL_Flip(screen);
     }
 }
@@ -245,7 +474,9 @@ void VL_SetPalette (SDL_Color *palette, bool forceupdate)
         SDL_SetPalette(curSurface, SDL_LOGPAL, palette, 0, 256);
         if(forceupdate)
         {
-            SDL_BlitSurface(curSurface, NULL, screen, NULL);
+            presentFading = true;
+            VL_PresentBuffer(curSurface);
+            presentFading = false;
             SDL_Flip(screen);
         }
     }
@@ -459,6 +690,7 @@ byte VL_GetPixel (int x, int y)
 void VL_Hlin (unsigned x, unsigned y, unsigned width, int color)
 {
     byte *ptr;
+    if(menuStereo) VL_MarkDepth(x, y, width, 1, color);
 
     assert(x >= 0 && x + width <= screenWidth
             && y >= 0 && y < screenHeight
@@ -484,6 +716,7 @@ void VL_Hlin (unsigned x, unsigned y, unsigned width, int color)
 void VL_Vlin (int x, int y, int height, int color)
 {
 	byte *ptr;
+	if(menuStereo) VL_MarkDepth(x, y, 1, height, color);
 
 	assert(x >= 0 && (unsigned) x < screenWidth
 			&& y >= 0 && (unsigned) y + height <= screenHeight
@@ -515,6 +748,7 @@ void VL_Vlin (int x, int y, int height, int color)
 void VL_BarScaledCoord (int scx, int scy, int scwidth, int scheight, int color)
 {
 	byte *ptr;
+	if(menuStereo) VL_MarkDepth(scx, scy, scwidth, scheight, color);
 
 	assert(scx >= 0 && (unsigned) scx + scwidth <= screenWidth
 			&& scy >= 0 && (unsigned) scy + scheight <= screenHeight
@@ -593,6 +827,7 @@ void VL_MemToScreenScaledCoord (byte *source, int width, int height, int destx, 
     byte *ptr;
     int i, j, sci, scj;
     unsigned m, n;
+    if(menuStereo) VL_MarkDepth(destx, desty, width * scaleFactor, height * scaleFactor, -1);
 
     assert(destx >= 0 && destx + width * scaleFactor <= screenWidth
             && desty >= 0 && desty + height * scaleFactor <= screenHeight
@@ -637,6 +872,7 @@ void VL_MemToScreenScaledCoord (byte *source, int origwidth, int origheight, int
     byte *ptr;
     int i, j, sci, scj;
     unsigned m, n;
+    if(menuStereo) VL_MarkDepth(destx, desty, width * scaleFactor, height * scaleFactor, -1);
 
     assert(destx >= 0 && destx + width * scaleFactor <= screenWidth
             && desty >= 0 && desty + height * scaleFactor <= screenHeight

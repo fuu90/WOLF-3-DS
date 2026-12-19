@@ -393,6 +393,31 @@ void PollJoystickMove (void)
 ===================
 */
 
+// Button choices: row 0 Open, 1 Fire, 2 Strafe (left, right), 3 Turn (left, right). 0 = not assigned.
+const int speedPct[NUMSPEEDS] = { 50, 75, 100, 125, 150, 200 };    // Controls menu: speed choices (percent)
+int strafeSpeedIdx = 2;     // Controls menu: strafe speed (100%)
+int turnSpeedIdx = 2;       // Controls menu: turn speed (100%)
+bool turn180 = true;        // More Options: double tap L or R = instant 180 degree turn
+bool circleTurn = true;   // Controls menu: circle pad moves + turns (true) or only moves (false)
+// rows 4 and 5 are the gyro buttons: 4 = gyro while held, 5 = gyro on / off switch
+unsigned int bindings[6][2] = { { KEY_B, 0 }, { KEY_A, 0 }, { KEY_L, KEY_R }, { KEY_DLEFT, KEY_DRIGHT },
+                                { KEY_X, 0 }, { KEY_Y, 0 } };
+int gyroSensIdx = 2;        // Controls menu: gyro sensitivity (100%)
+static bool gyroSwitched = false;   // the on / off switch state
+
+void ResetBindings (void)
+{
+    circleTurn = true;
+    strafeSpeedIdx = turnSpeedIdx = gyroSensIdx = 2;
+    gyroSwitched = false;
+    bindings[4][0] = KEY_X;  bindings[4][1] = 0;
+    bindings[5][0] = KEY_Y;  bindings[5][1] = 0;
+    bindings[0][0] = KEY_B;  bindings[0][1] = 0;
+    bindings[1][0] = KEY_A;  bindings[1][1] = 0;
+    bindings[2][0] = KEY_L;  bindings[2][1] = KEY_R;
+    bindings[3][0] = KEY_DLEFT;  bindings[3][1] = KEY_DRIGHT;
+}
+
 void PollControls (void)
 {
     int max, min, i;
@@ -460,23 +485,24 @@ void PollControls (void)
 
     //u32 kToggle = hidKeysDown(CONTROLLER_P1_AUTO);
 
-    if((kDown & KEY_A) || (kDown & KEY_ZR))
+    // the buttons are the ones chosen in the Controls menu
+    const u32 assignedKeys = bindings[0][0] | bindings[1][0] | bindings[2][0] | bindings[2][1]
+                           | bindings[3][0] | bindings[3][1] | bindings[4][0] | bindings[5][0];
+
+    if(kDown & bindings[1][0])
         buttonstate[bt_attack] = true;
 
-    if((kDown & KEY_B))
+    if(kDown & bindings[0][0])
         buttonstate[bt_use] = true;
 
-    if((kDown & KEY_X))
-        buttonstate[bt_strafe] = true;
-
-    if((kDown & KEY_Y) || (kDown & KEY_ZL))
+    if(kDown & (KEY_Y | KEY_ZL) & ~assignedKeys)    // run: Y or ZL, unless used for something else
         buttonstate[bt_run] = true;
 
-    if((kDown & KEY_R))
-        buttonstate[bt_nextweapon] = true;
+    if(kDown & bindings[2][0])
+        buttonstate[bt_strafeleft] = true;
 
-    if((kDown & KEY_L))
-        buttonstate[bt_prevweapon] = true;
+    if(kDown & bindings[2][1])
+        buttonstate[bt_straferight] = true;
 
     if((kDown & KEY_START))
         buttonstate[bt_esc] = true;
@@ -510,16 +536,89 @@ void PollControls (void)
         controly -= delta;
     if((kDown & KEY_DDOWN))
         controly += delta;
-    if((kDown & KEY_DLEFT))
-        controlx -= delta;
-    if((kDown & KEY_DRIGHT))
-        controlx += delta;
+    // double tap of L or R (same button twice, quickly): instant 180 degree turn
+    {
+        static u32 prevHeld = 0;
+        static unsigned lastTap[2] = { 0, 0 };
+        const u32 pressed = kDown & ~prevHeld;
+        prevHeld = kDown;
+        const u32 keys[2] = { KEY_L, KEY_R };
+        const unsigned now = SDL_GetTicks ();
+        for (int k = 0; k < 2; k++)
+            if (pressed & keys[k])
+            {
+                if (turn180 && lastTap[k] && now - lastTap[k] < 180)
+                {
+                    player->angle += ANGLES / 2;
+                    if (player->angle >= ANGLES)
+                        player->angle -= ANGLES;
+                    lastTap[k] = 0;
+                }
+                else
+                    lastTap[k] = now;
+            }
+    }
+
+    // gyro aiming: turn the whole 3DS left / right to turn in the game
+    {
+        static u32 prevG = 0;
+        static bool gyroStarted = false;
+        static float gyroCoeff = 1.0f, gyroAcc = 0.0f;
+        const u32 pressedG = kDown & ~prevG;
+        prevG = kDown;
+        if (bindings[5][0] && (pressedG & bindings[5][0]))
+            gyroSwitched = !gyroSwitched;
+        const bool gyroActive = gyroSwitched || (bindings[4][0] && (kDown & bindings[4][0]));
+        if (gyroActive)
+        {
+            if (!gyroStarted)
+            {
+                HIDUSER_EnableGyroscope ();
+                HIDUSER_EnableAccelerometer ();
+                HIDUSER_GetGyroscopeRawToDpsCoefficient (&gyroCoeff);
+                gyroStarted = true;
+            }
+            angularRate r;
+            accelVector a;
+            hidGyroRead (&r);
+            hidAccelRead (&a);
+            // spin around the real up direction (found with the tilt sensor), however the 3DS is held
+            const float len = sqrtf ((float) a.x * a.x + (float) a.y * a.y + (float) a.z * a.z);
+            float yaw = 0.0f;
+            if (len > 1.0f)
+                yaw = ((float) a.x * r.x + (float) a.y * r.y + (float) a.z * r.z) * gyroCoeff / len;   // degrees / second
+            if (yaw > -1.5f && yaw < 1.5f)
+                yaw = 0.0f;                                 // ignore tiny shakes
+            gyroAcc += yaw * ((float) tics / 70.0f) * speedPct[gyroSensIdx] / 100.0f;
+            const int whole = (int) gyroAcc;
+            gyroAcc -= whole;
+            player->angle += whole;
+            while (player->angle < 0)
+                player->angle += ANGLES;
+            while (player->angle >= ANGLES)
+                player->angle -= ANGLES;
+        }
+        else
+            gyroAcc = 0.0f;
+    }
+
+    const int tdelta = delta * speedPct[turnSpeedIdx] / 100;       // chosen turn speed
+    if(kDown & bindings[3][0])
+        controlx -= tdelta;
+    if(kDown & bindings[3][1])
+        controlx += tdelta;
 
     circlePosition cpos;
     int cx = 0, cy = 0;
 	hidCircleRead(&cpos);
-	if (abs(cpos.dx) > 32) 
-        cx = (cpos.dx) >> 1;
+	if (!circleTurn && abs(cpos.dx) > 32)   // "Move + Strafe": left / right strafes instead of turning
+    {
+        if (cpos.dx < 0) buttonstate[bt_strafeleft] = true;
+        else             buttonstate[bt_straferight] = true;
+        cx = 0;
+    }
+	else if (abs(cpos.dx) > 32)
+        cx = ((cpos.dx) >> 1) * speedPct[turnSpeedIdx] / 100;
 	else
         cx = 0;
 	
@@ -735,8 +834,14 @@ void CheckKeys (void)
     if(Paused)
     {
         int lastoffs = StopMusic();
-        LatchDrawPic (20 - 4, 80 - 2 * 8, PAUSEDPIC);
-        VH_UpdateScreen();
+        // always in the middle of the screen (and floating above everything in 3D)
+        SDL_Surface *pp = latchpics[2 + PAUSEDPIC - LATCHPICS_LUMP_START];
+        const int ppx = ((int) screenWidth - pp->w) / 2, ppy = ((int) screenHeight - pp->h) / 2;
+        if (!StereoPausePresent (pp, ppx, ppy))
+        {
+            VL_LatchToScreenScaledCoord (pp, 0, 0, pp->w, pp->h, ppx, ppy);
+            VH_UpdateScreen();
+        }
         IN_Ack ();
         Paused = false;
         ContinueMusic(lastoffs);
@@ -1338,6 +1443,7 @@ void PlayLoop (void)
     InitLevelShadeTable();
 #endif
 
+    LedOff ();
     playstate = ex_stillplaying;
     lasttimecount = GetTimeCount();
     frameon = 0;
@@ -1357,6 +1463,7 @@ void PlayLoop (void)
     do
     {
         PollControls ();
+        LedTick ();
 
 //
 // actor thinking

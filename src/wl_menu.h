@@ -39,6 +39,8 @@
 #define INTROSONG       XTOWER2_MUS
 #endif
 
+void DrawMenuPrompts (int wx, int wy, int ww, int wh);
+
 #define SENSITIVE       60
 #define CENTERX         ((int) screenWidth / 2)
 #define CENTERY         ((int) screenHeight / 2)
@@ -48,15 +50,15 @@
 #define MENU_W  178
 #ifndef SPEAR
 #ifndef GOODTIMES
-#define MENU_H  13*10+6
+#define MENU_H  13*11+6
 #else
-#define MENU_H  13*9+6
+#define MENU_H  13*10+6
 #endif
 #else
-#define MENU_H  13*9+6
+#define MENU_H  13*10+6
 #endif
 
-#define SM_X    48
+#define SM_X    (CENTERX - 117)
 #define SM_W    250
 
 #define SM_Y1   20
@@ -75,8 +77,9 @@
 #define CTL_W   284
 #define CTL_H   60
 
-#define LSM_X   85
-#define LSM_Y   55
+#define LSM_X   (CENTERX - 77)
+#define LSM_Y   lsmY
+extern int lsmY;            // top row of the Load/Save list (set when the screen is drawn)
 #define LSM_W   175
 #define LSM_H   10*13+10
 
@@ -190,6 +193,8 @@ void FixupCustom(int w);
 
 int CP_NewGame(int);
 int CP_Sound(int);
+int CP_WallPress(int);
+void DrawWallMenu(void);
 int  CP_LoadGame(int quick);
 int  CP_SaveGame(int quick);
 int CP_Control(int);
@@ -211,12 +216,15 @@ enum {MOUSE,JOYSTICK,KEYBOARDBTNS,KEYBOARDMOVE};        // FOR INPUT TYPES
 
 enum menuitems
 {
+        backtodemo,         // "Back to Game": only shown while a game is running
+        loadgame,
         newgame,
+        savegame,
+        viewscores,         // becomes "End Game" once a game has started
         soundmenu,
         control,
-        loadgame,
-        savegame,
         changeview,
+        wallpress,          // "WallPressing"
 
 #ifndef GOODTIMES
 #ifndef SPEAR
@@ -224,10 +232,10 @@ enum menuitems
 #endif
 #endif
 
-        viewscores,
-        backtodemo,
         quit
 };
+
+extern int MainMenuFirst;   // 0 while a game is running (Back to Game is shown), otherwise 1
 
 //
 // WL_INTER

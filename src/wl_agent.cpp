@@ -202,9 +202,9 @@ void ControlMovement (objtype *ob)
         if(angle >= ANGLES)
             angle -= ANGLES;
         if(buttonstate[bt_run])
-            Thrust(angle, RUNMOVE * MOVESCALE * tics);
+            Thrust(angle, RUNMOVE * MOVESCALE * tics * speedPct[strafeSpeedIdx] / 100);
         else
-            Thrust(angle, BASEMOVE * MOVESCALE * tics);
+            Thrust(angle, BASEMOVE * MOVESCALE * tics * speedPct[strafeSpeedIdx] / 100);
     }
 
     if(buttonstate[bt_straferight])
@@ -213,9 +213,9 @@ void ControlMovement (objtype *ob)
         if(angle < 0)
             angle += ANGLES;
         if(buttonstate[bt_run])
-            Thrust(angle, RUNMOVE * MOVESCALE * tics );
+            Thrust(angle, RUNMOVE * MOVESCALE * tics * speedPct[strafeSpeedIdx] / 100);
         else
-            Thrust(angle, BASEMOVE * MOVESCALE * tics);
+            Thrust(angle, BASEMOVE * MOVESCALE * tics * speedPct[strafeSpeedIdx] / 100);
     }
 
     //
@@ -321,7 +321,7 @@ void StatusDrawFace(unsigned picnum)
 
 void DrawFace (void)
 {
-    if(viewsize == 21 && ingame) return;
+    if(viewsize == 21 && ingame && !barRedirect) return;
     if (SD_SoundPlaying() == GETGATLINGSND)
         StatusDrawFace(GOTGATLINGPIC);
     else if (gamestate.health)
@@ -432,7 +432,7 @@ static void LatchNumber (int x, int y, unsigned width, int32_t number)
 
 void DrawHealth (void)
 {
-    if(viewsize == 21 && ingame) return;
+    if(viewsize == 21 && ingame && !barRedirect) return;
     LatchNumber (21,16,3,gamestate.health);
 }
 
@@ -444,6 +444,187 @@ void DrawHealth (void)
 =
 ===============
 */
+
+//
+// Red notification light: flashes when the player is hit, stays red when he dies
+//
+static bool ledReady = false, ledTried = false;
+static bool ledDead = false;
+
+enum ledkind { WLED_OFF, WLED_HIT, WLED_DEAD, WLED_SECRET, WLED_SHOOT,
+               WLED_HEALTH, WLED_HEALTHFULL, WLED_AMMO, WLED_AMMOFULL,
+               WLED_TREASURE, WLED_TREASUREFULL, WLED_SECRETFULL };
+static unsigned ledOffAt = 0;           // when the current flash must be switched off (0 = none)
+static bool secretActive = false;       // a secret wall is sliding: keep the purple pulse going
+static unsigned secretLastStart = 0;
+
+// one smooth pulse over 16 frames
+static void LedPulse (MCU_InfoLedPattern &p, int r, int g, int b)
+{
+    for (int i = 0; i < 15; i++)
+    {
+        const float k = (1.0f - cosf (i * 6.2831853f / 15.0f)) / 2.0f;
+        p.redPattern[i] = (u8) (r * k);
+        p.greenPattern[i] = (u8) (g * k);
+        p.bluePattern[i] = (u8) (b * k);
+    }
+}
+
+// two quick flashes
+static void LedDouble (MCU_InfoLedPattern &p, int r, int g, int b)
+{
+    const int on[] = { 0, 1, 2, 3, 6, 7, 8, 9 };        // two flashes, each 200 ms long
+    for (int j = 0; j < 8; j++)
+    {
+        p.redPattern[on[j]] = r;
+        p.greenPattern[on[j]] = g;
+        p.bluePattern[on[j]] = b;
+    }
+}
+
+// Plays a small colour animation on the notification light (it ends on "off", except when dead)
+static void LedPlay (ledkind kind)
+{
+    if (!ledTried)
+    {
+        ledTried = true;
+        ledReady = R_SUCCEEDED (mcuHwcInit ());
+    }
+    if (!ledReady) return;
+    if (ledDead && kind != WLED_OFF) return;     // once dead the light stays red
+
+    MCU_InfoLedPattern p;
+    memset (&p, 0, sizeof (p));
+    p.animation.ticksPerFrame = mcuTicksFromMs (50);
+    p.animation.frameTransitionDelay = 0;       // sharp changes
+    p.animation.numLastFrameRepeats = 0xFF;     // play once, then hold the last frame (always "off") for good
+
+    switch (kind)
+    {
+        case WLED_HIT:                           // red flash
+            for (int i = 0; i < 8; i++) p.redPattern[i] = 255;
+            break;
+        case WLED_DEAD:                          // red, stays on
+            for (int i = 0; i < 32; i++) p.redPattern[i] = 255;
+            p.animation.numLastFrameRepeats = 0xFF;
+            break;
+        case WLED_SHOOT:                         // short yellow flash, only for the shot
+            for (int i = 0; i < 2; i++) p.redPattern[i] = p.greenPattern[i] = 255;
+            break;
+        case WLED_SECRET:                        // purple pulse (repeated while the wall moves)
+            p.animation.frameTransitionDelay = p.animation.ticksPerFrame;      // smooth
+            LedPulse (p, 200, 0, 255);
+            break;
+        case WLED_HEALTH:                        // green pulse
+            p.animation.frameTransitionDelay = p.animation.ticksPerFrame;
+            LedPulse (p, 0, 255, 0);
+            break;
+        case WLED_HEALTHFULL:                    // green, quick double flash
+            LedDouble (p, 0, 255, 0);
+            break;
+        case WLED_AMMO:                          // blue pulse
+            p.animation.frameTransitionDelay = p.animation.ticksPerFrame;
+            LedPulse (p, 0, 0, 255);
+            break;
+        case WLED_AMMOFULL:                      // blue, quick double flash
+            LedDouble (p, 0, 0, 255);
+            break;
+        case WLED_TREASURE:                      // white pulse
+            p.animation.frameTransitionDelay = p.animation.ticksPerFrame;
+            LedPulse (p, 255, 255, 255);
+            break;
+        case WLED_TREASUREFULL:                  // white, quick double flash
+            LedDouble (p, 255, 255, 255);
+            break;
+        case WLED_SECRETFULL:                    // purple, quick double flash
+            LedDouble (p, 200, 0, 255);
+            break;
+        default:
+            break;
+    }
+    MCUHWC_SetInfoLedPattern (&p);
+
+    // every one-shot animation is switched off by hand when its time is up (see LedTick)
+    switch (kind)
+    {
+        case WLED_HIT:        ledOffAt = SDL_GetTicks () + 450; break;
+        case WLED_SHOOT:      ledOffAt = SDL_GetTicks () + 120; break;
+        case WLED_HEALTH:
+        case WLED_TREASURE:
+        case WLED_AMMO:       ledOffAt = SDL_GetTicks () + 800; break;
+        case WLED_HEALTHFULL:
+        case WLED_TREASUREFULL:
+        case WLED_SECRETFULL:
+        case WLED_AMMOFULL:   ledOffAt = SDL_GetTicks () + 700; break;
+        default:              ledOffAt = 0; break;
+    }
+}
+
+void LedOff (void)
+{
+    ledDead = false;
+    secretActive = false;
+    LedPlay (WLED_OFF);
+}
+
+void LedTick (void)                     // called every frame while playing
+{
+    if (ledOffAt && SDL_GetTicks () >= ledOffAt)
+    {
+        ledOffAt = 0;
+        if (!ledDead && !secretActive)
+            LedPlay (WLED_OFF);
+    }
+
+    // the purple pulse repeats for as long as the secret wall is moving
+    if (secretActive && SDL_GetTicks () - secretLastStart >= 780)
+    {
+        secretLastStart = SDL_GetTicks ();
+        LedPlay (WLED_SECRET);
+    }
+}
+
+void LedSecret (void)
+{
+    if (!secretLed) return;
+    secretActive = true;
+    secretLastStart = SDL_GetTicks ();
+    LedPlay (WLED_SECRET);
+}
+
+void LedSecretEnd (void)                // the secret wall has stopped
+{
+    if (!secretActive) return;
+    secretActive = false;
+    if (ledDead) return;
+    // every secret of the level found: quick double flash
+    if (gamestate.secrettotal > 0 && gamestate.secretcount >= gamestate.secrettotal)
+        LedPlay (WLED_SECRETFULL);
+    else
+        LedPlay (WLED_OFF);
+}
+
+void LedTreasure (void)                 // a treasure was picked up
+{
+    if (!treasureLed) return;
+    const bool all = gamestate.treasuretotal > 0 && gamestate.treasurecount >= gamestate.treasuretotal;
+    LedPlay (all ? WLED_TREASUREFULL : WLED_TREASURE);
+}
+
+void LedHealth (bool full)
+{
+    if (healthLed) LedPlay (full ? WLED_HEALTHFULL : WLED_HEALTH);
+}
+
+void LedAmmo (bool full)
+{
+    if (ammoLed) LedPlay (full ? WLED_AMMOFULL : WLED_AMMO);
+}
+
+void LedShoot (void)
+{
+    if (shootLed) LedPlay (WLED_SHOOT);
+}
 
 void TakeDamage (int points,objtype *attacker)
 {
@@ -465,7 +646,19 @@ void TakeDamage (int points,objtype *attacker)
     }
 
     if (godmode != 2)
+    {
         StartDamageFlash (points);
+        if (hitLed)
+        {
+            if (gamestate.health <= 0)
+            {
+                LedPlay (WLED_DEAD);     // stays red
+                ledDead = true;
+            }
+            else
+                LedPlay (WLED_HIT);
+        }
+    }
 
     DrawHealth ();
     DrawFace ();
@@ -492,9 +685,12 @@ void TakeDamage (int points,objtype *attacker)
 
 void HealSelf (int points)
 {
+    const int oldhealth = gamestate.health;
     gamestate.health += points;
     if (gamestate.health>100)
         gamestate.health = 100;
+    if (gamestate.health > oldhealth)
+        LedHealth (gamestate.health == 100);
 
     DrawHealth ();
     DrawFace ();
@@ -514,7 +710,7 @@ void HealSelf (int points)
 
 void DrawLevel (void)
 {
-    if(viewsize == 21 && ingame) return;
+    if(viewsize == 21 && ingame && !barRedirect) return;
 #ifdef SPEAR
     if (gamestate.mapon == 20)
         LatchNumber (2,16,2,18);
@@ -536,7 +732,7 @@ void DrawLevel (void)
 
 void DrawLives (void)
 {
-    if(viewsize == 21 && ingame) return;
+    if(viewsize == 21 && ingame && !barRedirect) return;
     LatchNumber (14,16,1,gamestate.lives);
 }
 
@@ -569,7 +765,7 @@ void GiveExtraMan (void)
 
 void DrawScore (void)
 {
-    if(viewsize == 21 && ingame) return;
+    if(viewsize == 21 && ingame && !barRedirect) return;
     LatchNumber (6,16,6,gamestate.score);
 }
 
@@ -604,7 +800,7 @@ void GivePoints (int32_t points)
 
 void DrawWeapon (void)
 {
-    if(viewsize == 21 && ingame) return;
+    if(viewsize == 21 && ingame && !barRedirect) return;
     StatusDrawPic (32,8,KNIFEPIC+gamestate.weapon);
 }
 
@@ -619,7 +815,7 @@ void DrawWeapon (void)
 
 void DrawKeys (void)
 {
-    if(viewsize == 21 && ingame) return;
+    if(viewsize == 21 && ingame && !barRedirect) return;
     if (gamestate.keys & 1)
         StatusDrawPic (30,4,GOLDKEYPIC);
     else
@@ -662,7 +858,7 @@ void GiveWeapon (int weapon)
 
 void DrawAmmo (void)
 {
-    if(viewsize == 21 && ingame) return;
+    if(viewsize == 21 && ingame && !barRedirect) return;
     LatchNumber (27,16,2,gamestate.ammo);
 }
 
@@ -684,9 +880,12 @@ void GiveAmmo (int ammo)
             DrawWeapon ();
         }
     }
+    const int oldammo = gamestate.ammo;
     gamestate.ammo += ammo;
     if (gamestate.ammo > 99)
         gamestate.ammo = 99;
+    if (gamestate.ammo > oldammo)
+        LedAmmo (gamestate.ammo == 99);
     DrawAmmo ();
 }
 
@@ -751,21 +950,25 @@ void GetBonus (statobj_t *check)
             SD_PlaySound (BONUS1SND);
             GivePoints (100);
             gamestate.treasurecount++;
+            LedTreasure ();
             break;
         case    bo_chalice:
             SD_PlaySound (BONUS2SND);
             GivePoints (500);
             gamestate.treasurecount++;
+            LedTreasure ();
             break;
         case    bo_bible:
             SD_PlaySound (BONUS3SND);
             GivePoints (1000);
             gamestate.treasurecount++;
+            LedTreasure ();
             break;
         case    bo_crown:
             SD_PlaySound (BONUS4SND);
             GivePoints (5000);
             gamestate.treasurecount++;
+            LedTreasure ();
             break;
 
         case    bo_clip:
@@ -1189,8 +1392,71 @@ void Cmd_Use (void)
         buttonheld[bt_use] = true;
         OperateDoor (doornum & ~BIT_DOOR);
     }
+    else if (wallSound)
+    {
+        // the "can't use this wall" sound: quiet, and not more than about twice a second
+        static unsigned int lastWallSnd = 0;
+        unsigned int now = SDL_GetTicks ();
+        if (now - lastWallSnd > 500)
+        {
+            lastWallSnd = now;
+            quietDigi = true;
+            SD_PlaySound (DONOTHINGSND);
+            quietDigi = false;
+        }
+    }
+}
+
+//
+// WALLPRESSING: is the player touching a wall (or a shut door) straight in front of them?
+// Used by the "Automatic" option to press "use" on its own.
+//
+bool wallAuto = false;      // WallPressing menu: Automatic On/Off
+bool wallSound = true;      // Sound menu: Wallpressing Sound On/Off
+bool hitLed = true;         // More Options menu: red light when the player is hit
+bool secretLed = true;      // More Options menu: blue pulsing light when a secret opens
+bool shootLed = true;       // More Options menu: yellow flash when shooting
+bool healthLed = true;      // More Options menu: green pulse when gaining health
+bool ammoLed = true;        // More Options menu: blue pulse when gaining ammo
+bool treasureLed = true;    // More Options menu: white pulse when picking up treasure
+
+boolean TouchingWall (void)
+{
+    int checkx = player->tilex, checky = player->tiley;
+    int32_t dist;
+
+    if (player->angle < ANGLES/8 || player->angle > 7*ANGLES/8)
+    {
+        checkx++;
+        dist = ((int32_t) checkx << TILESHIFT) - player->x;
+    }
+    else if (player->angle < 3*ANGLES/8)
+    {
+        checky--;
+        dist = player->y - ((int32_t) player->tiley << TILESHIFT);
+    }
+    else if (player->angle < 5*ANGLES/8)
+    {
+        checkx--;
+        dist = player->x - ((int32_t) player->tilex << TILESHIFT);
+    }
     else
-        SD_PlaySound (DONOTHINGSND);
+    {
+        checky++;
+        dist = ((int32_t) checky << TILESHIFT) - player->y;
+    }
+
+    if (checkx < 0 || checky < 0 || checkx >= MAPSIZE || checky >= MAPSIZE)
+        return false;
+
+    const int tile = tilemap[checkx][checky];
+    if (!tile || tile == ELEVATORTILE)          // nothing there, or the level exit: never automatic
+        return false;
+    if (tile & BIT_DOOR)
+        if (doorposition[tile & ~BIT_DOOR] != 0)    // only shut doors
+            return false;
+
+    return dist <= MINDIST + 0x800;
 }
 
 /*
@@ -1283,6 +1549,8 @@ void    GunAttack (objtype *ob)
     int      damage;
     int      dx,dy,dist;
     int32_t  viewdist;
+
+    LedShoot ();                // yellow flash
 
     switch (gamestate.weapon)
     {
@@ -1512,6 +1780,20 @@ void    T_Player (objtype *ob)
 
     if ( buttonstate[bt_use] )
         Cmd_Use ();
+
+    // WallPressing "Automatic": press "use" once each time we start touching a wall or shut door
+    {
+        static bool wasTouching = false;
+        if (!wallAuto)
+            wasTouching = false;
+        else
+        {
+            const bool touching = TouchingWall ();
+            if (touching && !wasTouching)
+                Cmd_Use ();
+            wasTouching = touching;
+        }
+    }
 
     if ( buttonstate[bt_attack] && !buttonheld[bt_attack])
         Cmd_Fire ();

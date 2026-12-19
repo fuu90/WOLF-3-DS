@@ -315,6 +315,7 @@ PG13 (void)
 {
    //printf("FADEOUT\n");
     VW_FadeOut ();
+    stretchScreen = false;      // boot screen has faded out: back to normal drawing
    //printf("BACKGROUND\n");
     VWB_Bar (0, 0, screenWidth, screenHeight, 0x82);     // background
    //printf("CACHE PIC\n");
