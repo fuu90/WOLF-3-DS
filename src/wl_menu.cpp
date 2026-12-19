@@ -73,6 +73,7 @@ CP_itemtype MainMenu[] = {
     {1, STR_CL, CP_Control},
     {1, STR_CV, CP_ChangeView},
     {1, "More Options", CP_WallPress},
+    {1, "Check for Updates", CP_Update},
 
 #ifndef GOODTIMES
 #ifndef SPEAR
@@ -656,6 +657,11 @@ DrawMainMenu (void)
     ClearMScreen ();
 
     int boxTop = BoxTopUnder (C_OPTIONSPIC);
+    {
+        const int mh = MENU_H - 13 * MainMenuFirst;         // keep the whole box on the screen
+        if (boxTop + mh > (int) screenHeight - 2)
+            boxTop = (int) screenHeight - 2 - mh;
+    }
     MainItems.y = boxTop + 3;
     DrawMenuPrompts ((MENU_X) - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst);
     DrawStripes (10);
@@ -711,6 +717,19 @@ DrawMainMenu (void)
     }
 
     DrawMenu (&MainItems, &MainMenu[MainMenuFirst]);
+
+    // version number, bottom right
+    {
+        char ver[16];
+        word vw = 0, vh = 0;
+        snprintf (ver, sizeof (ver), "v%s", APP_VERSION);
+        fontnumber = 0;
+        VW_MeasurePropString (ver, &vw, &vh);
+        SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+        PrintX = (int) screenWidth - vw - 5;
+        PrintY = (int) screenHeight - vh - 3;
+        US_Print (ver);
+    }
     VW_UpdateScreen ();
 }
 
@@ -2048,7 +2067,9 @@ static void ConvertBinding (int toAct, unsigned int a, unsigned int b, unsigned 
 static void DrawCtl2 (void)
 {
     ClearMScreen ();
-    const int top = BoxTopUnder (C_CONTROLPIC);
+    int top = BoxTopUnder (C_CONTROLPIC);
+    if (top + CTL2_H > (int) screenHeight - 2)      // 12 rows: keep the whole box on the screen
+        top = (int) screenHeight - 2 - CTL2_H;
     CtlItems2.x = CTL_X;
     CtlItems2.y = top + 5;
     DrawStripes (10);
@@ -2069,7 +2090,7 @@ static void DrawCtl2 (void)
     char sp[16];
     PrintX = CTL2_VALX;
     PrintY = CtlItems2.y + 7 * 13;
-    snprintf (sp, sizeof (sp), "%d%%", speedPct[gyroSensIdx]);
+    snprintf (sp, sizeof (sp), "%d%%", gyroPct[gyroSensIdx]);
     US_Print (sp);
     PrintX = CTL2_VALX;
     PrintY = CtlItems2.y + 8 * 13;
@@ -2244,7 +2265,7 @@ CP_Control (int)
         else if (which == 7 || which == 8 || which == 10 || which == 11)      // A steps through the speeds
         {
             int &idx = which == 7 ? gyroSensIdx : which == 8 ? cstickIdx : which == 10 ? strafeSpeedIdx : turnSpeedIdx;
-            idx = (idx + 1) % NUMSPEEDS;
+            idx = (idx + 1) % (which == 7 ? NUMGYRO : NUMSPEEDS);
             WaitPadRelease ();
             DrawCtl2 ();
         }

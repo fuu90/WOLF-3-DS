@@ -402,7 +402,8 @@ bool circleTurn = true;   // Controls menu: circle pad moves + turns (true) or o
 // rows 4 and 5 are the gyro buttons: 4 = gyro while held, 5 = gyro on / off switch
 unsigned int bindings[6][2] = { { KEY_B, 0 }, { KEY_A, 0 }, { KEY_L, KEY_R }, { KEY_DLEFT, KEY_DRIGHT },
                                 { KEY_X, 0 }, { KEY_Y, 0 } };
-int gyroSensIdx = 2;        // Controls menu: gyro sensitivity (100%)
+const int gyroPct[NUMGYRO] = { 5, 10, 20, 35, 50, 75, 100 };   // Controls menu: gyro sensitivity choices
+int gyroSensIdx = 2;        // Controls menu: gyro sensitivity (20%)
 int cstickIdx = 2;          // Controls menu: C-Stick sensitivity (100%)
 const int dimPct[NUMDIM] = { 100, 80, 60, 40, 20 };     // More Options: touch screen brightness
 int touchDimIdx = 0;
@@ -592,7 +593,8 @@ void PollControls (void)
                 yaw = ((float) a.x * r.x + (float) a.y * r.y + (float) a.z * r.z) * gyroCoeff / len;   // degrees / second
             if (yaw > -1.5f && yaw < 1.5f)
                 yaw = 0.0f;                                 // ignore tiny shakes
-            gyroAcc += yaw * ((float) tics / 70.0f) * speedPct[gyroSensIdx] / 100.0f;
+            // 100% = the strongest setting (a quarter of a 1:1 turn); the lowest is 5% of that
+            gyroAcc -= yaw * ((float) tics / 70.0f) * gyroPct[gyroSensIdx] / 100.0f * 0.25f;
             const int whole = (int) gyroAcc;
             gyroAcc -= whole;
             player->angle += whole;

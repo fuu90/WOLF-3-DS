@@ -1029,6 +1029,8 @@ extern  unsigned        tics;
 extern  int             viewsize;
 extern  unsigned int    bindings[6][2];     // button choices: 0 Open, 1 Fire, 2 Strafe (left,right), 3 Turn (left,right), 4 Gyro hold, 5 Gyro switch
 extern  int             gyroSensIdx, cstickIdx;
+#define NUMGYRO 7
+extern  const int       gyroPct[NUMGYRO];
 #define NUMDIM 5
 extern  const int       dimPct[NUMDIM];     // touch screen brightness choices (percent)
 extern  int             touchDimIdx;

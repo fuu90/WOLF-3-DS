@@ -1,6 +1,10 @@
 #ifndef _VERSION_H_
 #define _VERSION_H_
 
+// The number shown on the main menu and compared by "Check for Updates".
+// Keep it the same as -major/-minor/-micro in cia-build\build-cia.ps1.
+#define APP_VERSION "1.1.1"
+
 #ifndef VERSIONALREADYCHOSEN              // used for batch compiling
 
 #ifndef DATADIR

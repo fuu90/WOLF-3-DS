@@ -211,7 +211,7 @@ void ReadConfig(void)
                     bindings[4][0] = gk[0];
                     bindings[5][0] = gk[1];
                 }
-                if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) gyroSensIdx = ct;
+                if (read(file,&ct,1) == 1 && ct < NUMGYRO) gyroSensIdx = ct;
                 if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) cstickIdx = ct;
                 if (read(file,&ct,1) == 1 && ct < NUMDIM) touchDimIdx = ct;
             }

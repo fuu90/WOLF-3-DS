@@ -50,9 +50,9 @@ void DrawMenuPrompts (int wx, int wy, int ww, int wh);
 #define MENU_W  178
 #ifndef SPEAR
 #ifndef GOODTIMES
-#define MENU_H  13*11+6
+#define MENU_H  13*12+6
 #else
-#define MENU_H  13*10+6
+#define MENU_H  13*11+6      // one more row: Check for Updates
 #endif
 #else
 #define MENU_H  13*10+6
@@ -201,6 +201,7 @@ int CP_Control(int);
 int CP_ChangeView(int);
 int CP_ExitOptions(int);
 int CP_Quit(int);
+int CP_Update(int);
 int CP_ViewScores(int);
 int  CP_EndGame(int);
 int  CP_CheckQuick(ScanCode scancode);
@@ -225,6 +226,7 @@ enum menuitems
         control,
         changeview,
         wallpress,          // "WallPressing"
+        updatemenu,         // "Check for Updates"
 
 #ifndef GOODTIMES
 #ifndef SPEAR
