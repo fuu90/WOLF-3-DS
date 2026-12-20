@@ -863,13 +863,6 @@ void CheckKeys (void)
 //
 // pause key weirdness can't be checked as a scan code
 //
-    if (buttonstate[bt_pause] && secretVisual)            // Secret Hint: Visual on: SELECT shows the tint test screen
-    {
-        buttonstate[bt_pause] = false;
-        TintGallery ();
-        lasttimecount = GetTimeCount();
-        return;
-    }
     if(buttonstate[bt_pause]) Paused = true;              // PAUSE GAME CODE //
     if(Paused)
     {

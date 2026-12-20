@@ -85,49 +85,38 @@ int SecretWallAt (int x, int y)
     return 1 + (int) (h & 0xFFFFF);
 }
 
-// For each of 6 hues (red, yellow, green, cyan, blue, magenta): the palette colour that is the original
-// colour with a slight touch of that hue (never the same colour again).
-static byte hintTable[6][256];
+// For each palette colour: the palette colour that is the same colour with a slight touch of a warm hue
+// (never the same colour again). One alternative version for every wall picture.
+static byte hintTable[256];
 static bool hintReady = false;
 
-static const int hueRgb[6][3] =
-{
-    { 255,  60,  60 }, { 255, 200,  40 }, {  60, 230,  60 },
-    {  40, 220, 220 }, {  70,  70, 255 }, { 230,  60, 230 }
-};
+static const int hueRgb[3] = { 255, 170, 60 };
 
-// A colour of the wall picture at column tcol, row trow (0..63). Only a small patch of the picture
-// (24 x 24 of 64) changes, and the patch is in another place on every secret wall.
-byte HintPixel (byte col, int code, int tcol, int trow)
+byte HintPixel (byte col, int, int, int)
 {
-    const int cx = (code / 6) % 40, cy = (code / 240) % 40;
-    if (tcol < cx || tcol >= cx + 24 || trow < cy || trow >= cy + 24)
-        return col;
-
     if (!hintReady)
     {
-        for (int t = 0; t < 6; t++)
-            for (int i = 0; i < 256; i++)
+        const int hm = (hueRgb[0] + hueRgb[1] + hueRgb[2]) / 3;
+        for (int i = 0; i < 256; i++)
+        {
+            const int m = (gamepal[i].r + gamepal[i].g + gamepal[i].b) / 3;
+            const int tr = gamepal[i].r * 80 / 100 + hueRgb[0] * m / hm * 20 / 100;
+            const int tg = gamepal[i].g * 80 / 100 + hueRgb[1] * m / hm * 20 / 100;
+            const int tb = gamepal[i].b * 80 / 100 + hueRgb[2] * m / hm * 20 / 100;
+            int best = i, bestDist = 1 << 30;
+            for (int j = 0; j < 256; j++)
             {
-                const int m = (gamepal[i].r + gamepal[i].g + gamepal[i].b) / 3;
-                const int hm = (hueRgb[t][0] + hueRgb[t][1] + hueRgb[t][2]) / 3;
-                const int tr = gamepal[i].r * 78 / 100 + hueRgb[t][0] * m / hm * 22 / 100;
-                const int tg = gamepal[i].g * 78 / 100 + hueRgb[t][1] * m / hm * 22 / 100;
-                const int tb = gamepal[i].b * 78 / 100 + hueRgb[t][2] * m / hm * 22 / 100;
-                int best = i, bestDist = 1 << 30;
-                for (int j = 0; j < 256; j++)
-                {
-                    if (j == i)
-                        continue;
-                    const int dr = gamepal[j].r - tr, dg = gamepal[j].g - tg, db = gamepal[j].b - tb;
-                    const int d = dr * dr + dg * dg + db * db;
-                    if (d < bestDist) { bestDist = d; best = j; }
-                }
-                hintTable[t][i] = (byte) best;
+                if (j == i)
+                    continue;
+                const int dr = gamepal[j].r - tr, dg = gamepal[j].g - tg, db = gamepal[j].b - tb;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < bestDist) { bestDist = d; best = j; }
             }
+            hintTable[i] = (byte) best;
+        }
         hintReady = true;
     }
-    return hintTable[code % 6][col];
+    return hintTable[col];
 }
 
 ////////////////////////////////////////////////////////////////////
@@ -476,7 +465,7 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
 ////////////////////////////////////////////////////////////////////
 //
 // TINT GALLERY (test screen)
-// With Secret Hint: Visual on, SELECT shows every wall picture three
+// In More Options, SELECT on Secret Hint: Visual shows every wall picture three
 // times side by side: normal, warmer, cooler. D-Pad (or L/R) turns
 // the page, A / B / START / SELECT closes it.
 //
@@ -506,12 +495,12 @@ void TintGallery (void)
                 memset (buf + y * bufferPitch, 0, screenWidth);
 
             const int gap = 10;
-            const int x0 = ((int) screenWidth - (3 * T + 2 * gap)) / 2;
+            const int x0 = ((int) screenWidth - (2 * T + gap)) / 2;
             for (int r = 0; r < rows && first + r < pages; r++)
             {
                 const byte *tex = PM_GetTexture (first + r);
                 const int y0 = 16 + r * (T + 6);
-                for (int v = 0; v < 3; v++)
+                for (int v = 0; v < 2; v++)
                 {
                     const int ox = x0 + v * (T + gap);
                     for (int x = 0; x < T; x++)
@@ -533,7 +522,7 @@ void TintGallery (void)
                 if (sum > best) { best = sum; white = i; }
             }
             char line[96];
-            snprintf (line, sizeof (line), "Walls %d-%d of %d: normal, then two with the patch   (D-Pad: page, A: close)",
+            snprintf (line, sizeof (line), "Walls %d-%d of %d: normal, then the alt   (D-Pad: page, A: close)",
                       first + 1, first + rows < pages ? first + rows : pages, pages);
             const byte ofc = fontcolor, obc = backcolor;
             const int ofont = fontnumber;
@@ -549,9 +538,8 @@ void TintGallery (void)
             PrintX = ox;
             PrintY = oy;
 
-            gfxSet3D (false);
-            SDL_BlitSurface (screenBuffer, NULL, screen, NULL);
-            SDL_Flip (screen);
+
+            VW_UpdateScreen ();
         }
 
         SDL_Delay (20);

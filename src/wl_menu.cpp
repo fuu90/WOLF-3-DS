@@ -1563,6 +1563,12 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
+        else if (which == 100)          // SELECT on Secret Hint: Visual: preview of every wall picture and its alt
+        {
+            TintGallery ();
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
         else if (which == 8)            // A steps through the touch screen brightness levels
         {
             touchDimIdx = (touchDimIdx + 1) % NUMDIM;
@@ -3979,6 +3985,10 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
         if (ci.button1 && !Keyboard[sc_Alt] || Keyboard[sc_Escape])
             exit = 2;
 
+        // More Options: SELECT on "Secret Hint: Visual" opens the wall picture preview
+        if (item_i == &WallItems && which == 10 && (hidKeysHeld () & KEY_SELECT))
+            exit = 3;
+
     }
     while (!exit);
 
@@ -4023,6 +4033,9 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
         case 2:
             SD_PlaySound (ESCPRESSEDSND);
             return -1;
+
+        case 3:
+            return 100;         // More Options: show the wall picture preview
     }
 
     return 0;                   // JUST TO SHUT UP THE ERROR MESSAGES!
