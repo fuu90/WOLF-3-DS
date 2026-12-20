@@ -71,7 +71,11 @@ Needs devkitPro with `devkitARM`, `libctru`, `citro3d`, `3ds-sdl`, `3ds-curl` an
 
 ## Screenshots
 
-![Wolf 3D on a 3DS: game on the top screen, status bar on the touch screen](screenshots/ingame-3ds.png)
+![Main menu](screenshots/menu.png)
+![In game: game on the top screen, status bar on the touch screen](screenshots/ingame.jpg)
+![Home Menu banner, dark theme](screenshots/home-menu-dark.jpg)
+![Home Menu banner, light theme](screenshots/home-menu-light.jpg)
+
 
 ## Credits
 
