@@ -190,6 +190,10 @@ CP_Update (int)
 {
     char msg[200];
 
+    // the menu has faded out when this item was chosen: bring the screen back so messages can be seen
+    DrawMainMenu ();
+    MenuFadeIn ();
+
     Message ("Checking for updates...");
     httpcInit (0);
 

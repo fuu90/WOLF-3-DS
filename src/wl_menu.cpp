@@ -255,7 +255,8 @@ CP_itemtype WallMenu[] = {
     {1, "Ammo LED", 0},
     {1, "Treasure LED", 0},
     {1, "L/R Double-tap 180", 0},
-    {1, "Touch Screen Brightness", 0}
+    {1, "Touch Screen Brightness", 0},
+    {1, "Gyro Only When Still", 0}
 };
 
 int MainMenuFirst = 1;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
@@ -722,6 +723,9 @@ DrawMainMenu (void)
     {
         char ver[16];
         word vw = 0, vh = 0;
+        const int oldFont = fontnumber;                 // the menu list must keep its own font
+        const byte oldFc = fontcolor, oldBc = backcolor;
+        const word oldX = PrintX, oldY = PrintY;
         snprintf (ver, sizeof (ver), "v%s", APP_VERSION);
         fontnumber = 0;
         VW_MeasurePropString (ver, &vw, &vh);
@@ -729,6 +733,11 @@ DrawMainMenu (void)
         PrintX = (int) screenWidth - vw - 5;
         PrintY = (int) screenHeight - vh - 3;
         US_Print (ver);
+        fontnumber = oldFont;
+        fontcolor = oldFc;
+        backcolor = oldBc;
+        PrintX = oldX;
+        PrintY = oldY;
     }
     VW_UpdateScreen ();
 }
@@ -1534,6 +1543,12 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();          // one press = one click, even if the button is held
         }
+        else if (which == 9)            // gyro only when standing still: On / Off
+        {
+            gyroStill = !gyroStill;
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
         else if (which == 8)            // A steps through the touch screen brightness levels
         {
             touchDimIdx = (touchDimIdx + 1) % NUMDIM;
@@ -1560,7 +1575,7 @@ DrawWallMenu (void)
     WallItems.y = box1 + 3;
     const bool vals[8] = { wallAuto, hitLed, secretLed, shootLed, healthLed, ammoLed, treasureLed, turn180 };
 
-    DrawWindow (SM_X - 8, box1, SM_W, 9 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 10 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1584,6 +1599,9 @@ DrawWallMenu (void)
         PrintX = SM_X + 190;
         PrintY = WallItems.y + 8 * 13;
         US_Print (bp);
+        PrintX = SM_X + 190;
+        PrintY = WallItems.y + 9 * 13;
+        US_Print (gyroStill ? "On" : "Off");
     }
 
     DrawMenuGun (&WallItems);

@@ -402,6 +402,7 @@ bool circleTurn = true;   // Controls menu: circle pad moves + turns (true) or o
 // rows 4 and 5 are the gyro buttons: 4 = gyro while held, 5 = gyro on / off switch
 unsigned int bindings[6][2] = { { KEY_B, 0 }, { KEY_A, 0 }, { KEY_L, KEY_R }, { KEY_DLEFT, KEY_DRIGHT },
                                 { KEY_X, 0 }, { KEY_Y, 0 } };
+bool gyroStill = false;     // More Options: gyro only works while standing still
 const int gyroPct[NUMGYRO] = { 5, 10, 20, 35, 50, 75, 100 };   // Controls menu: gyro sensitivity choices
 int gyroSensIdx = 2;        // Controls menu: gyro sensitivity (20%)
 int cstickIdx = 2;          // Controls menu: C-Stick sensitivity (100%)
@@ -572,7 +573,16 @@ void PollControls (void)
         prevG = kDown;
         if (bindings[5][0] && (pressedG & bindings[5][0]))
             gyroSwitched = !gyroSwitched;
-        const bool gyroActive = gyroSwitched || (bindings[4][0] && (kDown & bindings[4][0]));
+        bool gyroActive = gyroSwitched || (bindings[4][0] && (kDown & bindings[4][0]));
+        if (gyroActive && gyroStill)        // option: only when standing still (no walking or strafing)
+        {
+            circlePosition mp;
+            hidCircleRead (&mp);
+            const bool moving = (kDown & (KEY_DUP | KEY_DDOWN | bindings[2][0] | bindings[2][1]))
+                             || abs (mp.dx) > 32 || abs (mp.dy) > 32;
+            if (moving)
+                gyroActive = false;
+        }
         if (gyroActive)
         {
             if (!gyroStarted)

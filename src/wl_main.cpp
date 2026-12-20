@@ -214,6 +214,7 @@ void ReadConfig(void)
                 if (read(file,&ct,1) == 1 && ct < NUMGYRO) gyroSensIdx = ct;
                 if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) cstickIdx = ct;
                 if (read(file,&ct,1) == 1 && ct < NUMDIM) touchDimIdx = ct;
+                if (read(file,&ct,1) == 1) gyroStill = ct != 0;
             }
         }
 
@@ -376,6 +377,8 @@ void WriteConfig(void)
         ct = cstickIdx;
         write(file,&ct,1);
         ct = touchDimIdx;
+        write(file,&ct,1);
+        ct = gyroStill;
         write(file,&ct,1);
 
         close(file);
