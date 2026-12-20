@@ -358,10 +358,27 @@ static void processEvent(SDL_Event *event)
     }
 }
 
+// The 3DS asks the app to close (Home Menu "Close", power menu...) through this check.
+// It also pauses the game properly while the Home Menu is open. Without it quitting takes forever.
+static void CheckSystemClose()
+{
+    static bool closing = false;
+    if(!closing && !aptMainLoop())
+    {
+        closing = true;
+        Quit(NULL);
+    }
+}
+
 void IN_WaitAndProcessEvents()
 {
     SDL_Event event;
-    if(!SDL_WaitEvent(&event)) return;
+    for(;;)
+    {
+        CheckSystemClose();
+        if(SDL_PollEvent(&event)) break;
+        SDL_Delay(2);
+    }
     do
     {
         processEvent(&event);
@@ -372,6 +389,8 @@ void IN_WaitAndProcessEvents()
 void IN_ProcessEvents()
 {
     SDL_Event event;
+
+    CheckSystemClose();
 
     while (SDL_PollEvent(&event))
     {
