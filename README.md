@@ -1,5 +1,7 @@
 # 🐺 Wolf 3D for Nintendo 3DS (NukularKoffee Edition)
 
+<p align="center"><img src="screenshots/hero.png" alt="Wolf 3D running on a 3DS" width="300"></p>
+
 Wolfenstein 3D on your 3DS with extra comforts: gyro aiming, a touch screen status bar, stereo 3D, LED effects and in-app updates.
 Based on [Wolf4SDL-3DS by hax0kartik](https://github.com/hax0kartik/wolf4sdl-3ds).
 
