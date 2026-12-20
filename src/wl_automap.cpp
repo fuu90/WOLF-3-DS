@@ -455,3 +455,100 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
             }
         }
 }
+
+////////////////////////////////////////////////////////////////////
+//
+// TINT GALLERY (test screen)
+// With Secret Hint: Visual on, SELECT shows every wall picture three
+// times side by side: normal, warmer, cooler. D-Pad (or L/R) turns
+// the page, A / B / START / SELECT closes it.
+//
+////////////////////////////////////////////////////////////////////
+
+void TintGallery (void)
+{
+    const int T = TEXTURESIZE;
+    const int pages = PMSpriteStart;                    // the wall pictures come first
+    const int rows = ((int) screenHeight - 24) / (T + 6);
+    const unsigned int closeKeys = KEY_A | KEY_B | KEY_START | KEY_SELECT;
+    const unsigned int watch = closeKeys | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN;
+    int first = 0;
+    bool redraw = true;
+
+    do { SDL_Delay (10); hidScanInput (); } while (hidKeysHeld () & KEY_SELECT);
+
+    for (;;)
+    {
+        if (redraw)
+        {
+            redraw = false;
+            byte *buf = VL_LockSurface (screenBuffer);
+            if (!buf)
+                break;
+            for (unsigned y = 0; y < screenHeight; y++)
+                memset (buf + y * bufferPitch, 0, screenWidth);
+
+            const int gap = 10;
+            const int x0 = ((int) screenWidth - (3 * T + 2 * gap)) / 2;
+            for (int r = 0; r < rows && first + r < pages; r++)
+            {
+                const byte *tex = PM_GetTexture (first + r);
+                const int y0 = 16 + r * (T + 6);
+                for (int v = 0; v < 3; v++)
+                {
+                    const int ox = x0 + v * (T + gap);
+                    for (int x = 0; x < T; x++)
+                        for (int y = 0; y < T; y++)
+                        {
+                            byte col = tex[x * T + y];
+                            if (v > 0)
+                                col = HintTint (col, v);
+                            buf[(y0 + y) * bufferPitch + ox + x] = col;
+                        }
+                }
+            }
+            VL_UnlockSurface (screenBuffer);
+
+            int white = 0, best = -1;
+            for (int i = 0; i < 256; i++)
+            {
+                const int sum = gamepal[i].r + gamepal[i].g + gamepal[i].b;
+                if (sum > best) { best = sum; white = i; }
+            }
+            char line[96];
+            snprintf (line, sizeof (line), "Walls %d-%d of %d: normal, warmer, cooler   (D-Pad: page, A: close)",
+                      first + 1, first + rows < pages ? first + rows : pages, pages);
+            const byte ofc = fontcolor, obc = backcolor;
+            const int ofont = fontnumber;
+            const word ox = PrintX, oy = PrintY;
+            fontnumber = 0;
+            SETFONTCOLOR (white, white);
+            PrintX = 4;
+            PrintY = 3;
+            VWB_DrawPropString (line);
+            fontnumber = ofont;
+            fontcolor = ofc;
+            backcolor = obc;
+            PrintX = ox;
+            PrintY = oy;
+
+            gfxSet3D (false);
+            SDL_BlitSurface (screenBuffer, NULL, screen, NULL);
+            SDL_Flip (screen);
+        }
+
+        SDL_Delay (20);
+        if (!aptMainLoop ())
+            break;
+        hidScanInput ();
+        const u32 down = hidKeysDown ();
+        if ((down & (KEY_DRIGHT | KEY_R)) && first + rows < pages) { first += rows; redraw = true; }
+        if ((down & (KEY_DLEFT | KEY_L)) && first > 0) { first -= rows; if (first < 0) first = 0; redraw = true; }
+        if (down & closeKeys)
+            break;
+    }
+
+    do { SDL_Delay (10); hidScanInput (); } while (hidKeysHeld () & watch);
+    SDL_JoystickUpdate ();
+    SDL_Delay (60);
+}
