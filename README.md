@@ -9,7 +9,7 @@ Based on [Wolf4SDL-3DS by hax0kartik](https://github.com/hax0kartik/wolf4sdl-3ds
 
 > Made by a designer with help from Claude. Not tested on every console. If something looks wrong, please open an issue.
 
-## Install
+## 📥 Install
 
 1. Download **`Wolf3D.cia`** from the [latest release](https://github.com/fuu90/wolf4sdl-3ds/releases/latest) and install it with FBI.
 2. Copy your own game files (`.WL6` full game or `.WL1` shareware) to `sdmc:/3ds/wolf4sdl/wolf3d/` on the SD card.
@@ -17,27 +17,27 @@ Based on [Wolf4SDL-3DS by hax0kartik](https://github.com/hax0kartik/wolf4sdl-3ds
 
 The app does not include the game. If the files are missing, it shows a message that tells you where to put them.
 
-## Updating
+## 🔄 Updating
 
 Choose **Check for Updates** in the main menu. It looks for a newer release on GitHub and installs it. You need Wi-Fi, and the game closes when the update is done.
 
-## What's new in this edition
+## ✨ What's new in this edition
 
-**Controls**
-- Pick your own buttons for Open, Fire, Strafe and Turn, with a "Return to default" button.
-- Gyro aiming: turn the 3DS to turn in the game. X = gyro while held, Y = gyro on/off. Sensitivity from 5% to 100%.
-- C-Stick turning (New 3DS) with its own sensitivity.
-- Circle Pad can move + turn, or move + strafe.
-- Strafe and turn speed options.
-- Double-tap L or R for an instant 180° turn (can be switched off).
+**🎮 Controls**
+- 🎛️ Pick your own buttons for Open, Fire, Strafe and Turn, with a "Return to default" button.
+- 🧭 Gyro aiming: turn the 3DS to turn in the game. X = gyro while held, Y = gyro on/off. Sensitivity from 5% to 100%.
+- 🕹️ C-Stick turning (New 3DS) with its own sensitivity.
+- ⭕ Circle Pad can move + turn, or move + strafe.
+- ⚡ Strafe and turn speed options.
+- 🔁 Double-tap L or R for an instant 180° turn (can be switched off).
 
-**Screens**
-- Stereo 3D: the gun, status bar and pause message pop out with the 3D slider.
-- Fullscreen view puts the status bar on the touch screen. It turns red when you die, and goes black in menus. Brightness is adjustable.
-- Cleaner, centred menus, a simpler Sound menu, and save slots that name themselves.
-- Version number at the bottom right of the main menu.
+**🖥️ Screens**
+- 👓 Stereo 3D: the gun, status bar and pause message pop out with the 3D slider.
+- 📺 Fullscreen view puts the status bar on the touch screen. It turns red when you die, and goes black in menus. Brightness is adjustable.
+- 🧹 Cleaner, centred menus, a simpler Sound menu, and save slots that name themselves.
+- 🔢 Version number at the bottom right of the main menu.
 
-**Notification LED**
+**💡 Notification LED**
 Each effect can be switched off in More Options.
 
 | Event | Light |
@@ -50,9 +50,9 @@ Each effect can be switched off in More Options.
 | Ammo pickup / ammo full | Blue pulse / double flash |
 | Treasure / all treasure | White pulse / double flash |
 
-**More Options** also has Auto Wallpress, Touch Screen Brightness and "Gyro Only When Still".
+**⚙️ More Options** also has Auto Wallpress, Touch Screen Brightness and "Gyro Only When Still".
 
-## Default controls
+## 🎮 Default controls
 
 | Button | Action |
 | :-: | :-- |
@@ -69,11 +69,11 @@ Each effect can be switched off in More Options.
 
 All of these can be changed in **Options → Controls**.
 
-## Building
+## 🛠️ Building
 
 Needs devkitPro with `devkitARM`, `libctru`, `citro3d`, `3ds-sdl`, `3ds-curl` and `3ds-mbedtls` (install with `dkp-pacman`). Run `make` in this folder, then pack the result into a `.cia` with `makerom` and `bannertool`.
 
-## Screenshots
+## 📸 Screenshots
 
 ![Main menu](screenshots/menu.png)
 ![In game: game on the top screen, status bar on the touch screen](screenshots/ingame.jpg)
@@ -81,7 +81,7 @@ Needs devkitPro with `devkitARM`, `libctru`, `citro3d`, `3ds-sdl`, `3ds-curl` an
 ![Home Menu banner, light theme](screenshots/home-menu-light.jpg)
 
 
-## Credits
+## 🙏 Credits
 
 Wolf4SDL contributors, hax0kartik (original 3DS port), devkitPro, Keeganatorr (Switch port), Druivensap and DreadKnight (testing). Edition changes by NukularKoffee, built with Claude.
 
