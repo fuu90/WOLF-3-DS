@@ -66,7 +66,7 @@ The light now reacts to what's happening. Each one has its own On/Off switch in 
 
 ### 🏷️ Home Menu
 - 🎬 **Custom 3D banner** with sound and a custom icon.
-- 🆔 App name "Wolf 3D", author "NukularKoffee", version 1.1.2.
+- 🆔 App name "Wolf 3D", author "NukularKoffee", version 1.1.4.
 
 ---
 

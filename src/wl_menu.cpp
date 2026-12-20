@@ -517,6 +517,7 @@ US_ControlPanel (ScanCode scancode)
     //
     do
     {
+        fontnumber = 0;                     // the main list is always the small font
         which = HandleMenu (&MainItems, &MainMenu[MainMenuFirst], NULL);
         if (which >= 0)
             which += MainMenuFirst;         // back to the full-list numbering
@@ -717,6 +718,7 @@ DrawMainMenu (void)
         MainMenu[backtodemo].active = 1;
     }
 
+    fontnumber = 0;                     // the main list is always the small font
     DrawMenu (&MainItems, &MainMenu[MainMenuFirst]);
 
     // version number, bottom right
@@ -1428,9 +1430,11 @@ DrawSoundMenu (void)
     // two boxes: Sound Effects (rows 0-1) and Music (rows 6-7)
     // each title sits just above its own box, with a small gap
     // three boxes need the room: the first box sits close under its title picture, near the top
-    int box1 = pictable[C_FXTITLEPIC - STARTPICS].height + 10;
+    int box1 = pictable[C_FXTITLEPIC - STARTPICS].height + 20;      // a bit of room above the first title
     if (box1 > BoxTopUnder (C_CONTROLPIC))
         box1 = BoxTopUnder (C_CONTROLPIC);
+    if (box1 + 162 > (int) screenHeight - 2)                        // the three boxes must stay on the screen
+        box1 = (int) screenHeight - 2 - 162;
     SndItems.y = box1 + 3;
     int box2 = SndItems.y + 6 * 13 - 3;
     int pic1 = box1 - pictable[C_FXTITLEPIC - STARTPICS].height - 4;

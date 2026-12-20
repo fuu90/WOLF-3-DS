@@ -2,97 +2,179 @@
 //
 // "Check for Updates": asks GitHub for the newest release of this app, and if it is newer
 // than the version we are running, downloads Wolf3D.cia and installs it over the old one.
+//
+// The internet part uses curl + mbedTLS with a built-in list of trusted websites
+// (the same recipe other working 3DS apps use), not the 3DS's own web service.
 
 #include "wl_def.h"
 #include <3ds.h>
+#include <curl/curl.h>
+#include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+extern const char updateCaPem[];        // wl_updateca.cpp
+
 #define UPDATE_API_URL  "https://api.github.com/repos/fuu90/wolf4sdl-3ds/releases/latest"
 #define MAX_CIA_SIZE    (12 * 1024 * 1024)
 
-// Download one web address into memory (follows redirects). Returns a malloc'ed buffer or NULL.
-static u8 *HttpGet (const char *firstUrl, u32 *outSize, u32 maxSize)
+static char lastError[96];              // what went wrong, in words, for the message box
+
+// ---------------------------------------------------------------------------
+// network services
+// ---------------------------------------------------------------------------
+static void *socBuffer = NULL;
+static bool acUp = false, socUp = false, sslUp = false, curlUp = false;
+
+static void NetDown (void)
 {
-    static char url[4096], loc[4096];
-    strncpy (url, firstUrl, sizeof (url) - 1);
-    url[sizeof (url) - 1] = 0;
+    if (curlUp) curl_global_cleanup ();
+    if (sslUp) sslcExit ();
+    if (socUp) socExit ();
+    free (socBuffer);
+    if (acUp) acExit ();
+    curlUp = sslUp = socUp = acUp = false;
+    socBuffer = NULL;
+}
 
-    for (int hop = 0; hop < 8; hop++)
+static bool NetUp (void)
+{
+    lastError[0] = 0;
+    if (R_FAILED (acInit ()))
     {
-        httpcContext ctx;
-        if (R_FAILED (httpcOpenContext (&ctx, HTTPC_METHOD_GET, url, 1)))
-            return NULL;
-        httpcSetSSLOpt (&ctx, SSLCOPT_DisableVerify);
-        httpcSetKeepAlive (&ctx, HTTPC_KEEPALIVE_ENABLED);
-        httpcAddRequestHeaderField (&ctx, "User-Agent", "Wolf3D-3DS-updater");
-        httpcAddRequestHeaderField (&ctx, "Accept", "*/*");
-
-        if (R_FAILED (httpcBeginRequest (&ctx)))
-        {
-            httpcCloseContext (&ctx);
-            return NULL;
-        }
-
-        u32 status = 0;
-        if (R_FAILED (httpcGetResponseStatusCode (&ctx, &status)))
-        {
-            httpcCloseContext (&ctx);
-            return NULL;
-        }
-
-        if (status >= 300 && status < 400)          // redirected: go to the new address
-        {
-            memset (loc, 0, sizeof (loc));
-            const Result r = httpcGetResponseHeader (&ctx, "Location", loc, sizeof (loc) - 1);
-            httpcCloseContext (&ctx);
-            if (R_FAILED (r) || !loc[0])
-                return NULL;
-            strcpy (url, loc);
-            continue;
-        }
-        if (status != 200)
-        {
-            httpcCloseContext (&ctx);
-            return NULL;
-        }
-
-        u32 cap = 0x10000, pos = 0;
-        u8 *buf = (u8 *) malloc (cap);
-        if (!buf)
-        {
-            httpcCloseContext (&ctx);
-            return NULL;
-        }
-
-        Result r;
-        do
-        {
-            if (cap - pos < 0x8000)
-            {
-                if (cap >= maxSize) { r = -1; break; }
-                cap *= 2;
-                u8 *nb = (u8 *) realloc (buf, cap);
-                if (!nb) { r = -1; break; }
-                buf = nb;
-            }
-            u32 got = 0;
-            r = httpcDownloadData (&ctx, buf + pos, cap - pos > 0x8000 ? 0x8000 : cap - pos, &got);
-            pos += got;
-        }
-        while (r == (Result) HTTPC_RESULTCODE_DOWNLOADPENDING);
-
-        httpcCloseContext (&ctx);
-        if (R_FAILED (r) || pos == 0)
-        {
-            free (buf);
-            return NULL;
-        }
-        *outSize = pos;
-        return buf;
+        snprintf (lastError, sizeof (lastError), "Wi-Fi service failed");
+        return false;
     }
-    return NULL;
+    acUp = true;
+
+    u32 wifi = 0;
+    if (R_FAILED (ACU_GetWifiStatus (&wifi)) || !wifi)
+    {
+        snprintf (lastError, sizeof (lastError), "No Wi-Fi connection");
+        NetDown ();
+        return false;
+    }
+
+    socBuffer = memalign (0x1000, 0x100000);
+    if (!socBuffer || R_FAILED (socInit ((u32 *) socBuffer, 0x100000)))
+    {
+        snprintf (lastError, sizeof (lastError), "Network start failed");
+        NetDown ();
+        return false;
+    }
+    socUp = true;
+
+    // the secure-connection code gets its random numbers from this service
+    if (R_FAILED (sslcInit (0)))
+    {
+        snprintf (lastError, sizeof (lastError), "Secure service failed");
+        NetDown ();
+        return false;
+    }
+    sslUp = true;
+
+    if (curl_global_init (CURL_GLOBAL_DEFAULT) != CURLE_OK)
+    {
+        snprintf (lastError, sizeof (lastError), "Web code failed to start");
+        NetDown ();
+        return false;
+    }
+    curlUp = true;
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// downloading
+// ---------------------------------------------------------------------------
+struct Buf { u8 *data; size_t size, cap, max; };
+
+static size_t WriteCb (void *ptr, size_t a, size_t b, void *user)
+{
+    Buf *buf = (Buf *) user;
+    const size_t n = a * b;
+    if (buf->size + n > buf->max)
+        return 0;
+    if (buf->size + n + 1 > buf->cap)
+    {
+        size_t cap = buf->cap ? buf->cap : 0x10000;
+        while (cap < buf->size + n + 1) cap *= 2;
+        u8 *nd = (u8 *) realloc (buf->data, cap);
+        if (!nd) return 0;
+        buf->data = nd;
+        buf->cap = cap;
+    }
+    memcpy (buf->data + buf->size, ptr, n);
+    buf->size += n;
+    buf->data[buf->size] = 0;
+    return n;
+}
+
+// Download one web address into memory (follows redirects). Returns a malloc'ed buffer or NULL.
+static u8 *HttpGet (const char *url, u32 *outSize, u32 maxSize, long timeoutSeconds)
+{
+    CURL *c = curl_easy_init ();
+    if (!c)
+    {
+        snprintf (lastError, sizeof (lastError), "Out of memory");
+        return NULL;
+    }
+
+    Buf buf = { NULL, 0, 0, maxSize };
+    char err[CURL_ERROR_SIZE] = { 0 };
+    curl_blob ca;
+    ca.data = (void *) updateCaPem;
+    ca.len = strlen (updateCaPem);
+    ca.flags = CURL_BLOB_NOCOPY;
+
+    curl_easy_setopt (c, CURLOPT_ERRORBUFFER, err);
+    curl_easy_setopt (c, CURLOPT_URL, url);
+    curl_easy_setopt (c, CURLOPT_USERAGENT, "Wolf3D-3DS-updater/" APP_VERSION);
+    curl_easy_setopt (c, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt (c, CURLOPT_MAXREDIRS, 8L);
+    curl_easy_setopt (c, CURLOPT_PROTOCOLS_STR, "https");
+    curl_easy_setopt (c, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+    curl_easy_setopt (c, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt (c, CURLOPT_SSL_VERIFYHOST, 2L);
+    curl_easy_setopt (c, CURLOPT_CAINFO_BLOB, &ca);
+    curl_easy_setopt (c, CURLOPT_HTTP_VERSION, (long) CURL_HTTP_VERSION_1_1);
+    curl_easy_setopt (c, CURLOPT_FAILONERROR, 1L);
+    curl_easy_setopt (c, CURLOPT_CONNECTTIMEOUT, 30L);
+    curl_easy_setopt (c, CURLOPT_TIMEOUT, timeoutSeconds);
+    curl_easy_setopt (c, CURLOPT_LOW_SPEED_LIMIT, 128L);
+    curl_easy_setopt (c, CURLOPT_LOW_SPEED_TIME, 20L);
+    curl_easy_setopt (c, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt (c, CURLOPT_WRITEFUNCTION, WriteCb);
+    curl_easy_setopt (c, CURLOPT_WRITEDATA, &buf);
+
+    const CURLcode code = curl_easy_perform (c);
+    long http = 0;
+    curl_easy_getinfo (c, CURLINFO_RESPONSE_CODE, &http);
+    curl_easy_cleanup (c);
+
+    if (code != CURLE_OK || buf.size == 0)
+    {
+        const char *why = "Connection failed";
+        switch (code)
+        {
+            case CURLE_COULDNT_RESOLVE_HOST: why = "Could not find the server"; break;
+            case CURLE_COULDNT_CONNECT:      why = "Server refused the connection"; break;
+            case CURLE_OPERATION_TIMEDOUT:   why = "Connection timed out"; break;
+            case CURLE_SSL_CONNECT_ERROR:    why = "Secure connection failed"; break;
+            case CURLE_PEER_FAILED_VERIFICATION:
+                                             why = "Certificate rejected (is the 3DS date right?)"; break;
+            case CURLE_HTTP_RETURNED_ERROR:  why = "GitHub said no"; break;
+            default: break;
+        }
+        if (code == CURLE_HTTP_RETURNED_ERROR && http > 0)
+            snprintf (lastError, sizeof (lastError), "%s (code %ld)", why, http);
+        else
+            snprintf (lastError, sizeof (lastError), "%s (%d)", why, (int) code);
+        free (buf.data);
+        return NULL;
+    }
+    *outSize = (u32) buf.size;
+    return buf.data;
 }
 
 // "v1.2.3" or "1.2.3" -> 10000 * major + 100 * minor + micro
@@ -185,6 +267,13 @@ static void ShowAndWait (const char *text)
     IN_Ack ();
 }
 
+static void ShowError (const char *first)
+{
+    char msg[220];
+    snprintf (msg, sizeof (msg), "%s\n%s", first, lastError[0] ? lastError : "Unknown problem");
+    ShowAndWait (msg);
+}
+
 int
 CP_Update (int)
 {
@@ -195,32 +284,32 @@ CP_Update (int)
     MenuFadeIn ();
 
     Message ("Checking for updates...");
-    httpcInit (0);
-
-    u32 size = 0;
-    u8 *json = HttpGet (UPDATE_API_URL, &size, 1024 * 1024);
-    if (!json)
+    if (!NetUp ())
     {
-        httpcExit ();
-        ShowAndWait ("Could not reach GitHub.\n"
-                     "Check that Wi-Fi is on\n"
-                     "and try again.");
+        ShowError ("Could not go online.");
         DrawMainMenu ();
         return 0;
     }
 
-    char *text = (char *) realloc (json, size + 1);
-    if (!text) text = (char *) json;
-    text[size] = 0;
+    u32 size = 0;
+    u8 *json = HttpGet (UPDATE_API_URL, &size, 1024 * 1024, 90);
+    if (!json)
+    {
+        NetDown ();
+        ShowError ("Could not reach GitHub.");
+        DrawMainMenu ();
+        return 0;
+    }
 
+    char *text = (char *) json;     // the download is always followed by a 0 byte
     char tag[64], url[1024];
     const bool found = JsonString (text, "tag_name", tag, sizeof (tag), NULL)
                     && JsonString (text, "browser_download_url", url, sizeof (url), ".cia");
-    free (text);
+    free (json);
 
     if (!found)
     {
-        httpcExit ();
+        NetDown ();
         ShowAndWait ("No update file was found\n"
                      "on GitHub.");
         DrawMainMenu ();
@@ -229,7 +318,7 @@ CP_Update (int)
 
     if (VersionNumber (tag) <= VersionNumber (APP_VERSION))
     {
-        httpcExit ();
+        NetDown ();
         snprintf (msg, sizeof (msg), "You have the newest version\n(%s).", APP_VERSION);
         ShowAndWait (msg);
         DrawMainMenu ();
@@ -239,19 +328,18 @@ CP_Update (int)
     snprintf (msg, sizeof (msg), "New version %s found!\nYou have %s.\nUpdate now?", tag, APP_VERSION);
     if (!Confirm (msg))
     {
-        httpcExit ();
+        NetDown ();
         DrawMainMenu ();
         return 0;
     }
 
     Message ("Downloading...\nPlease wait.");
     u32 ciaSize = 0;
-    u8 *cia = HttpGet (url, &ciaSize, MAX_CIA_SIZE);
-    httpcExit ();
+    u8 *cia = HttpGet (url, &ciaSize, MAX_CIA_SIZE, 600);
+    NetDown ();
     if (!cia)
     {
-        ShowAndWait ("The download failed.\n"
-                     "Please try again.");
+        ShowError ("The download failed.");
         DrawMainMenu ();
         return 0;
     }

@@ -70,9 +70,9 @@
 #define	STR_BKWD	"Bkwrd"
 #define	STR_THINK	"Thinking"
 
-#define STR_SIZE1	"Use arrows to size"
-#define STR_SIZE2	"ENTER to accept"
-#define STR_SIZE3	"ESC to cancel"
+#define STR_SIZE1	"Use the D-Pad to resize"
+#define STR_SIZE2	"A to accept"
+#define STR_SIZE3	"B to cancel"
 
 #define STR_YOUWIN	"you win!"
 
