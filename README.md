@@ -71,8 +71,7 @@ Needs devkitPro with `devkitARM`, `libctru`, `citro3d`, `3ds-sdl`, `3ds-curl` an
 
 ## Screenshots
 
-![Menu](screenshots/screenshot.png)
-![In game](screenshots/ingame.png)
+![Wolf 3D on a 3DS: game on the top screen, status bar on the touch screen](screenshots/ingame-3ds.png)
 
 ## Credits
 
