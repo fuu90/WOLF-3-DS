@@ -1054,6 +1054,7 @@ void    AutoMapSecretFound (int x, int y);  // a secret wall was pushed
 void    AutoMapDraw (u8 *fb, int bpp, bool force);
 int     SecretWallAt (int x, int y);        // 0 = not a secret wall (or hint off), 1 = tint it warmer, 2 = tint it cooler
 byte    HintTint (byte col, int tint);
+extern  int             secretTotal, secretHitsShown;   // test numbers shown on screen while Secret Hint: Visual is on
 boolean TouchingWall (void);
 bool    StereoPausePresent (SDL_Surface *pic, int px, int py);
 extern  bool            barRedirect;        // true while the status bar is being drawn for the touch screen

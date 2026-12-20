@@ -24,6 +24,8 @@ static byte     statSeen[MAXSTATS];         // 1 = the player has seen this item
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
 static unsigned lastHintTime = 0;
+int secretTotal = 0, secretHitsShown = 0;
+static int secretHitsNow = 0;
 
 void AutoMapNewLevel (void)
 {
@@ -31,6 +33,11 @@ void AutoMapNewLevel (void)
     memset (mark, 0, sizeof (mark));
     memset (hinted, 0, sizeof (hinted));
     memset (statSeen, 0, sizeof (statSeen));
+    secretTotal = 0;
+    for (int y = 0; y < MAPSIZE; y++)
+        for (int x = 0; x < MAPSIZE; x++)
+            if (MAPSPOT (x, y, 1) == PUSHABLETILE)
+                secretTotal++;
     mapShown = false;
     lastHintTime = 0;
     mapVersion++;
@@ -70,6 +77,7 @@ int SecretWallAt (int x, int y)
         return 0;
     if (MAPSPOT (x, y, 1) != PUSHABLETILE || tilemap[x][y] == 0)
         return 0;
+    secretHitsNow++;
     return ((x * 7 + y * 13) & 1) ? 1 : 2;
 }
 
@@ -226,6 +234,8 @@ static void UpdateExplored (void)
 
 void AutoMapFrame (void)
 {
+    secretHitsShown = secretHitsNow;
+    secretHitsNow = 0;
     if (!ingame || !player)
         return;
     if (autoMapOn)

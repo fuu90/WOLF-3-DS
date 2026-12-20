@@ -1914,10 +1914,13 @@ void    ThreeDRefresh (void)
     VL_UnlockSurface(screenBuffer);
     vbuf = NULL;
 
-    if (showFps && !fizzlein && curSurface == screenBuffer)
+    if ((showFps || secretVisual) && !fizzlein && curSurface == screenBuffer)
     {
-        char buf[32];
-        snprintf (buf, sizeof (buf), "%d FPS%s", lastFps, dynDiv > 1 ? " LOW" : "");
+        char buf[48];
+        if (secretVisual)       // test numbers: secret walls on this level, wall columns of secret walls drawn this frame
+            snprintf (buf, sizeof (buf), "TEST secrets %d, seen %d", secretTotal, secretHitsShown);
+        else
+            snprintf (buf, sizeof (buf), "%d FPS%s", lastFps, dynDiv > 1 ? " LOW" : "");
         const SDL_Color *pal = screenBuffer->format->palette->colors;
         int white = 0, best = -1;
         for (int i = 0; i < 256; i++)
