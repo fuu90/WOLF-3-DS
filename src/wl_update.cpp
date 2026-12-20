@@ -219,6 +219,35 @@ static bool JsonString (const char *json, const char *key, char *out, int outSiz
     return false;
 }
 
+static u32 BE32 (const u8 *p) { return ((u32) p[0] << 24) | ((u32) p[1] << 16) | ((u32) p[2] << 8) | p[3]; }
+
+// the title id and title version written in the .cia's TMD (for the error message)
+static bool CiaTmd (const u8 *d, u32 size, u32 *version, u64 *tid)
+{
+    u32 certSize, tickSize;
+    memcpy (&certSize, d + 8, 4);
+    memcpy (&tickSize, d + 12, 4);
+    u32 tmd = (0x2020 + 63) & ~63u;
+    tmd = (tmd + certSize + 63) & ~63u;
+    tmd = (tmd + tickSize + 63) & ~63u;
+    if (tmd + 8 > size)
+        return false;
+    u32 sigLen;
+    switch (BE32 (d + tmd))
+    {
+        case 0x010000: case 0x010003: sigLen = 0x200 + 0x3C; break;
+        case 0x010001: case 0x010004: sigLen = 0x100 + 0x3C; break;
+        case 0x010002: case 0x010005: sigLen = 0x3C + 0x40;  break;
+        default: return false;
+    }
+    const u32 hdr = tmd + 4 + sigLen;
+    if (hdr + 0xA0 > size)
+        return false;
+    *version = ((u32) d[hdr + 0x9C] << 8) | d[hdr + 0x9D];
+    *tid = ((u64) BE32 (d + hdr + 0x4C) << 32) | BE32 (d + hdr + 0x50);
+    return true;
+}
+
 static bool InstallCia (const u8 *data, u32 size)
 {
     lastError[0] = 0;
@@ -250,7 +279,17 @@ static bool InstallCia (const u8 *data, u32 size)
         rc = FSFILE_Write (cia, &written, off, data + off, n, 0);
         if (R_FAILED (rc) || written != n)
         {
-            snprintf (lastError, sizeof (lastError), "write step, code %08lX", (unsigned long) rc);
+            u32 newVer = 0, oldVer = 0;
+            u64 tid = 0;
+            if (CiaTmd (data, size, &newVer, &tid))
+            {
+                AM_TitleEntry info;
+                if (R_SUCCEEDED (AM_GetTitleInfo (MEDIATYPE_SD, 1, &tid, &info)))
+                    oldVer = info.version;
+            }
+            snprintf (lastError, sizeof (lastError), "write at %lu of %lu, code %08lX\nnew v%lu, installed v%lu",
+                      (unsigned long) off, (unsigned long) size, (unsigned long) rc,
+                      (unsigned long) newVer, (unsigned long) oldVer);
             ok = false;
             break;
         }
