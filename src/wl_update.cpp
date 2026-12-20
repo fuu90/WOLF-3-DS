@@ -221,15 +221,22 @@ static bool JsonString (const char *json, const char *key, char *out, int outSiz
 
 static bool InstallCia (const u8 *data, u32 size)
 {
+    lastError[0] = 0;
     if (size < 0x2020 || *(const u32 *) data != 0x2020)     // not a .cia file
-        return false;
+    { snprintf (lastError, sizeof (lastError), "not a valid .cia file"); return false; }
 
-    if (R_FAILED (amInit ()))
+    Result rc = amInit ();
+    if (R_FAILED (rc))
+    {
+        snprintf (lastError, sizeof (lastError), "am service, code %08lX", (unsigned long) rc);
         return false;
+    }
 
     Handle cia;
-    if (R_FAILED (AM_StartCiaInstall (MEDIATYPE_SD, &cia)))
+    rc = AM_StartCiaInstall (MEDIATYPE_SD, &cia);
+    if (R_FAILED (rc))
     {
+        snprintf (lastError, sizeof (lastError), "start step, code %08lX", (unsigned long) rc);
         amExit ();
         return false;
     }
@@ -240,8 +247,10 @@ static bool InstallCia (const u8 *data, u32 size)
     {
         const u32 n = size - off > 0x10000 ? 0x10000 : size - off;
         u32 written = 0;
-        if (R_FAILED (FSFILE_Write (cia, &written, off, data + off, n, 0)) || written != n)
+        rc = FSFILE_Write (cia, &written, off, data + off, n, 0);
+        if (R_FAILED (rc) || written != n)
         {
+            snprintf (lastError, sizeof (lastError), "write step, code %08lX", (unsigned long) rc);
             ok = false;
             break;
         }
@@ -254,7 +263,9 @@ static bool InstallCia (const u8 *data, u32 size)
         amExit ();
         return false;
     }
-    const bool done = R_SUCCEEDED (AM_FinishCiaInstall (cia));
+    rc = AM_FinishCiaInstall (cia);
+    const bool done = R_SUCCEEDED (rc);
+    if (!done) snprintf (lastError, sizeof (lastError), "finish step, code %08lX", (unsigned long) rc);
     amExit ();
     return done;
 }
@@ -350,8 +361,9 @@ CP_Update (int)
 
     if (!ok)
     {
-        ShowAndWait ("The install failed.\n"
-                     "Nothing was changed.");
+        char em[160];
+        snprintf (em, sizeof (em), "The install failed.\nNothing was changed.\n%s", lastError[0] ? lastError : "");
+        ShowAndWait (em);
         DrawMainMenu ();
         return 0;
     }
