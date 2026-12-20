@@ -42,13 +42,13 @@ Each effect can be switched off in More Options.
 
 | Event | Light |
 | :-- | :-- |
-| Hit / death | Red flash / stays red |
-| Shooting | Yellow flash |
-| Secret wall opening | Purple pulse |
-| All secrets found | Purple double flash |
-| Health pickup / health 100 | Green pulse / double flash |
-| Ammo pickup / ammo full | Blue pulse / double flash |
-| Treasure / all treasure | White pulse / double flash |
+| Hit / death | 🔴 Red flash / stays red |
+| Shooting | 🟡 Yellow flash |
+| Secret wall opening | 🟣 Purple pulse |
+| All secrets found | 🟣 Purple double flash |
+| Health pickup / health 100 | 🟢 Green pulse / double flash |
+| Ammo pickup / ammo full | 🔵 Blue pulse / double flash |
+| Treasure / all treasure | ⚪ White pulse / double flash |
 
 **⚙️ More Options** also has Auto Wallpress, Touch Screen Brightness and "Gyro Only When Still".
 
