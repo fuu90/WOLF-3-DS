@@ -773,6 +773,7 @@ void PushWall (int checkx, int checky, int dir)
     actorat[checkx+dx][checky+dy] = (objtype *)(uintptr_t) (tilemap[checkx+dx][checky+dy] = oldtile);
 
     gamestate.secretcount++;
+    AutoMapSecretFound (checkx, checky);        // the auto map marks where a secret was found
     pwallx = checkx;
     pwally = checky;
     pwalldir = dir;

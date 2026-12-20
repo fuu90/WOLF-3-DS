@@ -779,6 +779,7 @@ void SetupGameLevel (void)
 // have the caching manager load and purge stuff to make sure all marks
 // are in memory
 //
+    AutoMapNewLevel ();                 // a new level: the auto map starts empty
     CA_LoadAllSounds ();
 }
 
@@ -962,7 +963,26 @@ void DrawBottomBar (void)
     const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_BOTTOM);
     const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
 
-    if (!((viewsize == 21 || menuBottomPreview) && ingame))
+    // auto map: in fullscreen view, tapping the face swaps the status bar and the map
+    {
+        static bool touchWas = false;
+        const bool held = (hidKeysHeld () & KEY_TOUCH) != 0;
+        if (held && !touchWas && autoMapOn && ingame && viewsize == 21 && !menuBottomPreview && !bottomRed)
+        {
+            touchPosition tp;
+            hidTouchRead (&tp);
+            if (mapShown || (tp.px >= 60 && tp.px < 180 && tp.py >= 64 && tp.py < 224))
+            {
+                mapShown = !mapShown;
+                bottomDirty = false;            // draw the touch screen again
+            }
+        }
+        touchWas = held;
+    }
+    // with the status bar on the top screen the map is always on the touch screen
+    const bool mapView = autoMapOn && ingame && !menuBottomPreview && (viewsize != 21 || mapShown);
+
+    if (!(((viewsize == 21 || menuBottomPreview) && ingame) || mapView))
     {
         if (bottomDirty)            // leaving fullscreen: wipe the touch screen
         {
@@ -978,10 +998,12 @@ void DrawBottomBar (void)
         barSurf = SDL_CreateRGBSurface (SDL_SWSURFACE, screenWidth, screenHeight, 8, 0, 0, 0, 0);
         if (!barSurf) return;
     }
+    bool freshScreen = false;
     if (!bottomDirty)
     {
         memset (fb, 0, 240 * 320 * bpp);
         bottomDirty = true;
+        freshScreen = true;
     }
 
     SDL_SetColors (barSurf, screenBuffer->format->palette->colors, 0, 256);
@@ -1004,6 +1026,14 @@ void DrawBottomBar (void)
                 p[0] = v & 255; p[1] = v >> 8;
             }
         }
+        gfxFlushBuffers ();
+        return;
+    }
+
+    // the auto map instead of the status bar
+    if (mapView)
+    {
+        AutoMapDraw (fb, bpp, freshScreen);
         gfxFlushBuffers ();
         return;
     }

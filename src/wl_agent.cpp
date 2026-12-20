@@ -1372,6 +1372,8 @@ void Cmd_Use (void)
         PushWall (checkx,checky,dir);
         return;
     }
+    if (doornum && !(doornum & BIT_DOOR) && doornum != ELEVATORTILE && doornum != ELEVATORTILE + 1)
+        AutoMapChecked (checkx, checky);        // a plain wall: the auto map remembers it was tried
     if (!buttonheld[bt_use] && doornum == ELEVATORTILE && elevatorok)
     {
         //

@@ -256,7 +256,10 @@ CP_itemtype WallMenu[] = {
     {1, "Treasure LED", 0},
     {1, "L/R Double-tap 180", 0},
     {1, "Touch Screen Brightness", 0},
-    {1, "Gyro Only When Still", 0}
+    {1, "Gyro Only When Still", 0},
+    {1, "Secret Hint: Visual", 0},
+    {1, "Secret Hint: Audio", 0},
+    {1, "Auto Map", 0}
 };
 
 int MainMenuFirst = 1;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
@@ -1553,6 +1556,13 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
+        else if (which >= 10 && which <= 12)    // secret hints (picture, sound) and the auto map: On / Off
+        {
+            bool *extra[3] = { &secretVisual, &secretAudio, &autoMapOn };
+            *extra[which - 10] = !*extra[which - 10];
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
         else if (which == 8)            // A steps through the touch screen brightness levels
         {
             touchDimIdx = (touchDimIdx + 1) % NUMDIM;
@@ -1579,7 +1589,7 @@ DrawWallMenu (void)
     WallItems.y = box1 + 3;
     const bool vals[8] = { wallAuto, hitLed, secretLed, shootLed, healthLed, ammoLed, treasureLed, turn180 };
 
-    DrawWindow (SM_X - 8, box1, SM_W, 10 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 13 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1606,6 +1616,13 @@ DrawWallMenu (void)
         PrintX = SM_X + 190;
         PrintY = WallItems.y + 9 * 13;
         US_Print (gyroStill ? "On" : "Off");
+        const bool extras[3] = { secretVisual, secretAudio, autoMapOn };
+        for (int i = 0; i < 3; i++)
+        {
+            PrintX = SM_X + 190;
+            PrintY = WallItems.y + (10 + i) * 13;
+            US_Print (extras[i] ? "On" : "Off");
+        }
     }
 
     DrawMenuGun (&WallItems);

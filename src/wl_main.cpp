@@ -215,6 +215,9 @@ void ReadConfig(void)
                 if (read(file,&ct,1) == 1 && ct < NUMSPEEDS) cstickIdx = ct;
                 if (read(file,&ct,1) == 1 && ct < NUMDIM) touchDimIdx = ct;
                 if (read(file,&ct,1) == 1) gyroStill = ct != 0;
+                if (read(file,&ct,1) == 1) secretVisual = ct != 0;
+                if (read(file,&ct,1) == 1) secretAudio = ct != 0;
+                if (read(file,&ct,1) == 1) autoMapOn = ct != 0;
             }
         }
 
@@ -379,6 +382,12 @@ void WriteConfig(void)
         ct = touchDimIdx;
         write(file,&ct,1);
         ct = gyroStill;
+        write(file,&ct,1);
+        ct = secretVisual;
+        write(file,&ct,1);
+        ct = secretAudio;
+        write(file,&ct,1);
+        ct = autoMapOn;
         write(file,&ct,1);
 
         close(file);

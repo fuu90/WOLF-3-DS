@@ -255,6 +255,7 @@ typedef enum
     FL_FIRSTATTACK      = 0x00000020,
     FL_AMBUSH           = 0x00000040,
     FL_NONMARK          = 0x00000080,
+    FL_MAPSEEN          = 0x00001000,       // the auto map has already seen this actor
     FL_FULLBRIGHT       = 0x00000100,
 #ifdef USE_DIR3DSPR
     // you can choose one of the following values in wl_act1.cpp
@@ -1039,6 +1040,20 @@ void    ResetBindings (void);
 extern  bool            wallAuto;          // WallPressing: Automatic
 extern  bool            wallSound;          // WallPressing: Sound
 extern  bool            quietDigi;          // next digitised sound plays quietly
+extern  bool            faintDigi;          // next digitised sound plays very quietly (secret hint)
+
+// secret wall hints and the self-revealing map (wl_automap.cpp)
+extern  bool            secretVisual;       // More Options: faint light seam on secret walls
+extern  bool            secretAudio;        // More Options: faint sound near secret walls
+extern  bool            autoMapOn;          // More Options: auto map on the touch screen
+extern  bool            mapShown;           // fullscreen view: the touch screen shows the map instead of the status bar
+void    AutoMapNewLevel (void);
+void    AutoMapFrame (void);                // once per frame, after the 3D view is drawn
+void    AutoMapChecked (int x, int y);      // the player pressed "use" on this plain wall
+void    AutoMapSecretFound (int x, int y);  // a secret wall was pushed
+void    AutoMapDraw (u8 *fb, int bpp, bool force);
+bool    SecretWallAt (int x, int y);        // an unpushed secret wall (only when the visual hint is on)
+byte    HintLighter (byte col);
 boolean TouchingWall (void);
 bool    StereoPausePresent (SDL_Surface *pic, int px, int py);
 extern  bool            barRedirect;        // true while the status bar is being drawn for the touch screen

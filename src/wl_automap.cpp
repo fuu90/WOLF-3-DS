@@ -1,0 +1,438 @@
+////////////////////////////////////////////////////////////////////
+//
+// WL_AUTOMAP.CPP
+//
+// Optional extras (all switched in More Options):
+//   - a very faint visual hint on secret walls
+//   - a very faint sound near secret walls
+//   - a self-revealing map on the touch screen
+//
+////////////////////////////////////////////////////////////////////
+
+#include "wl_def.h"
+#pragma hdrstop
+
+bool secretVisual = false;
+bool secretAudio  = false;
+bool autoMapOn    = false;
+bool mapShown     = false;
+
+static byte     seen[MAPSIZE][MAPSIZE];     // 1 = the player has seen this tile
+static byte     mark[MAPSIZE][MAPSIZE];     // 1 = wall the player tried to use, 2 = secret that was found
+static byte     hinted[MAPSIZE][MAPSIZE];   // how often the secret-wall sound played for this wall
+static byte     statSeen[MAXSTATS];         // 1 = the player has seen this item
+static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
+static unsigned frameNo = 0;
+static unsigned lastHintTime = 0;
+
+void AutoMapNewLevel (void)
+{
+    memset (seen, 0, sizeof (seen));
+    memset (mark, 0, sizeof (mark));
+    memset (hinted, 0, sizeof (hinted));
+    memset (statSeen, 0, sizeof (statSeen));
+    mapShown = false;
+    lastHintTime = 0;
+    mapVersion++;
+}
+
+void AutoMapChecked (int x, int y)
+{
+    if (x < 0 || y < 0 || x >= MAPSIZE || y >= MAPSIZE || mark[x][y])
+        return;
+    mark[x][y] = 1;
+    seen[x][y] = 1;
+    mapVersion++;
+}
+
+void AutoMapSecretFound (int x, int y)
+{
+    if (x < 0 || y < 0 || x >= MAPSIZE || y >= MAPSIZE)
+        return;
+    mark[x][y] = 2;
+    seen[x][y] = 1;
+    mapVersion++;
+}
+
+////////////////////////////////////////////////////////////////////
+//
+// SECRET WALL: VISUAL HINT
+// The 3D drawing asks if a wall is a secret one, and draws a thin,
+// slightly lighter line down both edges of it.
+//
+////////////////////////////////////////////////////////////////////
+
+bool SecretWallAt (int x, int y)
+{
+    if (!secretVisual || x < 0 || y < 0 || x >= MAPSIZE || y >= MAPSIZE)
+        return false;
+    return MAPSPOT (x, y, 1) == PUSHABLETILE && tilemap[x][y] != 0;
+}
+
+// for each palette colour: the palette colour that is a little lighter
+static byte hintTable[256];
+static bool hintReady = false;
+
+byte HintLighter (byte col)
+{
+    if (!hintReady)
+    {
+        for (int i = 0; i < 256; i++)
+        {
+            const int tr = gamepal[i].r * 118 / 100 + 10;
+            const int tg = gamepal[i].g * 118 / 100 + 10;
+            const int tb = gamepal[i].b * 118 / 100 + 10;
+            int best = i, bestDist = 1 << 30;
+            for (int j = 0; j < 256; j++)
+            {
+                const int dr = gamepal[j].r - tr, dg = gamepal[j].g - tg, db = gamepal[j].b - tb;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < bestDist) { bestDist = d; best = j; }
+            }
+            hintTable[i] = (byte) best;
+        }
+        hintReady = true;
+    }
+    return hintTable[col];
+}
+
+////////////////////////////////////////////////////////////////////
+//
+// SECRET WALL: SOUND HINT
+// A very faint tick, from the direction of the wall, when the player
+// looks at a secret wall from up to three tiles away. At most once
+// every 2.4 seconds, and only four times for each wall.
+//
+////////////////////////////////////////////////////////////////////
+
+static void SecretAudio (void)
+{
+    if (playstate != ex_stillplaying || gamestate.health <= 0)
+        return;
+    if (DigiMode == sds_Off || DigiMap[DONOTHINGSND] == -1)
+        return;
+
+    const unsigned now = SDL_GetTicks ();
+    if (now - lastHintTime < 2400)
+        return;
+
+    const int px = player->tilex, py = player->tiley;
+    for (int y = py - 3; y <= py + 3; y++)
+        for (int x = px - 3; x <= px + 3; x++)
+        {
+            if (x < 1 || y < 1 || x >= MAPSIZE - 1 || y >= MAPSIZE - 1)
+                continue;
+            if (MAPSPOT (x, y, 1) != PUSHABLETILE || !tilemap[x][y] || hinted[x][y] >= 4)
+                continue;
+
+            const float dx = (float) (((int32_t) x << TILESHIFT) + (TILEGLOBAL / 2) - player->x);
+            const float dy = (float) (((int32_t) y << TILESHIFT) + (TILEGLOBAL / 2) - player->y);
+            if (sqrtf (dx * dx + dy * dy) > 3.0f * TILEGLOBAL)
+                continue;
+
+            // in front of the player (angle 0 = east, counter-clockwise; the map's y points down)
+            int diff = (int) (atan2f (-dy, dx) * 180.0f / 3.14159265f) - player->angle;
+            while (diff > 180) diff -= 360;
+            while (diff < -180) diff += 360;
+            if (diff > 40 || diff < -40)
+                continue;
+
+            // and in view: an open tile next to the wall that was seen this frame
+            if (!((!tilemap[x - 1][y] && spotvis[x - 1][y]) || (!tilemap[x + 1][y] && spotvis[x + 1][y]) ||
+                  (!tilemap[x][y - 1] && spotvis[x][y - 1]) || (!tilemap[x][y + 1] && spotvis[x][y + 1])))
+                continue;
+
+            lastHintTime = now;
+            hinted[x][y]++;
+            faintDigi = true;
+            PlaySoundLocTile (DONOTHINGSND, x, y);
+            faintDigi = false;
+            return;
+        }
+}
+
+////////////////////////////////////////////////////////////////////
+//
+// AUTO MAP: finding out what the player has seen
+//
+////////////////////////////////////////////////////////////////////
+
+static void UpdateExplored (void)
+{
+    bool changed = false;
+
+    // items: remember each one the first time it is in view, forget it once it is picked up
+    for (statobj_t *s = &statobjlist[0]; s < laststatobj; s++)
+    {
+        const int i = (int) (s - &statobjlist[0]);
+        if (s->shapenum == -1)
+        {
+            if (statSeen[i]) { statSeen[i] = 0; changed = true; }
+            continue;
+        }
+        if (!statSeen[i] && (s->flags & FL_BONUS) && *s->visspot)
+        {
+            statSeen[i] = 1;
+            changed = true;
+        }
+    }
+
+    // dead enemies
+    for (objtype *ob = player->next; ob; ob = ob->next)
+    {
+        if (!(ob->flags & FL_MAPSEEN) && (ob->flags & FL_VISABLE) && (ob->flags & FL_NONMARK)
+            && !(ob->flags & FL_SHOOTABLE) && ob->obclass >= guardobj)
+        {
+            ob->flags |= FL_MAPSEEN;
+            changed = true;
+        }
+    }
+
+    // floor and walls: everything the 3D view looked at, and the walls next to it
+    if ((frameNo++ % 3) == 0)
+    {
+        for (int x = 1; x < MAPSIZE - 1; x++)
+            for (int y = 1; y < MAPSIZE - 1; y++)
+            {
+                if (!spotvis[x][y])
+                    continue;
+                if (!seen[x][y])
+                {
+                    seen[x][y] = 1;
+                    changed = true;
+                }
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dy = -1; dy <= 1; dy++)
+                        if (!seen[x + dx][y + dy] && tilemap[x + dx][y + dy])
+                        {
+                            seen[x + dx][y + dy] = 1;
+                            changed = true;
+                        }
+            }
+    }
+
+    if (changed)
+        mapVersion++;
+}
+
+void AutoMapFrame (void)
+{
+    if (!ingame || !player)
+        return;
+    if (autoMapOn)
+        UpdateExplored ();
+    if (secretAudio)
+        SecretAudio ();
+}
+
+////////////////////////////////////////////////////////////////////
+//
+// AUTO MAP: drawing it on the touch screen
+// Every tile is 5x5 pixels. The map is 64 tiles wide, so it fills
+// the 320 pixel wide touch screen; 48 rows fit, and the view follows
+// the player up and down.
+//
+////////////////////////////////////////////////////////////////////
+
+enum
+{
+    M_BLACK, M_FLOOR, M_WALL, M_DOOR, M_GOLD, M_SILVER, M_ELEV, M_PLAYER, M_NOSE,
+    M_DEAD, M_AMMO, M_FOOD, M_TREASURE, M_GUN, M_SECRET, M_ONEUP, M_CHECK, M_COUNT
+};
+
+static const u8 mapRgb[M_COUNT][3] =
+{
+    {   0,   0,   0 },      // not seen yet
+    {  34,  38,  66 },      // floor
+    { 122, 132, 168 },      // wall
+    { 200, 148,  70 },      // door
+    { 255, 215,   0 },      // gold key / gold door
+    { 205, 212, 225 },      // silver key / silver door
+    {  40, 170, 170 },      // elevator
+    { 255, 255, 255 },      // player
+    { 255,  90,  60 },      // player: the way he looks
+    { 235,  45,  45 },      // dead enemy
+    { 255, 225,  70 },      // ammo
+    { 110, 240, 130 },      // food, medkit
+    { 255, 150,  30 },      // treasure
+    { 255, 140,  40 },      // weapon
+    { 200,  90, 255 },      // secret that was found
+    {  90, 200, 255 },      // extra life
+    {  60, 225, 255 },      // wall that was checked
+};
+
+typedef const char *const Icon[5];
+static Icon iconDead  = { "X...X", ".X.X.", "..X..", ".X.X.", "X...X" };
+static Icon iconAmmo  = { "..X..", ".XXX.", ".XXX.", ".XXX.", ".XXX." };
+static Icon iconFood  = { "..X..", "..X..", "XXXXX", "..X..", "..X.." };
+static Icon iconTreas = { "..X..", ".XXX.", "XXXXX", ".XXX.", "..X.." };
+static Icon iconKey   = { ".XXX.", ".X.X.", ".XXX.", "..X..", "..XX." };
+static Icon iconGun   = { ".....", "XXXXX", "XXXXX", ".XX..", ".X..." };
+static Icon iconFound = { "..X..", ".X.X.", "X...X", ".X.X.", "..X.." };
+static Icon iconCheck = { ".....", ".X.X.", "..X..", ".X.X.", "....." };
+
+static u8 canvas[240][320];
+
+static void PutIcon (int x, int y, Icon icon, u8 col)
+{
+    for (int r = 0; r < 5; r++)
+        for (int c = 0; c < 5; c++)
+            if (icon[r][c] == 'X')
+                canvas[y + r][x + c] = col;
+}
+
+static void FillCell (int x, int y, u8 col)
+{
+    for (int r = 0; r < 5; r++)
+        memset (&canvas[y + r][x], col, 5);
+}
+
+static void PutBar (int x, int y, bool vertical, int thick, u8 col)
+{
+    const int from = 2 - thick / 2;
+    for (int i = 0; i < 5; i++)
+        for (int t = 0; t < thick; t++)
+            canvas[y + (vertical ? i : from + t)][x + (vertical ? from + t : i)] = col;
+}
+
+void AutoMapDraw (u8 *fb, int bpp, bool force)
+{
+    static unsigned lastSig = 0;
+
+    const int oct = ((player->angle + 22) / 45) & 7;
+    unsigned sig = mapVersion * 2654435761u;
+    sig += (unsigned) (player->tilex * MAPSIZE + player->tiley) * 40503u;
+    sig += (unsigned) oct * 7919u + (unsigned) touchDimIdx * 131u + 1u;
+    if (!force && sig == lastSig)
+        return;                                 // nothing new to show
+    lastSig = sig;
+
+    int top = player->tiley - 24;
+    if (top < 0) top = 0;
+    if (top > MAPSIZE - 48) top = MAPSIZE - 48;
+
+    // floor, walls, doors
+    for (int ty = 0; ty < 48; ty++)
+        for (int tx = 0; tx < MAPSIZE; tx++)
+        {
+            const int my = top + ty;
+            u8 c = M_BLACK;
+            if (seen[tx][my])
+            {
+                const tiletype t = tilemap[tx][my];
+                if (!t || (t & BIT_DOOR))
+                    c = M_FLOOR;
+                else if (t == ELEVATORTILE || t == ELEVATORTILE + 1)
+                    c = M_ELEV;
+                else
+                    c = M_WALL;
+            }
+            FillCell (tx * 5, ty * 5, c);
+
+            if (!seen[tx][my])
+                continue;
+
+            const tiletype t = tilemap[tx][my];
+            if (t & BIT_DOOR)
+            {
+                const doorobj_t &d = doorobjlist[t & LAST_DOORNUM];
+                u8 dc = M_DOOR;
+                int thick = 1;
+                switch (d.lock)
+                {
+                    case dr_lock1: case dr_lock3: dc = M_GOLD;   thick = 3; break;
+                    case dr_lock2: case dr_lock4: dc = M_SILVER; thick = 3; break;
+                    case dr_elevator:             dc = M_ELEV;   thick = 3; break;
+                    default: break;
+                }
+                PutBar (tx * 5, ty * 5, d.vertical != 0, thick, dc);
+            }
+            if (mark[tx][my] == 1)
+                PutIcon (tx * 5, ty * 5, iconCheck, M_CHECK);
+            else if (mark[tx][my] == 2)
+                PutIcon (tx * 5, ty * 5, iconFound, M_SECRET);
+        }
+
+    // items the player has seen
+    for (statobj_t *s = &statobjlist[0]; s < laststatobj; s++)
+    {
+        const int i = (int) (s - &statobjlist[0]);
+        const int ty = s->tiley - top;
+        if (!statSeen[i] || s->shapenum == -1 || ty < 0 || ty >= 48)
+            continue;
+        const int x = s->tilex * 5, y = ty * 5;
+        switch (s->itemnumber)
+        {
+            case bo_firstaid: case bo_food: case bo_alpo:
+                PutIcon (x, y, iconFood, M_FOOD);
+                break;
+            case bo_fullheal:
+                PutIcon (x, y, iconFood, M_ONEUP);
+                break;
+            case bo_clip: case bo_clip2: case bo_25clip:
+                PutIcon (x, y, iconAmmo, M_AMMO);
+                break;
+            case bo_machinegun: case bo_chaingun:
+                PutIcon (x, y, iconGun, M_GUN);
+                break;
+            case bo_cross: case bo_chalice: case bo_bible: case bo_crown: case bo_spear:
+                PutIcon (x, y, iconTreas, M_TREASURE);
+                break;
+            case bo_key1: case bo_key3:
+                PutIcon (x, y, iconKey, M_GOLD);
+                break;
+            case bo_key2: case bo_key4:
+                PutIcon (x, y, iconKey, M_SILVER);
+                break;
+            default:
+                break;
+        }
+    }
+
+    // dead enemies
+    for (objtype *ob = player->next; ob; ob = ob->next)
+    {
+        const int ty = ob->tiley - top;
+        if ((ob->flags & FL_MAPSEEN) && ty >= 0 && ty < 48 && ob->tilex < MAPSIZE)
+            PutIcon (ob->tilex * 5, ty * 5, iconDead, M_DEAD);
+    }
+
+    // the player: a white square with an orange nose pointing the way he looks
+    {
+        static const int noseX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 };
+        static const int noseY[8] = { 0, -1, -1, -1, 0, 1, 1, 1 };
+        const int px = player->tilex * 5, py = (player->tiley - top) * 5;
+        if (py >= 0 && py < 240 - 4)
+        {
+            for (int r = 1; r <= 3; r++)
+                memset (&canvas[py + r][px + 1], M_PLAYER, 3);
+            canvas[py + 2 + 2 * noseY[oct]][px + 2 + 2 * noseX[oct]] = M_NOSE;
+        }
+    }
+
+    // to the touch screen (it is turned sideways: 240 wide x 320 tall)
+    u8 pal[M_COUNT][3];
+    for (int i = 0; i < M_COUNT; i++)
+        for (int k = 0; k < 3; k++)
+            pal[i][k] = (u8) (mapRgb[i][k] * dimPct[touchDimIdx] / 100);
+
+    for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 320; x++)
+        {
+            u8 *p = fb + bpp * (240 * x + (239 - y));
+            const u8 *c = pal[canvas[y][x]];
+            if (bpp == 4)
+            {
+                p[0] = 255; p[1] = c[2]; p[2] = c[1]; p[3] = c[0];
+            }
+            else if (bpp == 3)
+            {
+                p[0] = c[2]; p[1] = c[1]; p[2] = c[0];
+            }
+            else
+            {
+                const u16 v = ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3);
+                p[0] = v & 255; p[1] = v >> 8;
+            }
+        }
+}

@@ -275,11 +275,14 @@ int CalcHeight()
 byte *postsource;
 int postx;
 int postwidth;
+static bool posthint = false;       // the pending wall post belongs to a secret wall (optional faint hint)
 
 void ScalePost()
 {
     int ywcount, yoffs, yw, yd, yendoffs;
     byte col;
+    // secret wall hint: only the two outer texture columns on each side get a little lighter
+    const bool hint = posthint && ((lasttexture / TEXTURESIZE) <= 1 || (lasttexture / TEXTURESIZE) >= TEXTURESIZE - 2);
 
 #ifdef USE_SHADING
     byte *curshades = shadetable[GetShade(wallheight[postx])];
@@ -312,6 +315,7 @@ void ScalePost()
 #else
     col = postsource[yw];
 #endif
+    if (hint) col = HintLighter (col);
     yendoffs = yendoffs * vbufPitch + postx;
     while(yoffs <= yendoffs)
     {
@@ -331,6 +335,7 @@ void ScalePost()
 #else
             col = postsource[yw];
 #endif
+            if (hint) col = HintLighter (col);
         }
         yendoffs -= vbufPitch;
     }
@@ -366,7 +371,9 @@ void HitVertWall (void)
         xintercept += TILEGLOBAL;
     }
 
-    if(lastside==1 && lastintercept==xtile && lasttilehit==tilehit && !(lasttilehit & BIT_WALL))
+    const bool hintNow = SecretWallAt (xtile, ytile);       // secret wall hint (optional)
+
+    if(lastside==1 && lastintercept==xtile && lasttilehit==tilehit && !(lasttilehit & BIT_WALL) && hintNow == posthint)
     {
         if((pixx&3) && texture == lasttexture)
         {
@@ -390,6 +397,7 @@ void HitVertWall (void)
     lastintercept=xtile;
     lasttilehit=tilehit;
     lasttexture=texture;
+    posthint=hintNow;
     wallheight[pixx] = CalcHeight();
     postx = pixx;
     postwidth = 1;
@@ -431,7 +439,9 @@ void HitHorizWall (void)
     else
         texture = TEXTUREMASK-texture;
 
-    if(lastside==0 && lastintercept==ytile && lasttilehit==tilehit && !(lasttilehit & BIT_WALL))
+    const bool hintNow = SecretWallAt (xtile, ytile);       // secret wall hint (optional)
+
+    if(lastside==0 && lastintercept==ytile && lasttilehit==tilehit && !(lasttilehit & BIT_WALL) && hintNow == posthint)
     {
         if((pixx&3) && texture == lasttexture)
         {
@@ -455,6 +465,7 @@ void HitHorizWall (void)
     lastintercept=ytile;
     lasttilehit=tilehit;
     lasttexture=texture;
+    posthint=hintNow;
     wallheight[pixx] = CalcHeight();
     postx = pixx;
     postwidth = 1;
@@ -515,6 +526,7 @@ void HitHorizDoor (void)
     lastside=2;
     lasttilehit=tilehit;
     lasttexture=texture;
+    posthint=false;
     wallheight[pixx] = CalcHeight();
     postx = pixx;
     postwidth = 1;
@@ -580,6 +592,7 @@ void HitVertDoor (void)
     lastside=2;
     lasttilehit=tilehit;
     lasttexture=texture;
+    posthint=false;
     wallheight[pixx] = CalcHeight();
     postx = pixx;
     postwidth = 1;
@@ -1533,8 +1546,10 @@ void WallRefresh (void)
 
     min_wallheight = viewheight;
     lastside = -1;                  // the first pixel is on a new wall
+    posthint = false;
     AsmRefresh ();
     ScalePost ();                   // no more optimization on last post
+    posthint = false;
 }
 
 void CalcViewVariables()
@@ -1823,6 +1838,7 @@ void    ThreeDRefresh (void)
 // draw all the scaled images
 //
     DrawScaleds();                  // draw scaled stuff
+    AutoMapFrame ();                // auto map / secret wall hints: note what the view has seen
 
 #if defined(USE_FEATUREFLAGS) && defined(USE_RAIN)
     if(GetFeatureFlags() & FF_RAIN)

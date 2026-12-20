@@ -445,6 +445,7 @@ void SD_PrepareSound(int which)
 }
 
 bool quietDigi = false;     // set while the quiet "wall press" sound is played
+bool faintDigi = false;     // set while the very faint secret-hint sound is played
 
 int SD_PlayDigitized(word which,int leftpos,int rightpos)
 {
@@ -456,7 +457,7 @@ int SD_PlayDigitized(word which,int leftpos,int rightpos)
 
     int channel = SD_GetChannelForDigi(which);
     SD_SetPosition(channel, leftpos,rightpos);
-    Mix_Volume(channel, quietDigi ? 44 : MIX_MAX_VOLUME);
+    Mix_Volume(channel, faintDigi ? 20 : (quietDigi ? 44 : MIX_MAX_VOLUME));
 
     DigiPlaying = true;
 
