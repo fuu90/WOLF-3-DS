@@ -69,8 +69,8 @@ void AutoMapSecretFound (int x, int y)
 //
 ////////////////////////////////////////////////////////////////////
 
-// 0 = not a secret wall (or the hint is off); otherwise 1 = this wall gets a warmer tint, 2 = a cooler one
-// (some walls warmer, some cooler, so there is no single colour to look for)
+// 0 = not a secret wall (or the hint is off); otherwise a number that is the same every time for this wall.
+// It decides which hue the small patch gets, and where on the wall picture the patch sits.
 int SecretWallAt (int x, int y)
 {
     if (!secretVisual || x < 0 || y < 0 || x >= MAPSIZE || y >= MAPSIZE)
@@ -78,30 +78,47 @@ int SecretWallAt (int x, int y)
     if (MAPSPOT (x, y, 1) != PUSHABLETILE || tilemap[x][y] == 0)
         return 0;
     secretHitsNow++;
-    return ((x * 7 + y * 13) & 1) ? 1 : 2;
+    unsigned h = (unsigned) (x * 73856093) ^ (unsigned) (y * 19349663);
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return 1 + (int) (h & 0xFFFFF);
 }
 
-// for each palette colour: the palette colour that is a little warmer / a little cooler
-static byte hintTable[2][256];
+// For each of 6 hues (red, yellow, green, cyan, blue, magenta): the palette colour that is the original
+// colour with a slight touch of that hue (never the same colour again).
+static byte hintTable[6][256];
 static bool hintReady = false;
 
-byte HintTint (byte col, int tint)
+static const int hueRgb[6][3] =
 {
+    { 255,  60,  60 }, { 255, 200,  40 }, {  60, 230,  60 },
+    {  40, 220, 220 }, {  70,  70, 255 }, { 230,  60, 230 }
+};
+
+// A colour of the wall picture at column tcol, row trow (0..63). Only a small patch of the picture
+// (24 x 24 of 64) changes, and the patch is in another place on every secret wall.
+byte HintPixel (byte col, int code, int tcol, int trow)
+{
+    const int cx = (code / 6) % 40, cy = (code / 240) % 40;
+    if (tcol < cx || tcol >= cx + 24 || trow < cy || trow >= cy + 24)
+        return col;
+
     if (!hintReady)
     {
-        for (int t = 0; t < 2; t++)
+        for (int t = 0; t < 6; t++)
             for (int i = 0; i < 256; i++)
             {
-                // warmer: more red, less blue; cooler: the other way round
-                const int s = t == 0 ? 1 : -1;
-                int tr = gamepal[i].r * (100 + 28 * s) / 100 + 24 * s;
-                int tg = gamepal[i].g * (100 - 4) / 100;
-                int tb = gamepal[i].b * (100 - 28 * s) / 100 - 24 * s;
-                if (tr < 0) tr = 0; if (tr > 255) tr = 255;
-                if (tb < 0) tb = 0; if (tb > 255) tb = 255;
+                const int m = (gamepal[i].r + gamepal[i].g + gamepal[i].b) / 3;
+                const int hm = (hueRgb[t][0] + hueRgb[t][1] + hueRgb[t][2]) / 3;
+                const int tr = gamepal[i].r * 78 / 100 + hueRgb[t][0] * m / hm * 22 / 100;
+                const int tg = gamepal[i].g * 78 / 100 + hueRgb[t][1] * m / hm * 22 / 100;
+                const int tb = gamepal[i].b * 78 / 100 + hueRgb[t][2] * m / hm * 22 / 100;
                 int best = i, bestDist = 1 << 30;
                 for (int j = 0; j < 256; j++)
                 {
+                    if (j == i)
+                        continue;
                     const int dr = gamepal[j].r - tr, dg = gamepal[j].g - tg, db = gamepal[j].b - tb;
                     const int d = dr * dr + dg * dg + db * db;
                     if (d < bestDist) { bestDist = d; best = j; }
@@ -110,7 +127,7 @@ byte HintTint (byte col, int tint)
             }
         hintReady = true;
     }
-    return hintTable[tint == 1 ? 0 : 1][col];
+    return hintTable[code % 6][col];
 }
 
 ////////////////////////////////////////////////////////////////////
@@ -502,7 +519,7 @@ void TintGallery (void)
                         {
                             byte col = tex[x * T + y];
                             if (v > 0)
-                                col = HintTint (col, v);
+                                col = HintPixel (col, 1 + (first + r) * 977 + v * 5000, x, y);
                             buf[(y0 + y) * bufferPitch + ox + x] = col;
                         }
                 }
@@ -516,7 +533,7 @@ void TintGallery (void)
                 if (sum > best) { best = sum; white = i; }
             }
             char line[96];
-            snprintf (line, sizeof (line), "Walls %d-%d of %d: normal, warmer, cooler   (D-Pad: page, A: close)",
+            snprintf (line, sizeof (line), "Walls %d-%d of %d: normal, then two with the patch   (D-Pad: page, A: close)",
                       first + 1, first + rows < pages ? first + rows : pages, pages);
             const byte ofc = fontcolor, obc = backcolor;
             const int ofont = fontnumber;

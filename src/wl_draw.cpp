@@ -281,7 +281,7 @@ void ScalePost()
 {
     int ywcount, yoffs, yw, yd, yendoffs;
     byte col;
-    // secret wall hint (optional): the whole wall gets a slightly warmer or cooler colour
+    // secret wall hint (optional): a small patch of the wall picture gets a slightly different hue
     const int hint = posthint;
 
 #ifdef USE_SHADING
@@ -315,7 +315,7 @@ void ScalePost()
 #else
     col = postsource[yw];
 #endif
-    if (hint) col = HintTint (col, hint);
+    if (hint) col = HintPixel (col, hint, lasttexture, yw);
     yendoffs = yendoffs * vbufPitch + postx;
     while(yoffs <= yendoffs)
     {
@@ -335,7 +335,7 @@ void ScalePost()
 #else
             col = postsource[yw];
 #endif
-            if (hint) col = HintTint (col, hint);
+            if (hint) col = HintPixel (col, hint, lasttexture, yw);
         }
         yendoffs -= vbufPitch;
     }

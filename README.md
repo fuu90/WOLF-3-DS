@@ -52,7 +52,7 @@ Each effect can be switched off in More Options.
 
 **🗺️ Auto Map and secret hints** (all optional, in More Options)
 - Auto Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
-- Secret Hint: Visual: secret walls are tinted a little warmer or cooler than normal walls.
+- Secret Hint: Visual: a small patch of each secret wall has a slightly different colour.
 - Secret Hint: Audio: a very faint tick when you look at a secret wall nearby.
 
 **⚙️ More Options** also has Auto Wallpress, Touch Screen Brightness and "Gyro Only When Still".

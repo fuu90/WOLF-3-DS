@@ -1052,8 +1052,8 @@ void    AutoMapFrame (void);                // once per frame, after the 3D view
 void    AutoMapChecked (int x, int y);      // the player pressed "use" on this plain wall
 void    AutoMapSecretFound (int x, int y);  // a secret wall was pushed
 void    AutoMapDraw (u8 *fb, int bpp, bool force);
-int     SecretWallAt (int x, int y);        // 0 = not a secret wall (or hint off), 1 = tint it warmer, 2 = tint it cooler
-byte    HintTint (byte col, int tint);
+int     SecretWallAt (int x, int y);        // 0 = not a secret wall (or hint off), else a number for this wall
+byte    HintPixel (byte col, int code, int tcol, int trow);
 void    TintGallery (void);                 // test screen: every wall picture normal / warmer / cooler
 extern  int             secretTotal, secretHitsShown;   // test numbers shown on screen while Secret Hint: Visual is on
 boolean TouchingWall (void);
