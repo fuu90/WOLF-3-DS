@@ -3,7 +3,7 @@
 // WL_AUTOMAP.CPP
 //
 // Optional extras (all switched in More Options):
-//   - a very faint visual hint on secret walls
+//   - a very faint colour tint on secret walls (some a little warmer, some a little cooler)
 //   - a very faint sound near secret walls
 //   - a self-revealing map on the touch screen
 //
@@ -57,43 +57,52 @@ void AutoMapSecretFound (int x, int y)
 ////////////////////////////////////////////////////////////////////
 //
 // SECRET WALL: VISUAL HINT
-// The 3D drawing asks if a wall is a secret one, and draws a thin,
-// slightly lighter line down both edges of it.
+// The 3D drawing asks if a wall is a secret one, and draws it with a
+// slightly warmer or cooler colour.
 //
 ////////////////////////////////////////////////////////////////////
 
-bool SecretWallAt (int x, int y)
+// 0 = not a secret wall (or the hint is off); otherwise 1 = this wall gets a warmer tint, 2 = a cooler one
+// (some walls warmer, some cooler, so there is no single colour to look for)
+int SecretWallAt (int x, int y)
 {
     if (!secretVisual || x < 0 || y < 0 || x >= MAPSIZE || y >= MAPSIZE)
-        return false;
-    return MAPSPOT (x, y, 1) == PUSHABLETILE && tilemap[x][y] != 0;
+        return 0;
+    if (MAPSPOT (x, y, 1) != PUSHABLETILE || tilemap[x][y] == 0)
+        return 0;
+    return ((x * 7 + y * 13) & 1) ? 1 : 2;
 }
 
-// for each palette colour: the palette colour that is a little lighter
-static byte hintTable[256];
+// for each palette colour: the palette colour that is a little warmer / a little cooler
+static byte hintTable[2][256];
 static bool hintReady = false;
 
-byte HintLighter (byte col)
+byte HintTint (byte col, int tint)
 {
     if (!hintReady)
     {
-        for (int i = 0; i < 256; i++)
-        {
-            const int tr = gamepal[i].r * 118 / 100 + 10;
-            const int tg = gamepal[i].g * 118 / 100 + 10;
-            const int tb = gamepal[i].b * 118 / 100 + 10;
-            int best = i, bestDist = 1 << 30;
-            for (int j = 0; j < 256; j++)
+        for (int t = 0; t < 2; t++)
+            for (int i = 0; i < 256; i++)
             {
-                const int dr = gamepal[j].r - tr, dg = gamepal[j].g - tg, db = gamepal[j].b - tb;
-                const int d = dr * dr + dg * dg + db * db;
-                if (d < bestDist) { bestDist = d; best = j; }
+                // warmer: more red, less blue; cooler: the other way round
+                const int s = t == 0 ? 1 : -1;
+                int tr = gamepal[i].r * (100 + 9 * s) / 100 + 6 * s;
+                int tg = gamepal[i].g;
+                int tb = gamepal[i].b * (100 - 9 * s) / 100 - 6 * s;
+                if (tr < 0) tr = 0; if (tr > 255) tr = 255;
+                if (tb < 0) tb = 0; if (tb > 255) tb = 255;
+                int best = i, bestDist = 1 << 30;
+                for (int j = 0; j < 256; j++)
+                {
+                    const int dr = gamepal[j].r - tr, dg = gamepal[j].g - tg, db = gamepal[j].b - tb;
+                    const int d = dr * dr + dg * dg + db * db;
+                    if (d < bestDist) { bestDist = d; best = j; }
+                }
+                hintTable[t][i] = (byte) best;
             }
-            hintTable[i] = (byte) best;
-        }
         hintReady = true;
     }
-    return hintTable[col];
+    return hintTable[tint == 1 ? 0 : 1][col];
 }
 
 ////////////////////////////////////////////////////////////////////
