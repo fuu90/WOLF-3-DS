@@ -86,9 +86,9 @@ byte HintTint (byte col, int tint)
             {
                 // warmer: more red, less blue; cooler: the other way round
                 const int s = t == 0 ? 1 : -1;
-                int tr = gamepal[i].r * (100 + 9 * s) / 100 + 6 * s;
-                int tg = gamepal[i].g;
-                int tb = gamepal[i].b * (100 - 9 * s) / 100 - 6 * s;
+                int tr = gamepal[i].r * (100 + 28 * s) / 100 + 24 * s;
+                int tg = gamepal[i].g * (100 - 4) / 100;
+                int tb = gamepal[i].b * (100 - 28 * s) / 100 - 24 * s;
                 if (tr < 0) tr = 0; if (tr > 255) tr = 255;
                 if (tb < 0) tb = 0; if (tb > 255) tb = 255;
                 int best = i, bestDist = 1 << 30;
