@@ -352,7 +352,7 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
     const int oct = ((player->angle + 22) / 45) & 7;
     unsigned sig = mapVersion * 2654435761u;
     sig += (unsigned) (player->tilex * MAPSIZE + player->tiley) * 40503u;
-    sig += (unsigned) oct * 7919u + (unsigned) touchDimIdx * 131u + 1u;
+    sig += (unsigned) oct * 7919u + (unsigned) TouchDimNow () * 131u + 1u;
     if (!force && sig == lastSig)
         return;                                 // nothing new to show
     lastSig = sig;
@@ -469,7 +469,7 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
     u8 pal[M_COUNT][3];
     for (int i = 0; i < M_COUNT; i++)
         for (int k = 0; k < 3; k++)
-            pal[i][k] = (u8) (mapRgb[i][k] * dimPct[touchDimIdx] / 100);
+            pal[i][k] = (u8) (mapRgb[i][k] * TouchDimNow () / 100);
 
     for (int y = 0; y < 240; y++)
         for (int x = 0; x < 320; x++)

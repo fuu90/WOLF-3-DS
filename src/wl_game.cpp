@@ -1012,9 +1012,9 @@ void DrawBottomBar (void)
     if (bottomRed)
     {
         SDL_Color rc = screenBuffer->format->palette->colors[4];
-        rc.r = rc.r * dimPct[touchDimIdx] / 100;
-        rc.g = rc.g * dimPct[touchDimIdx] / 100;
-        rc.b = rc.b * dimPct[touchDimIdx] / 100;
+        rc.r = rc.r * TouchDimNow () / 100;
+        rc.g = rc.g * TouchDimNow () / 100;
+        rc.b = rc.b * TouchDimNow () / 100;
         for (int i = 0; i < 240 * 320; i++)
         {
             u8 *p = fb + bpp * i;
@@ -1061,7 +1061,7 @@ void DrawBottomBar (void)
         SIGADD (gamestate.mapon); SIGADD (gamestate.score); SIGADD (gamestate.lives);
         SIGADD (gamestate.health); SIGADD (gamestate.ammo); SIGADD (gamestate.keys);
         SIGADD (gamestate.bestweapon); SIGADD (gamestate.weapon); SIGADD (gamestate.faceframe);
-        SIGADD (touchDimIdx); SIGADD (bpp); SIGADD (viewsize); SIGADD (autoMapOn);
+        SIGADD (TouchDimNow ()); SIGADD (bpp); SIGADD (viewsize); SIGADD (autoMapOn);
         for (int i = 0; i < 256; i += 3)            // the colours change in a flash / fade
             SIGADD (sp[i].r + sp[i].g * 3 + sp[i].b * 7);
         #undef SIGADD
@@ -1206,9 +1206,9 @@ void DrawBottomBar (void)
         const SDL_Color &c = pal[i];
         const bool teal = c.g > c.r + 30 && c.b > c.r + 30 && c.g * 100 >= c.b * 55;
         tpal[i] = teal ? pal[bg] : c;
-        tpal[i].r = tpal[i].r * dimPct[touchDimIdx] / 100;      // touch screen brightness
-        tpal[i].g = tpal[i].g * dimPct[touchDimIdx] / 100;
-        tpal[i].b = tpal[i].b * dimPct[touchDimIdx] / 100;
+        tpal[i].r = tpal[i].r * TouchDimNow () / 100;      // touch screen brightness
+        tpal[i].g = tpal[i].g * TouchDimNow () / 100;
+        tpal[i].b = tpal[i].b * TouchDimNow () / 100;
     }
 
     for (int y = 0; y < 240; y++)

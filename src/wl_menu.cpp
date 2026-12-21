@@ -256,6 +256,7 @@ CP_itemtype WallMenu[] = {
     {1, "Treasure LED", 0},
     {1, "L/R Double-tap 180", 0},
     {1, "Touch Screen Brightness", 0},
+    {1, "Dim Only After", 0},
     {1, "Gyro Only When Still", 0},
     {1, "Secret Hint: Visual", 0},
     {1, "Secret Hint: Audio", 0},
@@ -1550,16 +1551,22 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();          // one press = one click, even if the button is held
         }
-        else if (which == 9)            // gyro only when standing still: On / Off
+        else if (which == 10)           // gyro only when standing still: On / Off
         {
             gyroStill = !gyroStill;
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which >= 10 && which <= 12)    // secret hints (picture, sound) and the auto map: On / Off
+        else if (which >= 11 && which <= 13)    // secret hints (picture, sound) and the auto map: On / Off
         {
             bool *extra[3] = { &secretVisual, &secretAudio, &autoMapOn };
-            *extra[which - 10] = !*extra[which - 10];
+            *extra[which - 11] = !*extra[which - 11];
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
+        else if (which == 9)            // Dim Only After: steps through Off, 5 PM ... 11 PM, 12 AM
+        {
+            dimAfter = (dimAfter + 1) % 9;
             DrawWallMenu ();
             WaitPadRelease ();
         }
@@ -1595,7 +1602,7 @@ DrawWallMenu (void)
     WallItems.y = box1 + 3;
     const bool vals[8] = { wallAuto, hitLed, secretLed, shootLed, healthLed, ammoLed, treasureLed, turn180 };
 
-    DrawWindow (SM_X - 8, box1, SM_W, 13 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 14 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1619,14 +1626,22 @@ DrawWallMenu (void)
         PrintX = SM_X + 190;
         PrintY = WallItems.y + 8 * 13;
         US_Print (bp);
+        char dp[16];
+        if (!dimAfter)
+            snprintf (dp, sizeof (dp), "Off");
+        else
+            snprintf (dp, sizeof (dp), "%d %s", dimAfter == 8 ? 12 : dimAfter + 4, dimAfter == 8 ? "AM" : "PM");
         PrintX = SM_X + 190;
         PrintY = WallItems.y + 9 * 13;
+        US_Print (dp);
+        PrintX = SM_X + 190;
+        PrintY = WallItems.y + 10 * 13;
         US_Print (gyroStill ? "On" : "Off");
         const bool extras[3] = { secretVisual, secretAudio, autoMapOn };
         for (int i = 0; i < 3; i++)
         {
             PrintX = SM_X + 190;
-            PrintY = WallItems.y + (10 + i) * 13;
+            PrintY = WallItems.y + (11 + i) * 13;
             US_Print (extras[i] ? "On" : "Off");
         }
     }
@@ -3986,7 +4001,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
             exit = 2;
 
         // More Options: SELECT on "Secret Hint: Visual" opens the wall picture preview
-        if (item_i == &WallItems && which == 10 && (hidKeysHeld () & KEY_SELECT))
+        if (item_i == &WallItems && which == 11 && (hidKeysHeld () & KEY_SELECT))
             exit = 3;
 
     }

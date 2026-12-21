@@ -218,6 +218,7 @@ void ReadConfig(void)
                 if (read(file,&ct,1) == 1) secretVisual = ct != 0;
                 if (read(file,&ct,1) == 1) secretAudio = ct != 0;
                 if (read(file,&ct,1) == 1) autoMapOn = ct != 0;
+                if (read(file,&ct,1) == 1 && ct <= 8) dimAfter = ct;
             }
         }
 
@@ -388,6 +389,8 @@ void WriteConfig(void)
         ct = secretAudio;
         write(file,&ct,1);
         ct = autoMapOn;
+        write(file,&ct,1);
+        ct = dimAfter;
         write(file,&ct,1);
 
         close(file);

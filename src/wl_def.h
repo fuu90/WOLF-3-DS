@@ -1036,6 +1036,8 @@ extern  const int       gyroPct[NUMGYRO];
 #define NUMDIM 5
 extern  const int       dimPct[NUMDIM];     // touch screen brightness choices (percent)
 extern  int             touchDimIdx;
+extern  int             dimAfter;           // Dim Only After: 0 off, 1..7 = 5 PM..11 PM, 8 = 12 AM
+int     TouchDimNow (void);                 // touch screen brightness now (percent), with Dim Only After applied
 void    ResetBindings (void);
 extern  bool            wallAuto;          // WallPressing: Automatic
 extern  bool            wallSound;          // WallPressing: Sound

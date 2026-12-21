@@ -408,6 +408,28 @@ int gyroSensIdx = 2;        // Controls menu: gyro sensitivity (20%)
 int cstickIdx = 2;          // Controls menu: C-Stick sensitivity (100%)
 const int dimPct[NUMDIM] = { 100, 80, 60, 40, 20 };     // More Options: touch screen brightness
 int touchDimIdx = 0;
+int dimAfter = 0;                   // More Options: Dim Only After: 0 = off, 1..7 = 5 PM..11 PM, 8 = 12 AM
+
+// the touch screen brightness to use right now (percent): the chosen one, but with Dim Only After on, only from that
+// hour (3DS clock) until 9 AM; at other times the touch screen is at normal brightness
+int TouchDimNow (void)
+{
+    if (!dimAfter)
+        return dimPct[touchDimIdx];
+    static unsigned lastCheck = 0;
+    static bool active = true;
+    const unsigned now = SDL_GetTicks ();
+    if (!lastCheck || now - lastCheck > 1000)
+    {
+        lastCheck = now ? now : 1;
+        const time_t t = time (NULL);
+        const struct tm *lt = localtime (&t);
+        const int h = lt ? lt->tm_hour : 0;
+        const int start = dimAfter == 8 ? 0 : 16 + dimAfter;
+        active = start == 0 ? h < 9 : (h >= start || h < 9);
+    }
+    return active ? dimPct[touchDimIdx] : 100;
+}
 static bool gyroSwitched = false;   // the on / off switch state
 
 void ResetBindings (void)
