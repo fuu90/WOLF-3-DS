@@ -575,6 +575,7 @@ IN_WaitForASCII(void)
 ///////////////////////////////////////////////////////////////////////////
 
 boolean	btnstate[NUMBUTTONS];
+static bool touchState = false;     // on the first screens a tap counts as the A button
 
 void IN_StartAck(void)
 {
@@ -593,6 +594,9 @@ void IN_StartAck(void)
 	for(int i = 0; i < NUMBUTTONS; i++, buttons >>= 1)
 		if(buttons & 1)
 			btnstate[i] = true;
+
+	hidScanInput();
+	touchState = (hidKeysHeld() & KEY_TOUCH) != 0;
 }
 
 
@@ -604,6 +608,27 @@ boolean IN_CheckAck (void)
 //
 	if(LastScan)
 		return true;
+
+	// tap = A (only on the first screens, before a game is running)
+	if(!ingame)
+	{
+		hidScanInput();
+		if(hidKeysHeld() & KEY_TOUCH)
+		{
+			if(!touchState)
+			{
+				do
+				{
+					IN_WaitAndProcessEvents();
+					hidScanInput();
+				}
+				while(hidKeysHeld() & KEY_TOUCH);
+				return true;
+			}
+		}
+		else
+			touchState = false;
+	}
 
 	int buttons = IN_JoyButtons() << 4;
 

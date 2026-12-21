@@ -1092,6 +1092,8 @@ void    LedOff (void);                     // red notification light
 void    LedTick (void);
 extern  bool            bottomDirty;
 extern  bool            menuBottomPreview;
+void DrawBottomLogo (void);
+void ClearBottomScreen (void);
 void    DrawBottomBar (void);              // fullscreen view: status bar on the touch screen
 
 extern  int             lastgamemusicoffset;

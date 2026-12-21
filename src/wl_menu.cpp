@@ -4099,6 +4099,8 @@ ClearMScreen (void)
 #endif
     menuDepthForce = -1;
     menuDepth = 2;                  // everything drawn after this pops out
+    if (menuStereo && !menuBottomPreview)
+        DrawBottomLogo ();          // touch screen: red background with the logo
 }
 
 
@@ -4317,6 +4319,7 @@ CleanupControlPanel (void)
 {
     menuStereo = false;             // back to the flat game view
     menuDepthForce = -1;
+    ClearBottomScreen ();           // touch screen: logo away (the game draws its own bar again)
 #ifndef SPEAR
     UnCacheLump (CONTROLS_LUMP_START, CONTROLS_LUMP_END);
 #else
