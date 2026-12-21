@@ -323,7 +323,7 @@ void MenuSplitPresent (SDL_Surface *src)
     if (scene == 2)
     {
         const float slider = osGet3DSliderState ();
-        shift = (int) (slider * 9.0f + 0.5f);
+        shift = (int) (slider * 5.0f + 0.5f);
     }
     const GSPGPU_FramebufferFormat tf = gfxGetScreenFormat (GFX_TOP);
     const int tbpp = tf == GSP_RGBA8_OES ? 4 : tf == GSP_BGR8_OES ? 3 : 2;

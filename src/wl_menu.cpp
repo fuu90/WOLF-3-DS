@@ -665,7 +665,7 @@ DrawMainMenu (void)
 
     int boxTop = BoxTopUnder (C_OPTIONSPIC);
     // in a game: the game's name (yellow), then a box with this game's rows (Back to Game, Hints, Save Game), a gap, then the box with the rest
-    const int NAMEH = 14, GAP = 14, GAMEROWS = 4;
+    const int NAMEH = 12, GAP = 5, GAMEROWS = 4;
     const int extra = ingame ? NAMEH : 0;
     BuildMainList ();                                       // (also sets how many rows there are)
     int totalH = 13 * MainItems.amount + 6 + extra;
@@ -1174,7 +1174,7 @@ static const char *const presetDesc[8] = {
 // the top screen of the new game screens: a face in the middle and its title below it (the menu itself is on the touch screen)
 SDL_Surface *topSurf = NULL;
 static SDL_Surface *faceTmp = NULL;
-static void TopFace (int pic, const char *title)
+static void TopFace (int pic, const char *title, bool big = false)
 {
     if (!topSurf) topSurf = SDL_CreateRGBSurface (SDL_SWSURFACE, 400, 240, 8, 0, 0, 0, 0);
     if (!faceTmp) faceTmp = SDL_CreateRGBSurface (SDL_SWSURFACE, 96, 96, 8, 0, 0, 0, 0);
@@ -1190,6 +1190,7 @@ static void TopFace (int pic, const char *title)
     menuStereo = false;
 
     int fw = 0, fh = 0;
+    byte picBg = BKGDCOLOR;
     if (pic >= 0)
     {
         CA_CacheGrChunk (pic);
@@ -1201,6 +1202,7 @@ static void TopFace (int pic, const char *title)
         curPitch = faceTmp->pitch;
         SDL_FillRect (faceTmp, NULL, BORDCOLOR);
         VWB_DrawPic (0, 0, pic);
+        picBg = ((const byte *) faceTmp->pixels)[0];       // the picture's own background colour (its corner)
     }
     curSurface = topSurf;
     curPitch = topSurf->pitch;
@@ -1217,12 +1219,12 @@ static void TopFace (int pic, const char *title)
         for (int x = 0; x < fw; x++)
         {
             byte c = ((const byte *) faceTmp->pixels)[y * faceTmp->pitch + x];
-            if (c == BORDCOLOR || c == BKGDCOLOR) c = 0;
+            if (c == BORDCOLOR || c == BKGDCOLOR || c == picBg) c = 0;
             for (int j = 0; j < scale; j++)
                 memset ((byte *) topSurf->pixels + (y0 + y * scale + j) * topSurf->pitch + x0 + x * scale, c, scale);
         }
 
-    fontnumber = 0;
+    fontnumber = big ? 1 : 0;
     SETFONTCOLOR (READHCOLOR, 0);
     WindowX = 0;
     WindowW = 400;
@@ -1267,7 +1269,7 @@ static void HPRoutine (int w)
     if ((mapRow ? 100 : w) == hpLast)
         return;                             // (the menu calls this on every blink: draw only when the row changes)
     hpLast = mapRow ? 100 : w;
-    TopFace (!mapRow && w >= 0 && w < 8 ? faces[w] : -1, "How do you want your hints?");     // the face and the title: top screen
+    TopFace (!mapRow && w >= 0 && w < 8 ? faces[w] : -1, mapRow ? "Map" : presetNames[w >= 0 && w < 8 ? w : 6], true);     // the face and the title: top screen
     DrawWindow (HPX, HP_BY - 10 + HP_H + 4, HPW, 34, BKGDCOLOR);        // description (under the list)
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
@@ -2074,7 +2076,6 @@ static void DrawToggleMenu (const char *title, TogRow *rows, int n, int cur)
 {
     ClearMScreen ();
     const int boxX = SM_X - 8, boxW = SM_W;
-    const int offX = boxX + boxW - 2 * TG_BW - 14, onX = offX + TG_BW + 6;
 
     DrawWindow (boxX, TG_BY, boxW, n * TG_RH + 6, BKGDCOLOR);
     fontnumber = 0;
@@ -2096,19 +2097,11 @@ static void DrawToggleMenu (const char *title, TogRow *rows, int n, int cur)
         US_Print (rows[i].label);
 
         const bool on = TogGet (rows[i]);
-        for (int v = 0; v < 2; v++)
         {
-            // the original switch pictures: yellow = chosen, grey = not chosen, with Off / On beside them
-            const int bx = v ? onX : offX;
-            const bool active = (on == (v == 1));
-            const int pic = active ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
+            // ONE switch (the original pictures): grey = Off, yellow = On
+            const int pic = on ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
             const int ph = pictable[pic - STARTPICS].height, pw = pictable[pic - STARTPICS].width;
-            VWB_DrawPic (bx, ry + (TG_RH - ph) / 2, pic);
-            fontnumber = 0;
-            SETFONTCOLOR (active ? HIGHLIGHT : TEXTCOLOR, BKGDCOLOR);
-            PrintX = bx + pw + 4;
-            PrintY = ry + 6;
-            US_Print (v ? "On" : "Off");
+            VWB_DrawPic (boxX + boxW - pw - 16, ry + (TG_RH - ph) / 2, pic);
         }
     }
 
@@ -2129,8 +2122,9 @@ static void
 RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
 {
     const int boxX = SM_X - 8, boxW = SM_W;
-    const int offX = boxX + boxW - 2 * TG_BW - 14, onX = offX + TG_BW + 6;
-    int cur = 0, exit = 0;
+    const int swX = boxX + boxW - 70;               // touching the switch end of a row flips it
+    int cur = 0, exit = 0, lastHit = -1, lastMx = 0;
+    int cur0 = 0; (void) cur0;
     ControlInfo ci;
 
     DrawToggleMenu (title, rows, n, cur);
@@ -2147,7 +2141,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
         ReadAnyControl (&ci);
         bool redraw = false;
 
-        // touch: the finger moves the highlight onto its row; a new touch on Off or On sets that value
+        // touch: the finger moves the highlight onto its row; lifting it on the switch end of a row flips that setting
         hidScanInput ();
         const bool touching = (hidKeysHeld () & KEY_TOUCH) != 0;
         if (touching)
@@ -2162,27 +2156,18 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
                 if (my >= ry && my < ry + TG_RH && mx >= boxX && mx < boxX + boxW)
                     hit = i;
             }
-            if (hit >= 0)
+            lastHit = hit;
+            lastMx = mx;
+            if (hit >= 0 && hit != cur)
             {
-                if (hit != cur)
-                {
-                    cur = hit;
-                    redraw = true;
-                }
-                if (!touchWas)
-                {
-                    if (mx >= offX && mx < offX + TG_BW)
-                    {
-                        TogSet (rows[hit], false);
-                        redraw = true;
-                    }
-                    else if (mx >= onX && mx < onX + TG_BW)
-                    {
-                        TogSet (rows[hit], true);
-                        redraw = true;
-                    }
-                }
+                cur = hit;
+                redraw = true;
             }
+        }
+        else if (touchWas && lastHit >= 0 && lastMx >= swX)
+        {
+            TogSet (rows[lastHit], !TogGet (rows[lastHit]));
+            redraw = true;
         }
         touchWas = touching;
 

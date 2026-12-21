@@ -409,7 +409,10 @@ void VL_PresentBuffer (SDL_Surface *src)
         if(nowT - lastLogo > 250)
         {
             lastLogo = nowT;
-            DrawBottomLogo();
+            if (menuViewOnTop)
+                MenuBottomScreen(src);      // Change View: just the button prompts on the red background
+            else
+                DrawBottomLogo();
         }
     }
 
