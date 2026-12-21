@@ -249,8 +249,8 @@ CP_itemtype CusMenu[] = {
 CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
-    {1, "Secret Hint: Visual", 0},
-    {1, "Secret Hint: Audio", 0},
+    {1, "Hint Preset", 0},
+    {1, "Customise Hints", 0},
     {1, "Touch Screen Map", 0}
 };
 
@@ -1102,10 +1102,32 @@ CP_ViewScores (int)
 ////////////////////////////////////////////////////////////////////
 static void WaitPadRelease (void);
 
-static CP_iteminfo HintItems = { SM_X, 70, 4, 0, 52 };
+static const char *PresetName (void)
+{
+    return hintPreset == 0 ? "Obvious" : hintPreset == 1 ? "Normal" : hintPreset == 2 ? "Subtle" : "Custom";
+}
+
+// A on "Hint Preset": cycle Obvious, Normal, Subtle. From Custom, ask first (the custom settings are lost).
+static void PresetPress (void)
+{
+    if (hintPreset == 3)
+    {
+        WaitPadRelease ();
+        if (!Confirm ("All custom settings will\nbe deleted. Continue?"))
+        {
+            WaitPadRelease ();
+            return;
+        }
+        ApplyHintPreset (0);
+    }
+    else
+        ApplyHintPreset ((hintPreset + 1) % 3);
+    WaitPadRelease ();
+}
+
+static CP_iteminfo HintItems = { SM_X, 70, 3, 0, 52 };
 static CP_itemtype HintMenu[] = {
-    {1, "Secret Hint: Visual", 0},
-    {1, "Secret Hint: Audio", 0},
+    {1, "Hint Preset", 0},
     {1, "Touch Screen Map", 0},
     {1, "Continue", 0}
 };
@@ -1119,7 +1141,7 @@ DrawHintMenu (void)
     HintItems.x = SM_X - 6;
     HintItems.indent = 28;
     HintItems.y = box + 3;
-    DrawWindow (SM_X - 8, box, SM_W, 4 * 13 + 6 + 28, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box, SM_W, 3 * 13 + 6 + 28, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1133,19 +1155,16 @@ DrawHintMenu (void)
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     PrintX = SM_X + 190;
     PrintY = HintItems.y;
-    US_Print (secretVisual ? "On" : "Off");
+    US_Print (PresetName ());
     PrintX = SM_X + 190;
     PrintY = HintItems.y + 13;
-    US_Print (secretAudio == 1 ? "Obvious" : (secretAudio == 2 ? "Subtle" : "Off"));
-    PrintX = SM_X + 190;
-    PrintY = HintItems.y + 26;
     US_Print (autoMapOn ? "On" : "Off");
 
     PrintX = SM_X + 4;
-    PrintY = HintItems.y + 4 * 13 + 4;
+    PrintY = HintItems.y + 3 * 13 + 4;
     US_Print ("You can change these anytime");
     PrintX = SM_X + 4;
-    PrintY = HintItems.y + 4 * 13 + 15;
+    PrintY = HintItems.y + 3 * 13 + 15;
     US_Print ("in More Options.");
 
     DrawMenuGun (&HintItems);
@@ -1163,10 +1182,8 @@ NewGameHintsMenu (void)
     {
         which = HandleMenu (&HintItems, &HintMenu[0], NULL);
         if (which == 0)
-            secretVisual = !secretVisual;
+            PresetPress ();
         else if (which == 1)
-            secretAudio = (secretAudio + 1) % 3;
-        else if (which == 2)
             autoMapOn = !autoMapOn;
         else
             break;
@@ -1734,6 +1751,103 @@ RunOptMenu (const char *title, OptRow *rows, int n)
     while (which >= 0);
 }
 
+// ---- Customise Hints sub menu
+static CP_iteminfo CustItems = { SM_X, 50, 6, 0, 52 };
+static CP_itemtype CustMenu[6] = {
+    {1, "Visual Difference", 0},
+    {1, "Audio Hint", 0},
+    {1, "Audio Plays When", 0},
+    {1, "Volume", 0},
+    {1, "How Often", 0},
+    {1, "Reach", 0}
+};
+
+static void DrawCust (void)
+{
+    ClearMScreen ();
+
+    const int box = 50;
+    CustItems.x = SM_X - 6;
+    CustItems.indent = 28;
+    CustItems.y = box + 3;
+    // the audio rows only work when Audio Hint is On; the last three only for Same Room
+    CustMenu[2].active = audioOn ? 1 : 0;
+    for (int i = 3; i < 6; i++)
+        CustMenu[i].active = (audioOn && audioWhen == 0) ? 1 : 0;
+
+    DrawWindow (SM_X - 8, box, SM_W, 6 * 13 + 6, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = box - 14;
+    US_CPrint ("Customise Hints");
+
+    DrawMenu (&CustItems, CustMenu);
+
+    const char *dl[6];
+    dl[0] = "Secret walls look a little different.\nLook closely. SELECT: preview.";
+    dl[1] = "A ping hints that a secret is near.";
+    dl[2] = audioWhen == 0 ? "A ping plays while a secret is in\nyour room. Easy to follow."
+          : audioWhen == 1 ? "A ping may come from near you.\nDon't rush. It takes a moment."
+                           : "A faint ping from somewhere around\nyou. Be patient and careful.";
+    dl[3] = "How loud the ping is.";
+    dl[4] = "How often the ping repeats.";
+    dl[5] = "Whole Room: any secret in the room.\nWithin 5 Tiles: you must be close.";
+    SetDescs (dl, 6, SM_X - 8, box + 6 * 13 + 10, SM_W);
+
+    static const char *const whenN[3] = { "Same Room", "Vague", "Very Vague" };
+    static const char *const volN[3] = { "Low", "Medium", "High" };
+    static const char *const freqN[3] = { "Slow", "Normal", "Fast" };
+    const char *vals[6] = { secretVisual ? "On" : "Off", audioOn ? "On" : "Off", whenN[audioWhen],
+                            volN[srVol], freqN[srFreq], srReach ? "Within 5 Tiles" : "Whole Room" };
+    for (int i = 0; i < 6; i++)
+    {
+        SETFONTCOLOR (CustMenu[i].active ? TEXTCOLOR : DEACTIVE, BKGDCOLOR);
+        PrintX = SM_X + 170;
+        PrintY = CustItems.y + i * 13;
+        US_Print (vals[i]);
+    }
+
+    DrawMenuGun (&CustItems);
+    VW_UpdateScreen ();
+}
+
+static void RunCustomHints (void)
+{
+    int which;
+
+    CustItems.curpos = 0;
+    DrawCust ();
+    WaitKeyUp ();
+    do
+    {
+        which = HandleMenu (&CustItems, CustMenu, DescRoutine);
+        if (which == 100)               // SELECT on Visual Difference: preview of every wall picture and its alt
+        {
+            TintGallery ();
+            DrawCust ();
+            WaitPadRelease ();
+        }
+        else if (which >= 0 && which < 6 && CustMenu[which].active)
+        {
+            switch (which)
+            {
+                case 0: secretVisual = !secretVisual; break;
+                case 1: audioOn = !audioOn; break;
+                case 2: audioWhen = (audioWhen + 1) % 3; break;
+                case 3: srVol = (srVol + 1) % 3; break;
+                case 4: srFreq = (srFreq + 1) % 3; break;
+                default: srReach = (srReach + 1) % 2; break;
+            }
+            hintPreset = 3;             // any change makes the preset Custom
+            DrawCust ();
+            WaitPadRelease ();
+        }
+    }
+    while (which >= 0);
+}
+
 int
 CP_WallPress (int)
 {
@@ -1758,20 +1872,21 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which >= 2 && which <= 4)      // secret hints (picture, sound) and the touch screen map
+        else if (which == 2)            // Hint Preset
         {
-            if (which == 2)
-                secretVisual = !secretVisual;
-            else if (which == 3)                // the sound hint steps through Off, Obvious, Subtle
-                secretAudio = (secretAudio + 1) % 3;
-            else
-                autoMapOn = !autoMapOn;
+            PresetPress ();
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 100)          // SELECT on Secret Hint: Visual: preview of every wall picture and its alt
+        else if (which == 3)            // Customise Hints
         {
-            TintGallery ();
+            RunCustomHints ();
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
+        else if (which == 4)            // Touch Screen Map
+        {
+            autoMapOn = !autoMapOn;
             DrawWallMenu ();
             WaitPadRelease ();
         }
@@ -1805,19 +1920,21 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        static const char *const wd[5] = {
+        const char *wd[5] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
-            "Secret walls show a slightly different\npicture. SELECT here: preview.",
-            "A ping plays near secret walls.\nOff, Obvious or Subtle.",
+            hintPreset == 0 ? "Hints are easy to notice."
+          : hintPreset == 1 ? "A fair mix of help and searching."
+          : hintPreset == 2 ? "You'll need to pay close attention."
+                            : "Your own settings.",
+            "Set the picture and sound hints\nyourself, one by one.",
             "Touch the bottom screen to see\nthe map of the level."
         };
         SetDescs (wd, 5, SM_X - 8, box1 + 5 * 13 + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    const char *vals[5] = { ">", ">", secretVisual ? "On" : "Off",
-                            secretAudio == 1 ? "Obvious" : (secretAudio == 2 ? "Subtle" : "Off"), autoMapOn ? "On" : "Off" };
+    const char *vals[5] = { ">", ">", PresetName (), ">", autoMapOn ? "On" : "Off" };
     for (int i = 0; i < 5; i++)
     {
         PrintX = SM_X + 190;
@@ -4267,7 +4384,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
             exit = 2;
 
         // More Options: SELECT on "Secret Hint: Visual" opens the wall picture preview
-        if (item_i == &WallItems && which == 2 && (hidKeysHeld () & KEY_SELECT))
+        if (item_i == &CustItems && which == 0 && (hidKeysHeld () & KEY_SELECT))
             exit = 3;
 
     }

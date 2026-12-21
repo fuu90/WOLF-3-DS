@@ -12,8 +12,13 @@
 #include "wl_def.h"
 #pragma hdrstop
 
-bool secretVisual = false;
-int  secretAudio  = 0;           // 0 off, 1 obvious, 2 subtle
+bool secretVisual = true;        // Customise Hints: secret walls look different
+int  hintPreset   = 1;           // 0 Obvious, 1 Normal, 2 Subtle, 3 Custom
+bool audioOn      = true;        // Customise Hints: audio hint on / off
+int  audioWhen    = 0;           // 0 Same Room, 1 Vague, 2 Very Vague
+int  srVol        = 1;           // Same Room: volume 0 low, 1 medium, 2 high
+int  srFreq       = 1;           // Same Room: how often 0 slow, 1 normal, 2 fast
+int  srReach      = 0;           // Same Room: 0 whole room, 1 within 5 tiles
 bool autoMapOn    = false;
 bool mapShown     = false;
 
@@ -156,27 +161,114 @@ byte HintPixel (byte col, int, int, int)
 //
 ////////////////////////////////////////////////////////////////////
 
+// audio part of a preset (Obvious / Normal / Subtle): always Same Room
+static void ApplyAudioPreset (int p)
+{
+    audioOn = true;
+    audioWhen = 0;
+    if (p == 0)      { srVol = 2; srFreq = 2; srReach = 0; }   // Obvious: loud, often, whole room
+    else if (p == 1) { srVol = 1; srFreq = 1; srReach = 0; }   // Normal
+    else             { srVol = 0; srFreq = 0; srReach = 1; }   // Subtle: soft, rare, only when close
+}
+
+void ApplyHintPreset (int p)
+{
+    hintPreset = p;
+    secretVisual = true;
+    ApplyAudioPreset (p);
+}
+
+void ApplyHintFromOldAudio (int oldAudio)      // old config files: 0 off, 1 obvious, 2 subtle
+{
+    if (oldAudio == 0)
+    {
+        audioOn = false;
+        hintPreset = 3;
+    }
+    else
+    {
+        const bool vis = secretVisual;
+        ApplyHintPreset (oldAudio == 1 ? 0 : 2);
+        secretVisual = vis;
+        hintPreset = 3;
+    }
+}
+
 static byte roomSeen[MAPSIZE][MAPSIZE];
 extern int leftchannel, rightchannel;
 void SetSoundLoc (fixed gx, fixed gy);
 
+static void HintPing (int tx, int ty, int vol)
+{
+    hintVolume = vol;
+    // the ping comes from the direction of the wall (left / right volume like the game's own sounds)
+    SetSoundLoc (((fixed) tx << TILESHIFT) + (TILEGLOBAL / 2), ((fixed) ty << TILESHIFT) + (TILEGLOBAL / 2));
+    SD_PlayHintTone (leftchannel, rightchannel, hintVolume);
+}
+
+// a wall tile that is still a secret (pushwall not yet pushed)
+static bool IsSecretWall (int x, int y)
+{
+    return tilemap[x][y] && !(tilemap[x][y] & BIT_DOOR) && MAPSPOT (x, y, 1) == PUSHABLETILE;
+}
+
 static void SecretAudio (void)
 {
+    static bool vagueIn = false;
+    static unsigned vagueNext = 0;
+
     if (playstate != ex_stillplaying || gamestate.health <= 0)
         return;
     if (DigiMode == sds_Off)
         return;
 
-    const bool obvious = secretAudio == 1;
     const unsigned now = SDL_GetTicks ();
-    if (now - lastHintTime < (obvious ? 2200u : 5000u))
-        return;
-
     const int px = player->tilex, py = player->tiley;
-    if (px < 1 || py < 1 || px >= MAPSIZE - 1 || py >= MAPSIZE - 1 || tilemap[px][py])
+    if (px < 1 || py < 1 || px >= MAPSIZE - 1 || py >= MAPSIZE - 1)
         return;
 
-    // find the room: all open floor tiles connected to the player's tile (doors and walls close it)
+    if (audioWhen != 0)
+    {
+        // VAGUE / VERY VAGUE: any secret wall inside a square around the player, no rooms.
+        // The first ping comes after a random wait, then it repeats at a steady beat.
+        const int R = audioWhen == 1 ? 3 : 7;
+        int bestX = -1, bestY = -1;
+        float bestDist = 1e9f;
+        for (int y = py - R; y <= py + R; y++)
+            for (int x = px - R; x <= px + R; x++)
+            {
+                if (x < 1 || y < 1 || x >= MAPSIZE - 1 || y >= MAPSIZE - 1 || !IsSecretWall (x, y))
+                    continue;
+                const float d = (float) ((x - px) * (x - px) + (y - py) * (y - py));
+                if (d < bestDist) { bestDist = d; bestX = x; bestY = y; }
+            }
+        if (bestX < 0)
+        {
+            vagueIn = false;
+            return;
+        }
+        if (!vagueIn)
+        {
+            vagueIn = true;
+            vagueNext = now + (audioWhen == 1 ? 1000u + (unsigned) (rand () % 3001)
+                                              : 4000u + (unsigned) (rand () % 4001));
+        }
+        if ((int) (now - vagueNext) < 0)
+            return;
+        vagueNext = now + (audioWhen == 1 ? 4000u : 7000u);
+        HintPing (bestX, bestY, 90);
+        return;
+    }
+
+    // SAME ROOM: a secret wall in the room the player is in (doors close a room)
+    vagueIn = false;
+    static const unsigned gapTab[3] = { 6000u, 3800u, 2200u };
+    static const int volTab[3] = { 70, 100, 128 };
+    if (now - lastHintTime < gapTab[srFreq])
+        return;
+    if (tilemap[px][py])
+        return;
+
     static short qx[MAPSIZE * MAPSIZE], qy[MAPSIZE * MAPSIZE];
     memset (roomSeen, 0, sizeof (roomSeen));
     int head = 0, tail = 0, area = 0;
@@ -184,6 +276,7 @@ static void SecretAudio (void)
     roomSeen[px][py] = 1;
     int bestX = -1, bestY = -1;
     float bestDist = 1e9f;
+    const int cap = srReach ? 6 : 12;
     while (head < tail && area < 700)
     {
         const int x = qx[head], y = qy[head++];
@@ -196,12 +289,11 @@ static void SecretAudio (void)
                 continue;
             if (tilemap[nx][ny])
             {
-                // a wall next to the room: is it a secret wall?
-                if (MAPSPOT (nx, ny, 1) == PUSHABLETILE && !(tilemap[nx][ny] & BIT_DOOR) && hinted[nx][ny] < (obvious ? 12 : 6))
+                if (IsSecretWall (nx, ny) && hinted[nx][ny] < cap)
                 {
                     const float ddx = (float) (nx - px), ddy = (float) (ny - py);
                     const float d = sqrtf (ddx * ddx + ddy * ddy);
-                    if (d < bestDist && (obvious || d <= 5.0f))
+                    if (d < bestDist && (!srReach || d <= 5.0f))
                     {
                         bestDist = d;
                         bestX = nx;
@@ -220,23 +312,9 @@ static void SecretAudio (void)
     if (bestX < 0)
         return;
 
-    if (obvious)
-    {
-        // bigger room: louder and more often (small room: softer, and only every 6 seconds)
-        const int vol = area < 25 ? 70 : (area < 60 ? 100 : 128);
-        const unsigned gap = area < 25 ? 6000u : (area < 60 ? 3800u : 2200u);
-        if (now - lastHintTime < gap)
-            return;
-        hintVolume = vol;
-    }
-    else
-        hintVolume = 80;
-
     lastHintTime = now;
     hinted[bestX][bestY]++;
-    // the ping comes from the direction of the wall (left / right volume like the game's own sounds)
-    SetSoundLoc (((fixed) bestX << TILESHIFT) + (TILEGLOBAL / 2), ((fixed) bestY << TILESHIFT) + (TILEGLOBAL / 2));
-    SD_PlayHintTone (leftchannel, rightchannel, hintVolume);
+    HintPing (bestX, bestY, volTab[srVol]);
 }
 
 ////////////////////////////////////////////////////////////////////
@@ -311,7 +389,7 @@ void AutoMapFrame (void)
         return;
     if (autoMapOn)
         UpdateExplored ();
-    if (secretAudio)
+    if (audioOn)
         SecretAudio ();
 }
 

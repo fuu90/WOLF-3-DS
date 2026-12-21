@@ -216,9 +216,21 @@ void ReadConfig(void)
                 if (read(file,&ct,1) == 1 && ct < NUMDIM) touchDimIdx = ct;
                 if (read(file,&ct,1) == 1) gyroStill = ct != 0;
                 if (read(file,&ct,1) == 1) secretVisual = ct != 0;
-                if (read(file,&ct,1) == 1) secretAudio = ct <= 2 ? ct : 1;
+                int oldAudio = -1;
+                if (read(file,&ct,1) == 1) oldAudio = ct <= 2 ? ct : 1;
                 if (read(file,&ct,1) == 1) autoMapOn = ct != 0;
                 if (read(file,&ct,1) == 1 && ct <= 8) dimAfter = ct;
+                if (read(file,&ct,1) == 1 && ct <= 3)       // new hint settings
+                {
+                    hintPreset = ct;
+                    if (read(file,&ct,1) == 1) audioOn = ct != 0;
+                    if (read(file,&ct,1) == 1 && ct <= 2) audioWhen = ct;
+                    if (read(file,&ct,1) == 1 && ct <= 2) srVol = ct;
+                    if (read(file,&ct,1) == 1 && ct <= 2) srFreq = ct;
+                    if (read(file,&ct,1) == 1 && ct <= 1) srReach = ct;
+                }
+                else if (oldAudio >= 0)
+                    ApplyHintFromOldAudio (oldAudio);
             }
         }
 
@@ -386,11 +398,23 @@ void WriteConfig(void)
         write(file,&ct,1);
         ct = secretVisual;
         write(file,&ct,1);
-        ct = secretAudio;
+        ct = audioOn ? 1 : 0;       // (old file format: 0 = audio off)
         write(file,&ct,1);
         ct = autoMapOn;
         write(file,&ct,1);
         ct = dimAfter;
+        write(file,&ct,1);
+        ct = hintPreset;
+        write(file,&ct,1);
+        ct = audioOn;
+        write(file,&ct,1);
+        ct = audioWhen;
+        write(file,&ct,1);
+        ct = srVol;
+        write(file,&ct,1);
+        ct = srFreq;
+        write(file,&ct,1);
+        ct = srReach;
         write(file,&ct,1);
 
         close(file);

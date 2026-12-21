@@ -52,8 +52,8 @@ Each effect can be switched off in More Options.
 
 **🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
 - Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
-- Secret Hint: Visual: secret walls use an alternative picture. Many are hand made; the rest are the normal picture with a shifted hue. In More Options, press SELECT on this option to preview all wall pictures and their alt.
-- Secret Hint: Audio: a tick sound from the direction of a secret wall. Obvious: anywhere in the room with the wall, louder and more often in bigger rooms. Subtle: only within 5 tiles, softer and less often. When you start a new game you can choose the hints and the map; you can change them anytime in More Options.
+- Hint Preset: Obvious, Normal or Subtle (or Custom). When you start a new game you pick one; you can change it anytime in More Options. Pressing it while it says Custom asks first, because the custom settings are deleted.
+- Customise Hints: Visual Difference (secret walls use an alternative picture; many are hand made, the rest are the normal picture with a shifted hue; press SELECT on this row to preview all wall pictures and their alt). Audio Hint On/Off. Audio Plays When: Same Room (a ping from the direction of the secret wall while it is in your room; Volume, How Often and Reach are adjustable) , Vague (a secret within about 7x7 tiles; first ping after a random 1 to 4 seconds, then every 4 seconds) or Very Vague (a much larger area; first ping after a random 4 to 8 seconds, then every 7 seconds). Changing any of these sets the preset to Custom.
 
 <p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>
 
