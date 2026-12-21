@@ -1114,13 +1114,13 @@ static void RunCustomHints (void) __attribute__((unused));
 
 static const char *const presetDesc[8] = {
     "You see it and you hear it.\nBarely a challenge.",
-    "The picture is clear. Once you are in\nthe room, a ping points the way.",
+    "The picture is clear. In the room, a\nping points the way. It repeats.",
     "No picture. A faint sound from\nall around, with no direction.",
-    "No picture. A very faint sound,\nrarely, with no direction.",
+    "No picture. A very faint ping, no\ndirection. It repeats, rarely.",
     "The picture is your only clue.\nIt is silent.",
     "No picture. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
-    "The picture is there. A very faint\nsound comes much later."
+    "Picture on. In the general area, one\nvery faint ping comes late. Only ONE!"
 };
 #define HP_BY   76
 #define HP_H    (13 * 5 + 15)

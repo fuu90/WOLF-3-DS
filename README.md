@@ -61,10 +61,10 @@ Each effect can be switched off in More Options.
 - Hint presets, from easiest to hardest. You pick one when you start a new game, and you can change it anytime in More Options. Each has a face and a short description.
   - **I'm a Moron:** picture hint + a ping from the direction of a secret in the general area (Wide Radius, about 15x15 tiles), once you are in the secret's room.
   - **Just Listen:** no picture, a very faint sound, rarely, with no direction.
-  - **Look Closely, Listen Later** (the default): picture hint, plus a very faint sound with no direction once you are in the secret's room.
+  - **Look Closely, Listen Later** (the default): picture hint, plus ONE very faint ping with no direction, when you are in the general area, after a random 10 to 20 seconds. It never repeats.
   - **Just Look:** picture hint only, silent.
   - **OG:** no picture, no sounds.
-- The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue).
+- The picture hint: when a secret wall starts to slide it switches between the alternative picture and the real one a few times, then stays on the real picture. Secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue).
 - Every sound hint stays silent until you have entered the secret's room.
 - A custom hint mix (Picture Hint on/off + one sound type) is in the code but hidden from the menus.
 

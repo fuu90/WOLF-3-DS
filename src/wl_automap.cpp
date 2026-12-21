@@ -114,6 +114,17 @@ int SecretWallAt (int x, int y)
 {
     if (!secretVisual || x < 0 || y < 0 || x >= MAPSIZE || y >= MAPSIZE)
         return 0;
+    if (pwallstate && tilemap[x][y] == BIT_WALL)        // the wall that is sliding: quick back and forth, then the real picture
+    {
+        if (pwallstate >= 56 || ((pwallstate / 14) & 1))      // only 4 quick switches at the start (alt, real, alt, real), then the real picture
+            return 0;
+        secretHitsNow++;
+        unsigned h = (unsigned) (pwallx * 73856093) ^ (unsigned) (pwally * 19349663);
+        h ^= h >> 13;
+        h *= 0x5bd1e995u;
+        h ^= h >> 15;
+        return 1 + (int) (h & 0xFFFFF);
+    }
     if (MAPSPOT (x, y, 1) != PUSHABLETILE || tilemap[x][y] == 0)
         return 0;
 
