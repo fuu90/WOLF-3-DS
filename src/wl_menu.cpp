@@ -674,12 +674,21 @@ DrawMainMenu (void)
         totalH += GAP - 6;                                  // the extra gap and the second box's own border
     if (boxTop + totalH > (int) screenHeight - 14)          // keep everything on the screen
         boxTop = (int) screenHeight - 14 - totalH;
+    if (ingame)                                             // in a game: no title picture, the boxes sit in the middle of the touch screen
+    {
+        boxTop = (226 - totalH) / 2;
+        if (boxTop < 2)
+            boxTop = 2;
+    }
     MainItems.y = boxTop + 3 + extra;
     mainGapIdx = ingame ? GAMEROWS : 999;
     mainGapPx = ingame ? GAP : 0;
     DrawMenuPrompts ((MENU_X) - 8, boxTop, MENU_W, totalH);
-    DrawStripes (10);
-    VWB_DrawPic (PicCenterX (C_OPTIONSPIC), 0, C_OPTIONSPIC);
+    if (!ingame)
+    {
+        DrawStripes (10);
+        VWB_DrawPic (PicCenterX (C_OPTIONSPIC), 0, C_OPTIONSPIC);
+    }
 
 #ifdef SPANISH
     DrawWindow (MENU_X - 8, boxTop, MENU_W + 8, MENU_H, BKGDCOLOR);
@@ -1206,12 +1215,25 @@ static void TopFace (int pic, const char *title, bool big = false)
         {                                                  // the picture's own background colour: the most common colour along its edge
             int cnt[256] = { 0 };
             const byte *px = (const byte *) faceTmp->pixels;
-            for (int x = 0; x < fw; x++) { cnt[px[x]]++; cnt[px[(fh - 1) * faceTmp->pitch + x]]++; }
             for (int y = 0; y < fh; y++) { cnt[px[y * faceTmp->pitch]]++; cnt[px[y * faceTmp->pitch + fw - 1]]++; }
             int best = 0;
             for (int i = 1; i < 256; i++)
                 if (cnt[i] > cnt[best]) best = i;
             picBg = (byte) best;
+            // a plain one-colour bar along the top (or bottom) of the picture (the faces of the status bar have a blue one): remove it
+            byte *wp = (byte *) faceTmp->pixels;
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = 0; k < fh / 3; k++)
+                {
+                    const int y = pass ? fh - 1 - k : k;
+                    bool plain = true;
+                    for (int x = 1; x < fw; x++)
+                        if (wp[y * faceTmp->pitch + x] != wp[y * faceTmp->pitch])
+                            plain = false;
+                    if (!plain)
+                        break;
+                    memset (wp + y * faceTmp->pitch, picBg, fw);
+                }
         }
     }
     curSurface = topSurf;
@@ -1281,7 +1303,7 @@ static void HPRoutine (int w)
         return;                             // (the menu calls this on every blink: draw only when the row changes)
     hpLast = mapRow ? 100 : w;
     TopFace (!mapRow && w >= 0 && w < 8 ? faces[w] : -1, mapRow ? "Map" : presetNames[w >= 0 && w < 8 ? w : 6], true);     // the face and the title: top screen
-    DrawWindow (HPX, HP_BY - 10 + HP_H + 4, HPW, 50, BKGDCOLOR);        // description (under the list), with a faint note at its bottom
+    DrawWindow (HPX, HP_BY - 10 + HP_H + 4, HPW, 62, BKGDCOLOR);        // description (under the list), with a faint note at its bottom
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     WindowX = HPX + 12;
@@ -1310,8 +1332,8 @@ static void HPRoutine (int w)
         }
         SETFONTCOLOR (faint, BKGDCOLOR);
         PrintX = HPX + 12;
-        PrintY = HP_BY - 10 + HP_H + 4 + 50 - 13;
-        US_Print ("You can change these anytime in the Hints menu.");
+        PrintY = HP_BY - 10 + HP_H + 4 + 62 - 22;
+        US_Print ("You can change these\nanytime in the Hints menu.");
     }
     VW_UpdateScreen ();
 }
@@ -1453,7 +1475,7 @@ static void MapChoiceRoutine (int w)       // the description under the list, an
     if (w < 0 || w > 2 || w == mcLast)
         return;                                 // (the menu calls this on every blink: draw only when the row changes)
     mcLast = w;
-    DrawWindow ((NM_X) - 5, MC_BY - 10 + MC_H + 4, NM_W, 50, BKGDCOLOR);
+    DrawWindow ((NM_X) - 5, MC_BY - 10 + MC_H + 4, NM_W, 62, BKGDCOLOR);
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     WindowX = NM_X + 7;
@@ -1469,8 +1491,8 @@ static void MapChoiceRoutine (int w)       // the description under the list, an
                               (gamepal[TEXTCOLOR].b * 4 + gamepal[BKGDCOLOR].b * 6) / 10);
         SETFONTCOLOR (faint2, BKGDCOLOR);
         PrintX = NM_X + 7;
-        PrintY = MC_BY - 10 + MC_H + 4 + 50 - 13;
-        US_Print ("You can change this anytime in the Map menu.");
+        PrintY = MC_BY - 10 + MC_H + 4 + 62 - 22;
+        US_Print ("You can change this\nanytime in the Map menu.");
     }
     DrawBottomMapPreview (w);
     VW_UpdateScreen ();
@@ -1766,7 +1788,7 @@ DrawNewGameDiff (int w)
     if (w == ngLast)
         return;                             // (the menu calls this on every blink: draw only when the row changes)
     ngLast = w;
-    TopFace (w + C_BABYMODEPIC, "How tough are you?");
+    TopFace (w + C_BABYMODEPIC, NewMenu[w >= 0 && w < 4 ? w : 0].string, true);
 }
 
 
@@ -1789,7 +1811,6 @@ static void SfxSet (bool v)
             SD_SetSoundMode (sdm_AdLib);                // best quality: AdLib effects + digitised sound
             SD_SetDigiDevice (sds_SoundBlaster);
             CA_LoadAllSounds ();
-            ShootSnd ();
         }
     }
     else if (SoundMode != sdm_Off || DigiMode != sds_Off)
@@ -1805,13 +1826,11 @@ static void MusicSet (bool v)
     if (v && MusicMode != smm_AdLib)
     {
         SD_SetMusicMode (smm_AdLib);
-        ShootSnd ();
         StartCPMusic (MENUSONG);
     }
     else if (!v && MusicMode != smm_Off)
     {
         SD_SetMusicMode (smm_Off);
-        ShootSnd ();
     }
 }
 static TogRow soundTog[3] = {
@@ -2098,6 +2117,7 @@ RunOptMenu (const char *title, OptRow *rows, int n)
 #define TG_BW    52                         // button width
 static bool TogGet (TogRow &r) { return r.flag ? *r.flag : r.get (); }
 static void TogSet (TogRow &r, bool v) { if (r.flag) *r.flag = v; else r.set (v); }
+static void TogSetUI (TogRow &r, bool v) { TogSet (r, v); ShootSnd (); }      // every flip clicks
 
 static void DrawToggleMenu (const char *title, TogRow *rows, int n, int cur)
 {
@@ -2105,12 +2125,13 @@ static void DrawToggleMenu (const char *title, TogRow *rows, int n, int cur)
     const int boxX = SM_X - 8, boxW = SM_W;
 
     DrawWindow (boxX, TG_BY, boxW, n * TG_RH + 6, BKGDCOLOR);
-    fontnumber = 0;
+    fontnumber = 1;                                 // a bigger title, in the middle between the top of the screen and the box
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
     WindowW = screenWidth;
-    PrintY = TG_BY - 14;
+    PrintY = (TG_BY - 13) / 2;
     US_CPrint (title);
+    fontnumber = 0;
 
     for (int i = 0; i < n; i++)
     {
@@ -2191,7 +2212,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
                 if (!touchWas && mx >= swX && mx < swX2)
                 {
                     cur = hit;
-                    TogSet (rows[hit], !TogGet (rows[hit]));
+                    TogSetUI (rows[hit], !TogGet (rows[hit]));
                     redraw = true;
                 }
                 else if (hit != cur)
@@ -2216,12 +2237,12 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
                 TicDelay (20);
                 break;
             case dir_West:
-                TogSet (rows[cur], false);
+                TogSetUI (rows[cur], false);
                 redraw = true;
                 TicDelay (20);
                 break;
             case dir_East:
-                TogSet (rows[cur], true);
+                TogSetUI (rows[cur], true);
                 redraw = true;
                 TicDelay (20);
                 break;
@@ -2231,7 +2252,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
 
         if (ci.button0 || Keyboard[sc_Space] || Keyboard[sc_Enter])
         {
-            TogSet (rows[cur], !TogGet (rows[cur]));
+            TogSetUI (rows[cur], !TogGet (rows[cur]));
             redraw = true;
             WaitPadRelease ();                  // one press = one click, even if the button is held
         }
@@ -3046,7 +3067,7 @@ CP_itemtype CtlMenuT[] = {
     {1, "L/R Double-tap 180", 0}
 };
 CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 7, 0, 24 };
-#define CTL_PAD     6                       // extra space between the rows of the Controls list
+#define CTL_PAD     4                       // extra space between the rows of the Controls list
 #define CTLT_H      (7 * (13 + CTL_PAD) + 10)
 
 #define CTL2_VALX   (CTL_X + 150)
@@ -3134,10 +3155,13 @@ static void DrawCtlTop (void)
 {
     ClearMScreen ();
     rowPadNow = CTL_PAD;
-    const int top = 6 + pictable[C_CONTROLPIC - STARTPICS].height + 6;     // the real "Control" title picture, with room around it
+    int top = pictable[C_CONTROLPIC - STARTPICS].height + 12;      // the real "Control" title picture at the top, room below it
+    if (top + CTLT_H + 4 + 34 > 222)                                // the description box must stay on the screen
+        top = 222 - CTLT_H - 4 - 34;
     CtlItemsT.x = CTL_X;
     CtlItemsT.y = top + 5;
-    VWB_DrawPic (PicCenterX (C_CONTROLPIC), 6, C_CONTROLPIC);
+    DrawStripes (10);
+    VWB_DrawPic (PicCenterX (C_CONTROLPIC), 0, C_CONTROLPIC);
     DrawMenuPrompts (CTL_X - 8, top, CTL_W, CTLT_H);
     DrawWindow (CTL_X - 8, top, CTL_W, CTLT_H, BKGDCOLOR);
 
@@ -3285,6 +3309,7 @@ static void RunGyroMenu (void)
         else if (which == 1)
         {
             gyroStill = !gyroStill;
+            ShootSnd ();
             WaitPadRelease ();
             DrawGyroMenu ();
         }
@@ -3490,6 +3515,7 @@ CP_Control (int)
         else if (which == 6)
         {
             turn180 = !turn180;
+            ShootSnd ();
             WaitPadRelease ();
             DrawCtlTop ();
         }

@@ -45,7 +45,7 @@ void DrawMenuPrompts (int wx, int wy, int ww, int wh);
 #define CENTERX         ((int) screenWidth / 2)
 #define CENTERY         ((int) screenHeight / 2)
 
-#define MENU_X  CENTERX - 84
+#define MENU_X  (CENTERX - 81)
 #define MENU_Y  55
 #define MENU_W  178
 #ifndef SPEAR
