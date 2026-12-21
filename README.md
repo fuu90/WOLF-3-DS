@@ -59,15 +59,13 @@ Each effect can be switched off in More Options.
 **🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
 - Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
 - Hint presets, from easiest to hardest. You pick one when you start a new game, and you can change it anytime in More Options. Each has a face and a short description.
-  - **I'm a Dumbass:** picture hint + a ping from the direction of the secret while it is in your room.
-  - **Obvious:** picture hint + a ping from the direction of a secret within about 15x15 tiles (Wide Radius).
-  - **Just Listen:** no picture, a faint sound from all around with no direction (Very Wide Radius, about 31x31 tiles).
-  - **Listen Closely:** no picture, a very faint sound, rarely, with no direction.
+  - **I'm a Moron:** picture hint + a ping from the direction of a secret in the general area (Wide Radius, about 15x15 tiles), once you are in the secret's room.
+  - **Just Listen:** no picture, a very faint sound, rarely, with no direction.
   - **Look Closely, Listen Later** (the default): picture hint, plus a very faint sound with no direction once you are in the secret's room.
   - **Just Look:** picture hint only, silent.
   - **OG:** no picture, no sounds.
 - The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue).
-- Harder presets (everything except I'm a Dumbass and Obvious) stay silent until you have entered the secret's room.
+- Every sound hint stays silent until you have entered the secret's room.
 - A custom hint mix (Picture Hint on/off + one sound type) is in the code but hidden from the menus.
 
 <p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>

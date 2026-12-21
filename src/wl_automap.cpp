@@ -105,7 +105,7 @@ static bool DelayOK (int x, int y)
 // sound: the harder presets (not I'm a Dumbass / Obvious) stay silent until the player has entered the secret's room
 static bool AudioOK (int x, int y)
 {
-    if (hintPreset >= 2 && !nearT[x][y])
+    if (hintPreset >= 1 && !nearT[x][y])
         return false;
     return DelayOK (x, y);
 }
@@ -216,6 +216,8 @@ static void SetSound (int mode, int vol, unsigned gap, unsigned f1, unsigned f2,
 
 void ApplyHintPreset (int p)
 {
+    if (p == 2 || p == 0)
+        p = 1;                  // the old Just Listen and I'm a Dumbass became I'm a Moron (was Obvious)
     hintPreset = p;
     switch (p)
     {
@@ -466,7 +468,7 @@ void AutoMapFrame (void)
                         endReached = true;
         }
     }
-    if ((hintPreset >= 2 || (hintDelay >= 1 && hintDelay <= 3)) && audioOn)    // note when the player first enters a secret's room
+    if ((hintPreset >= 1 || (hintDelay >= 1 && hintDelay <= 3)) && audioOn)    // note when the player first enters a secret's room
     {
         static unsigned lastRoomCheck = 0;
         const unsigned t = SDL_GetTicks () | 1;

@@ -1101,9 +1101,9 @@ CP_ViewScores (int)
 static void WaitPadRelease (void);
 
 static const char *const presetNames[8] = {
-    "I'm a Dumbass", "Obvious", "Just Listen", "Listen Closely", "Just Look", "OG", "Custom", "Look Closely, Listen Later"
+    "I'm a Moron", "I'm a Moron", "Just Listen", "Just Listen", "Just Look", "OG", "Custom", "Look Closely, Listen Later"
 };
-static const int presetOrder[7] = { 0, 1, 2, 3, 7, 4, 5 };     // the order of the rows (Custom is hidden)
+static const int presetOrder[5] = { 1, 7, 3, 4, 5 };     // the order of the rows (Custom is hidden)
 static const char *PresetName (void)
 {
     return presetNames[hintPreset >= 0 && hintPreset <= 7 ? hintPreset : 6];
@@ -1114,7 +1114,7 @@ static void RunCustomHints (void) __attribute__((unused));
 
 static const char *const presetDesc[8] = {
     "You see it and you hear it.\nBarely a challenge.",
-    "The picture is clear. The sounds\ncome from the secret's direction.",
+    "The picture is clear. Once you are in\nthe room, a ping points the way.",
     "No picture. A faint sound from\nall around, with no direction.",
     "No picture. A very faint sound,\nrarely, with no direction.",
     "The picture is your only clue.\nIt is silent.",
@@ -1123,22 +1123,20 @@ static const char *const presetDesc[8] = {
     "The picture is there. A very faint\nsound comes much later."
 };
 #define HP_BY   76
-#define HP_H    (13 * 7 + 15)
-static CP_iteminfo HPItems = { NM_X, HP_BY, 7, 0, 24 };
-static CP_itemtype HPMenu[7] = {                // Custom is kept in the code but hidden from the list
-    {1, "I'm a Dumbass", 0},
-    {1, "Obvious", 0},
-    {1, "Just Listen", 0},
-    {1, "Listen Closely", 0},
+#define HP_H    (13 * 5 + 15)
+static CP_iteminfo HPItems = { NM_X, HP_BY, 5, 0, 24 };
+static CP_itemtype HPMenu[5] = {                // Custom is kept in the code but hidden from the list
+    {1, "I'm a Moron", 0},
     {1, "Look Closely, Listen Later", 0},
+    {1, "Just Listen", 0},
     {1, "Just Look", 0},
     {1, "OG", 0}
 };
 
 static void HPRoutine (int w)
 {
-    static const int faces[8] = { C_BABYMODEPIC, C_EASYPIC, C_NORMALPIC, C_HARDPIC, FACE1BPIC, GOTGATLINGPIC, FACE1APIC, FACE2APIC };
-    if (w >= 0 && w < 7)
+    static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, C_HARDPIC, FACE1BPIC, GOTGATLINGPIC, FACE1APIC, FACE2APIC };
+    if (w >= 0 && w < 5)
         w = presetOrder[w];                 // row -> preset
     VWB_Bar ((NM_X) + 178, HP_BY - 6, 40, HP_H - 8, BKGDCOLOR);        // face (same spot as the difficulty face)
     if (w >= 0 && w < 8)
@@ -1174,7 +1172,7 @@ static void DrawHPScreen (void)
     DrawMenu (&HPItems, HPMenu);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    for (int i = 0; i < 7; i++)             // a star marks the preset that is on now
+    for (int i = 0; i < 5; i++)             // a star marks the preset that is on now
         if (presetOrder[i] == hintPreset)
         {
             PrintX = (NM_X) + NM_W - 26;
@@ -1196,8 +1194,8 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
 {
     int which;
 
-    HPItems.curpos = 4;                                   // the default row
-    for (int i = 0; i < 7; i++)
+    HPItems.curpos = 1;                                   // the default row
+    for (int i = 0; i < 5; i++)
         if (presetOrder[i] == hintPreset)
             HPItems.curpos = i;
     WaitKeyUp ();
@@ -1206,7 +1204,7 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
     do
     {
         which = HandleMenu (&HPItems, HPMenu, HPRoutine);
-        if (which >= 0 && which < 7)
+        if (which >= 0 && which < 5)
         {
             ApplyHintPreset (presetOrder[which]);
             WaitPadRelease ();
