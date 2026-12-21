@@ -1099,6 +1099,7 @@ extern  bool            bottomDirty;
 extern  bool            menuBottomPreview;
 extern  bool            gyroStartOn;
 void GyroGameStart (void);
+bool GyroCalibrate (void);                  // measure the gyro at rest (3DS lying still); false = it moved
 void DrawBottomLogo (void);
 void DrawBottomMapPreview (int style);      // 0 full map, 1 zoomed in map, 2 none (the logo)
 extern bool menuMapPreviewOn;

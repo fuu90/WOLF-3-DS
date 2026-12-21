@@ -432,7 +432,70 @@ int TouchDimNow (void)
 }
 static bool gyroSwitched = false;   // the on / off switch state
 bool gyroStartOn = true;            // (kept only for the settings file)
-void GyroGameStart (void) { gyroSwitched = true; }      // gyro is already on when a game starts; the gyro button toggles it
+void GyroGameStart (void) { gyroSwitched = true; }
+
+// the gyro's resting value (found with Calibrate in the Gyro menu), kept in a small file next to the settings
+static float gyroBias[3] = { 0.0f, 0.0f, 0.0f };
+static bool gyroCalLoaded = false;
+static void GyroCalPath (char *buf, size_t n)
+{
+    if (configdir[0])
+        snprintf (buf, n, "%s/gyrocal.bin", configdir);
+    else
+        snprintf (buf, n, "gyrocal.bin");
+}
+static void GyroLoadCal (void)
+{
+    if (gyroCalLoaded)
+        return;
+    gyroCalLoaded = true;
+    char path[300];
+    GyroCalPath (path, sizeof (path));
+    FILE *f = fopen (path, "rb");
+    if (!f)
+        return;
+    float b[3];
+    if (fread (b, sizeof (float), 3, f) == 3)
+        memcpy (gyroBias, b, sizeof (b));
+    fclose (f);
+}
+bool GyroCalibrate (void)
+{
+    HIDUSER_EnableGyroscope ();
+    SDL_Delay (300);                                // the sensor needs a moment to wake up
+    double sum[3] = { 0, 0, 0 };
+    int mn[3] = { 32767, 32767, 32767 }, mx[3] = { -32768, -32768, -32768 };
+    const int N = 90;
+    for (int i = 0; i < N; i++)
+    {
+        SDL_Delay (16);
+        hidScanInput ();
+        angularRate r;
+        hidGyroRead (&r);
+        const int v[3] = { r.x, r.y, r.z };
+        for (int k = 0; k < 3; k++)
+        {
+            sum[k] += v[k];
+            if (v[k] < mn[k]) mn[k] = v[k];
+            if (v[k] > mx[k]) mx[k] = v[k];
+        }
+    }
+    for (int k = 0; k < 3; k++)
+        if (mx[k] - mn[k] > 150)                    // it was moving: do not use this measurement
+            return false;
+    for (int k = 0; k < 3; k++)
+        gyroBias[k] = (float) (sum[k] / N);
+    gyroCalLoaded = true;
+    char path[300];
+    GyroCalPath (path, sizeof (path));
+    FILE *f = fopen (path, "wb");
+    if (f)
+    {
+        fwrite (gyroBias, sizeof (float), 3, f);
+        fclose (f);
+    }
+    return true;
+}      // gyro is already on when a game starts; the gyro button toggles it
 
 void ResetBindings (void)
 {
@@ -620,11 +683,13 @@ void PollControls (void)
             accelVector a;
             hidGyroRead (&r);
             hidAccelRead (&a);
+            GyroLoadCal ();
+            const float rx = r.x - gyroBias[0], ry = r.y - gyroBias[1], rz = r.z - gyroBias[2];     // minus the resting value
             // spin around the real up direction (found with the tilt sensor), however the 3DS is held
             const float len = sqrtf ((float) a.x * a.x + (float) a.y * a.y + (float) a.z * a.z);
             float yaw = 0.0f;
             if (len > 1.0f)
-                yaw = ((float) a.x * r.x + (float) a.y * r.y + (float) a.z * r.z) * gyroCoeff / len;   // degrees / second
+                yaw = ((float) a.x * rx + (float) a.y * ry + (float) a.z * rz) * gyroCoeff / len;   // degrees / second
             if (yaw > -1.5f && yaw < 1.5f)
                 yaw = 0.0f;                                 // ignore tiny shakes
             // 100% = the strongest setting (a quarter of a 1:1 turn); the lowest is 5% of that

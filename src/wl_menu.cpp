@@ -1264,7 +1264,7 @@ static CP_itemtype HPMenu[6] = {                // Custom is kept in the code bu
 static void HPRoutine (int w)
 {
     const bool mapRow = (hpRows == 6 && w == 5);
-    static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, C_NORMALPIC, C_NORMALPIC, C_HARDPIC, C_NORMALPIC, C_NORMALPIC };     // only the faces of the difficulty screen
+    static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, FACE1APIC, FACE1CPIC, C_HARDPIC, C_NORMALPIC, C_NORMALPIC };     // only the faces of the difficulty screen
     if (w >= 0 && w < 5)
         w = presetOrder[w];                 // row -> preset
     if ((mapRow ? 100 : w) == hpLast)
@@ -2077,8 +2077,8 @@ RunOptMenu (const char *title, OptRow *rows, int n)
 }
 
 // ---- the On / Off screen: a list of settings, each one row with an Off button on the left and an On button on the right
-#define TG_RH    22                         // row height
-#define TG_BY    40                         // top of the list box
+#define TG_RH    24                         // row height
+#define TG_BY    34                         // top of the list box
 #define TG_BW    52                         // button width
 static bool TogGet (TogRow &r) { return r.flag ? *r.flag : r.get (); }
 static void TogSet (TogRow &r, bool v) { if (r.flag) *r.flag = v; else r.set (v); }
@@ -2133,7 +2133,9 @@ static void
 RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
 {
     const int boxX = SM_X - 8, boxW = SM_W;
-    const int swX = boxX + boxW - 50;               // the switch end of a row: touching it flips the setting
+    const int swPw = pictable[C_SELECTEDPIC - STARTPICS].width;
+    const int swX = boxX + boxW - swPw - 16 - 12;   // only the switch picture itself (a little margin) flips the setting
+    const int swX2 = boxX + boxW - 16 + 12;
     int cur = 0, exit = 0, lastHit = -1, lastMx = 0;
     int cur0 = 0; (void) cur0;
     ControlInfo ci;
@@ -2175,7 +2177,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
                 redraw = true;
             }
         }
-        else if (touchWas && lastHit >= 0 && lastMx >= swX)
+        else if (touchWas && lastHit >= 0 && lastMx >= swX && lastMx < swX2)
         {
             cur = lastHit;                      // touching the switch itself flips it
             TogSet (rows[lastHit], !TogGet (rows[lastHit]));
@@ -2325,10 +2327,10 @@ static void RunCustomHints (void)
 }
 
 // ---- main menu: Game. Left: Load Game, New Game (Save Game when no game), End Game. Right: the save slots.
-#define GLX     8
-#define GLW     118
-#define GRX     130
-#define GRW     262
+#define GLX     48
+#define GLW     100
+#define GRX     152
+#define GRW     200
 #define GBOX    50
 #define SLOT_X  (GRX + 28)
 #define SLOT_Y  (GBOX + 5)
@@ -2543,6 +2545,7 @@ void
 DrawWallMenu (void)
 {
     ClearMScreen ();
+    rowPadNow = LP_PAD;                     // roomier rows
 
     // one box: two sub menus (LED Options, Touch Screen Dimming), then the hints and the map
     const int box1 = 50;
@@ -2550,7 +2553,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 3 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 3 * LP_PITCH + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2567,7 +2570,7 @@ DrawWallMenu (void)
             "Dim the touch screen, and choose\nwhen the dimming starts.",
             "Make the game screen bigger\nor smaller."
         };
-        SetDescs (wd, 3, SM_X - 8, box1 + 3 * 13 + 10, SM_W);
+        SetDescs (wd, 3, SM_X - 8, box1 + 3 * LP_PITCH + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
@@ -2576,7 +2579,7 @@ DrawWallMenu (void)
     const char *vals[3] = { ">", ">", ">" };
     for (int i = 0; i < 3; i++)
     {
-        PrintRight (vals[i], WallItems.y + i * 13);
+        PrintRight (vals[i], WallItems.y + i * LP_PITCH);
     }
 
     DrawMenuGun (&WallItems);
@@ -3016,16 +3019,16 @@ CP_iteminfo CtlItems2 = { CTL_X, CTL_Y, 7, 0, 24 };
 // top Controls list: Bindings sub menu, the sensitivities and speeds, and the two toggles
 CP_itemtype CtlMenuT[] = {
     {1, "Bindings", 0},
-    {1, "Gyro Sensitivity", 0},
+    {1, "Gyro", 0},
     {1, "C-Stick Sensitivity", 0},
     {1, "Circle Pad", 0},
     {1, "Strafe Speed", 0},
     {1, "Turn Speed", 0},
-    {1, "L/R Double-tap 180", 0},
-    {1, "Gyro Only When Still", 0}
+    {1, "L/R Double-tap 180", 0}
 };
-CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 8, 0, 24 };
-#define CTLT_H      (8 * 13 + 10)
+CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 7, 0, 24 };
+#define CTL_PAD     6                       // extra space between the rows of the Controls list
+#define CTLT_H      (7 * (13 + CTL_PAD) + 10)
 
 #define CTL2_VALX   (CTL_X + 150)
 #define CTL2_H      (7 * 13 + 10)
@@ -3111,13 +3114,16 @@ static void DrawCtl2 (void)
 static void DrawCtlTop (void)
 {
     ClearMScreen ();
-    int top = BoxTopUnder (C_CONTROLPIC);
-    if (top + CTLT_H + 36 > (int) screenHeight - 2)
-        top = (int) screenHeight - 2 - CTLT_H - 36;
+    rowPadNow = CTL_PAD;
+    const int top = 24;                                     // a small title instead of the big picture: the list sits higher
     CtlItemsT.x = CTL_X;
     CtlItemsT.y = top + 5;
-    DrawStripes (10);
-    VWB_DrawPic (PicCenterX (C_CONTROLPIC), 0, C_CONTROLPIC);
+    fontnumber = 0;
+    SETFONTCOLOR (READHCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = 7;
+    US_CPrint ("Controls");
     DrawMenuPrompts (CTL_X - 8, top, CTL_W, CTLT_H);
     DrawWindow (CTL_X - 8, top, CTL_W, CTLT_H, BKGDCOLOR);
 
@@ -3126,19 +3132,18 @@ static void DrawCtlTop (void)
 
     static const char *const td[8] = {
         "Choose the button for each action.",
-        "How strongly the gyro turns you.",
+        "Sensitivity, standing still only,\nand Calibrate.",
         "How fast the C-Stick turns you.",
         "Circle pad left / right turns you\nor slides you sideways.",
         "How fast you slide sideways.",
         "How fast you turn.",
-        "Double-tap L or R to turn around\ninstantly.",
-        "Gyro only works while you are\nstanding still."
+        "Double-tap L or R to turn around\ninstantly."
     };
-    SetDescs (td, 8, CTL_X - 8, top + CTLT_H + 4, CTL_W);
+    SetDescs (td, 7, CTL_X - 8, top + CTLT_H + 4, CTL_W);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     char sp[16];
-    const char *vals[8];
+    const char *vals[7];
     snprintf (sp, sizeof (sp), "%d%%", gyroPct[gyroSensIdx]);
     char v1[16], v2[16], v4[16], v5[16];
     snprintf (v1, sizeof (v1), "%s", sp);
@@ -3146,21 +3151,144 @@ static void DrawCtlTop (void)
     snprintf (v4, sizeof (v4), "%d%%", speedPct[strafeSpeedIdx]);
     snprintf (v5, sizeof (v5), "%d%%", speedPct[turnSpeedIdx]);
     vals[0] = ">";
-    vals[1] = v1;
+    vals[1] = ">";
+    (void) v1;
     vals[2] = v2;
     vals[3] = circleTurn ? "Move + Turn" : "Move + Strafe";
     vals[4] = v4;
     vals[5] = v5;
     vals[6] = ">";
-    vals[7] = ">";
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < 7; i++)
     {
+        if (i == 6)                         // the switch: grey = Off, yellow = On
+        {
+            const int pic = turn180 ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
+            const int ph = pictable[pic - STARTPICS].height, pw = pictable[pic - STARTPICS].width;
+            VWB_DrawPic (CTL_X - 8 + CTL_W - pw - 16, CtlItemsT.y + i * (13 + CTL_PAD) + (13 - ph) / 2, pic);
+            continue;
+        }
         PrintX = CTL2_VALX;
-        PrintY = CtlItemsT.y + i * 13;
+        PrintY = CtlItemsT.y + i * (13 + CTL_PAD);
         US_Print (vals[i]);
     }
     DrawMenuGun (&CtlItemsT);
     VW_UpdateScreen ();
+}
+
+// ---- Controls > Gyro: Sensitivity, Only When Still (a switch), Calibrate
+static CP_itemtype GyroMenuRows[3] = {
+    {1, "Sensitivity", 0},
+    {1, "Only When Still", 0},
+    {1, "Calibrate", 0}
+};
+static CP_iteminfo GyroItems = { CTL_X, 60, 3, 0, 24 };
+
+static void DrawGyroMenu (void)
+{
+    ClearMScreen ();
+    rowPadNow = LP_PAD;
+    const int top = 40;
+    GyroItems.x = SM_X - 6;
+    GyroItems.indent = 28;
+    GyroItems.y = top + 3;
+    DrawWindow (SM_X - 8, top, SM_W, 3 * LP_PITCH + 6, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (READHCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = 12;
+    US_CPrint ("Gyro");
+    DrawMenu (&GyroItems, GyroMenuRows);
+    static const char *const gd[3] = {
+        "How strongly the gyro turns you.\nPress A to step through the levels.",
+        "Gyro only works while you are\nstanding still.",
+        "If the view drifts to one side,\nlay the 3DS flat and calibrate."
+    };
+    SetDescs (gd, 3, SM_X - 8, top + 3 * LP_PITCH + 10, SM_W);
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    char v[16];
+    snprintf (v, sizeof (v), "%d%%", gyroPct[gyroSensIdx]);
+    PrintRight (v, GyroItems.y);
+    {
+        const int pic = gyroStill ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
+        const int ph = pictable[pic - STARTPICS].height, pw = pictable[pic - STARTPICS].width;
+        VWB_DrawPic (SM_X - 8 + SM_W - pw - 10, GyroItems.y + LP_PITCH + (13 - ph) / 2, pic);
+    }
+    PrintRight (">", GyroItems.y + 2 * LP_PITCH);
+    DrawMenuGun (&GyroItems);
+    VW_UpdateScreen ();
+}
+
+static void GyroPopup (const char *txt)
+{
+    DrawWindow (SM_X - 8, 86, SM_W, 66, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    WindowX = SM_X + 2;
+    WindowW = SM_W - 24;
+    PrintX = WindowX;
+    PrintY = 94;
+    US_Print (txt);
+    VW_UpdateScreen ();
+}
+
+static bool GyroWaitAB (void)               // true = A, false = B
+{
+    ControlInfo ci;
+    WaitPadRelease ();
+    for (;;)
+    {
+        SDL_Delay (5);
+        CheckPause ();
+        ReadAnyControl (&ci);
+        if (ci.button0 || Keyboard[sc_Enter])
+        {
+            WaitPadRelease ();
+            return true;
+        }
+        if ((ci.button1 && !Keyboard[sc_Alt]) || Keyboard[sc_Escape])
+        {
+            WaitPadRelease ();
+            return false;
+        }
+    }
+}
+
+static void RunGyroMenu (void)
+{
+    int which;
+    DrawGyroMenu ();
+    WaitKeyUp ();
+    do
+    {
+        which = HandleMenu (&GyroItems, GyroMenuRows, DescRoutine);
+        if (which == 0)
+        {
+            gyroSensIdx = (gyroSensIdx + 1) % NUMGYRO;
+            WaitPadRelease ();
+            DrawGyroMenu ();
+        }
+        else if (which == 1)
+        {
+            gyroStill = !gyroStill;
+            WaitPadRelease ();
+            DrawGyroMenu ();
+        }
+        else if (which == 2)
+        {
+            GyroPopup ("Calibrate the gyro\n\nLay the 3DS on a flat surface\nand do not touch it.\nA = start   B = cancel");
+            if (GyroWaitAB ())
+            {
+                GyroPopup ("Calibrating...\n\nKeep the 3DS still.");
+                const bool ok = GyroCalibrate ();
+                GyroPopup (ok ? "Done.\n\nThe gyro should no longer drift.\nPress A." :
+                                "The 3DS moved.\n\nLay it flat and try again.\nPress A.");
+                GyroWaitAB ();
+            }
+            DrawGyroMenu ();
+        }
+    }
+    while (which >= 0);
 }
 
 // wait for a button press while a "?" pulses; false = cancelled with START
@@ -3338,21 +3466,23 @@ CP_Control (int)
             WaitPadRelease ();
             DrawCtlTop ();
         }
-        else if (which == 6 || which == 7)
+        else if (which == 1)
         {
-            static TogRow ctlTog[2] = {
-                { "L/R Double-tap 180", &turn180, NULL, NULL, "Tap L or R twice to turn around." },
-                { "Gyro Only When Still", &gyroStill, NULL, NULL, "Gyro aiming only works while\nthe Circle Pad is not used." }
-            };
             WaitPadRelease ();
-            RunToggleMenu ("Controls: On / Off", ctlTog, 2, false);
+            RunGyroMenu ();
             WaitPadRelease ();
             DrawCtlTop ();
         }
-        else if (which == 1 || which == 2 || which == 4 || which == 5)      // A steps through the speeds
+        else if (which == 6)
         {
-            int &idx = which == 1 ? gyroSensIdx : which == 2 ? cstickIdx : which == 4 ? strafeSpeedIdx : turnSpeedIdx;
-            idx = (idx + 1) % (which == 1 ? NUMGYRO : NUMSPEEDS);
+            turn180 = !turn180;
+            WaitPadRelease ();
+            DrawCtlTop ();
+        }
+        else if (which == 2 || which == 4 || which == 5)      // A steps through the speeds
+        {
+            int &idx = which == 2 ? cstickIdx : which == 4 ? strafeSpeedIdx : turnSpeedIdx;
+            idx = (idx + 1) % NUMSPEEDS;
             WaitPadRelease ();
             DrawCtlTop ();
         }
