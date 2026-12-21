@@ -63,6 +63,7 @@ Each effect can be switched off in More Options.
   - **Obvious:** picture hint + a ping from the direction of a secret within about 15x15 tiles (Vague Surroundings).
   - **Just Listen:** no picture, a faint sound from all around with no direction (Very Vague Surroundings, about 31x31 tiles).
   - **Listen Closely:** no picture, a very faint sound, rarely, with no direction.
+  - **Look Closely, Listen Later** (the default): picture hint, plus a very faint sound with no direction that only starts at least a minute after you enter the secret's room.
   - **Just Look:** picture hint only, silent.
   - **OG:** no picture, no sounds.
 - The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue).

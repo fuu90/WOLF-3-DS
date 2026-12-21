@@ -13,13 +13,13 @@
 #pragma hdrstop
 
 bool secretVisual = true;        // Customise Hints: secret walls look different
-int  hintPreset   = 0;           // 0 I'm a Dumbass, 1 Obvious, 2 Just Listen, 3 Listen Closely, 4 Just Look, 5 OG, 6 Custom
+int  hintPreset   = 7;           // 0 I'm a Dumbass, 1 Obvious, 2 Just Listen, 3 Listen Closely, 4 Just Look, 5 OG, 6 Custom, 7 Look Closely Listen Later (default)
 // the Custom settings (edited in Customise Hints; never lost when another preset is picked)
 bool cVisual = true, cOn = true;
 int  cWhen = 0, cVol = 1, cFreq = 1, cReach = 0;
 bool customInit = false;
 bool audioOn      = true;        // Customise Hints: audio hint on / off
-int  audioWhen    = 0;           // 0 Same Room, 1 Vague, 2 Very Vague
+int  audioWhen    = 2;           // 0 Same Room, 1 Vague, 2 Very Vague
 int  srVol        = 1;           // Same Room: volume 0 low, 1 medium, 2 high
 int  srFreq       = 1;           // Same Room: how often 0 slow, 1 normal, 2 fast
 int  srReach      = 0;           // Same Room: 0 whole room, 1 within 5 tiles
@@ -36,7 +36,7 @@ static unsigned lastHintTime = 0;
 int hintDelay = 1;                              // "Desperate Search" (sound): 0 off, 1 after 5 s, 2 after 1 min, 3 after 2 min (counted from entering the secret's room), 4 once the exit elevator has been reached
 static bool endReached = false;
 static unsigned nearT[MAPSIZE][MAPSIZE];        // when the player first came near this secret (0 = not yet)
-static bool sndDir = true;                      // sound comes from the direction of the wall
+static bool sndDir = false;                      // sound comes from the direction of the wall
 int secretTotal = 0, secretHitsShown = 0;
 static int secretHitsNow = 0;
 
@@ -90,11 +90,14 @@ void AutoMapSecretFound (int x, int y)
 static bool DelayOK (int x, int y)
 {
     static const unsigned ms[4] = { 0, 5000, 60000, 120000 };
-    if (hintDelay == 0)
+    int d = hintDelay;
+    if (hintPreset == 7 && d < 2)
+        d = 2;                  // Look Closely, Listen Later: always at least a minute
+    if (d == 0)
         return true;
-    if (hintDelay >= 4)
+    if (d >= 4)
         return endReached;
-    return nearT[x][y] && SDL_GetTicks () - nearT[x][y] >= ms[hintDelay];
+    return nearT[x][y] && SDL_GetTicks () - nearT[x][y] >= ms[d];
 }
 
 // sound: the harder presets (not I'm a Dumbass / Obvious) stay silent until the player has entered the secret's room
@@ -197,8 +200,8 @@ byte HintPixel (byte col, int, int, int)
 //   2 Just Listen:   no picture + Same Room (volume 90, every 5 s, 10 pings per wall)
 //   3 Listen Closely:no picture + Very Vague (volume 70, first ping after 5-9 s, then every 8 s)
 //   4 Just Look:     picture only, silent        5 OG: nothing        6 Custom: Picture On/Off + one of the sounds
-int sndVol = 100, sndCap = 12, sndRadius = 7;
-unsigned sndGap = 4500, sndFirstMin = 2000, sndFirstMax = 5000;
+int sndVol = 20, sndCap = 12, sndRadius = 7;         // (start values = preset 7)
+unsigned sndGap = 15000, sndFirstMin = 6000, sndFirstMax = 9000;
 
 static void SetSound (int mode, int vol, unsigned gap, unsigned f1, unsigned f2, int cap)
 {
@@ -219,6 +222,7 @@ void ApplyHintPreset (int p)
         case 3: secretVisual = false; SetSound (2, 20, 15000, 6000, 9000, 12); sndDir = false; break;
         case 4: secretVisual = true;  SetSound (-1, 100, 4500, 0, 0, 12); break;
         case 5: secretVisual = false; SetSound (-1, 100, 4500, 0, 0, 12); break;
+        case 7: secretVisual = true;  SetSound (2, 20, 15000, 6000, 9000, 12); sndDir = false; break;     // Look Closely, Listen Later
         default:                        // Custom: Picture On/Off and one sound (the Dumbass / Obvious / Listen Closely sounds)
             hintPreset = 6;
             secretVisual = cVisual;

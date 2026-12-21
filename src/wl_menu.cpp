@@ -1101,12 +1101,13 @@ CP_ViewScores (int)
 ////////////////////////////////////////////////////////////////////
 static void WaitPadRelease (void);
 
-static const char *const presetNames[7] = {
-    "I'm a Dumbass", "Obvious", "Just Listen", "Listen Closely", "Just Look", "OG", "Custom"
+static const char *const presetNames[8] = {
+    "I'm a Dumbass", "Obvious", "Just Listen", "Listen Closely", "Just Look", "OG", "Custom", "Look Closely, Listen Later"
 };
+static const int presetOrder[7] = { 0, 1, 2, 3, 7, 4, 5 };     // the order of the rows (Custom is hidden)
 static const char *PresetName (void)
 {
-    return presetNames[hintPreset >= 0 && hintPreset <= 6 ? hintPreset : 6];
+    return presetNames[hintPreset >= 0 && hintPreset <= 7 ? hintPreset : 6];
 }
 
 // ---- the hint presets screen: the same look as the "How tough are you?" screen
@@ -1120,25 +1121,28 @@ static const char *const presetDesc[8] = {
     "The picture is your only clue.\nIt is silent.",
     "No picture. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
-    "Hints for a secret."
+    "The picture is there. A very faint\nsound comes much later."
 };
 #define HP_BY   76
-#define HP_H    (13 * 6 + 15)
-static CP_iteminfo HPItems = { NM_X, HP_BY, 6, 0, 24 };
-static CP_itemtype HPMenu[6] = {                // Custom is kept in the code but hidden from the list
+#define HP_H    (13 * 7 + 15)
+static CP_iteminfo HPItems = { NM_X, HP_BY, 7, 0, 24 };
+static CP_itemtype HPMenu[7] = {                // Custom is kept in the code but hidden from the list
     {1, "I'm a Dumbass", 0},
     {1, "Obvious", 0},
     {1, "Just Listen", 0},
     {1, "Listen Closely", 0},
+    {1, "Look Closely, Listen Later", 0},
     {1, "Just Look", 0},
     {1, "OG", 0}
 };
 
 static void HPRoutine (int w)
 {
-    static const int faces[7] = { C_BABYMODEPIC, C_EASYPIC, C_NORMALPIC, C_HARDPIC, FACE1BPIC, GOTGATLINGPIC, FACE1APIC };
-    VWB_Bar ((NM_X) + 178, HP_BY - 6, 40, HP_H - 8, BKGDCOLOR);        // face (same spot as the difficulty face)
+    static const int faces[8] = { C_BABYMODEPIC, C_EASYPIC, C_NORMALPIC, C_HARDPIC, FACE1BPIC, GOTGATLINGPIC, FACE1APIC, FACE2APIC };
     if (w >= 0 && w < 7)
+        w = presetOrder[w];                 // row -> preset
+    VWB_Bar ((NM_X) + 178, HP_BY - 6, 40, HP_H - 8, BKGDCOLOR);        // face (same spot as the difficulty face)
+    if (w >= 0 && w < 8)
     {
         CA_CacheGrChunk (faces[w]);
         VWB_DrawPic ((NM_X) + 185, HP_BY - 3, faces[w]);
@@ -1150,7 +1154,7 @@ static void HPRoutine (int w)
     WindowW = NM_W - 12;
     PrintX = (NM_X);
     PrintY = HP_BY - 10 + HP_H + 9;
-    US_Print (presetDesc[w >= 0 && w < 8 ? w : 7]);
+    US_Print (presetDesc[w >= 0 && w < 8 ? w : 0]);
     VW_UpdateScreen ();
 }
 
@@ -1171,10 +1175,13 @@ static void DrawHPScreen (void)
     DrawMenu (&HPItems, HPMenu);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    PrintX = (NM_X) + 140;                  // a star marks the preset that is on now
-    PrintY = HP_BY + hintPreset * 13;
-    if (hintPreset < 6)
-        US_Print ("*");
+    for (int i = 0; i < 7; i++)             // a star marks the preset that is on now
+        if (presetOrder[i] == hintPreset)
+        {
+            PrintX = (NM_X) + NM_W - 26;
+            PrintY = HP_BY + i * 13;
+            US_Print ("*");
+        }
 
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
@@ -1190,16 +1197,19 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
 {
     int which;
 
-    HPItems.curpos = hintPreset >= 0 && hintPreset <= 5 ? hintPreset : 0;
+    HPItems.curpos = 4;                                   // the default row
+    for (int i = 0; i < 7; i++)
+        if (presetOrder[i] == hintPreset)
+            HPItems.curpos = i;
     WaitKeyUp ();
     WaitPadRelease ();
     DrawHPScreen ();
     do
     {
         which = HandleMenu (&HPItems, HPMenu, HPRoutine);
-        if (which >= 0 && which < 6)
+        if (which >= 0 && which < 7)
         {
-            ApplyHintPreset (which);
+            ApplyHintPreset (presetOrder[which]);
             WaitPadRelease ();
             return true;
         }

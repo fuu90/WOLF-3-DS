@@ -233,7 +233,7 @@ void ReadConfig(void)
                     if (read(file,&ct,1) == 1 && ct == 2)   // hint presets (1.2.32 and later)
                     {
                         newHints = true;
-                        if (read(file,&ct,1) == 1 && ct <= 6) hintPreset = ct;
+                        if (read(file,&ct,1) == 1 && ct <= 7) hintPreset = ct;
                         if (read(file,&ct,1) == 1) cVisual = ct != 0;
                         if (read(file,&ct,1) == 1) cOn = ct != 0;
                         if (read(file,&ct,1) == 1 && ct <= 2) cWhen = ct;
