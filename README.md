@@ -63,19 +63,18 @@ Each effect can be switched off in More Options.
   - **Obvious:** picture hint + a ping from the direction of a secret within about 15x15 tiles (Wide Radius).
   - **Just Listen:** no picture, a faint sound from all around with no direction (Very Wide Radius, about 31x31 tiles).
   - **Listen Closely:** no picture, a very faint sound, rarely, with no direction.
-  - **Look Closely, Listen Later** (the default): picture hint, plus a very faint sound with no direction that only starts at least a minute after you enter the secret's room.
+  - **Look Closely, Listen Later** (the default): picture hint, plus a very faint sound with no direction once you are in the secret's room.
   - **Just Look:** picture hint only, silent.
   - **OG:** no picture, no sounds.
 - The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue).
 - Harder presets (everything except I'm a Dumbass and Obvious) stay silent until you have entered the secret's room.
-- **Desperate Search** (More Options): when the sound hints wake up. Off, 5 secs (default), 1 min or 2 mins after you first enter the secret's room, or Exit once you get close to the level's exit elevator. It only affects sounds; the picture hint is always on when the preset has it.
 - A custom hint mix (Picture Hint on/off + one sound type) is in the code but hidden from the menus.
 
 <p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>
 
 <p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Original secret wall on the left, hand made alternative on the right"><br><em>Left: the normal wall. Right: its hand made alternative, used on the secret wall.</em></p>
 
-**⚙️ More Options** has LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock), Hint Preset, Desperate Search, Touch Screen Map and Change View. Each row shows a short description of what it does.
+**⚙️ More Options** has LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock), Hint Preset, Touch Screen Map and Change View. Each row shows a short description of what it does.
 
 The LED flash for "all found" (100%) is long, a short pause, then long again.
 

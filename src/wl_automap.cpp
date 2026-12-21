@@ -33,7 +33,7 @@ static byte     statSeen[MAXSTATS];         // 1 = the player has seen this item
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
 static unsigned lastHintTime = 0;
-int hintDelay = 1;                              // "Desperate Search" (sound): 0 off, 1 after 5 s, 2 after 1 min, 3 after 2 min (counted from entering the secret's room), 4 once the exit elevator has been reached
+int hintDelay = 0;                              // "Desperate Search" (sound): 0 off, 1 after 5 s, 2 after 1 min, 3 after 2 min (counted from entering the secret's room), 4 once the exit elevator has been reached
 static bool endReached = false;
 static unsigned nearT[MAPSIZE][MAPSIZE];        // when the player first came near this secret (0 = not yet)
 static bool sndDir = false;                      // sound comes from the direction of the wall
@@ -89,6 +89,7 @@ void AutoMapSecretFound (int x, int y)
 // nearT = when the player first stood in the same room as this secret
 static bool DelayOK (int x, int y)
 {
+    return true;                // Desperate Search is switched off for now (the code below is kept for later)
     static const unsigned ms[4] = { 0, 5000, 60000, 120000 };
     int d = hintDelay;
     if (hintPreset == 7 && d < 2)

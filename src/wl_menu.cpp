@@ -248,7 +248,6 @@ CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
     {1, "Hint Preset", 0},
-    {1, "Desperate Search", 0},
     {1, "Touch Screen Map", 0},
     {1, "Change View", 0}
 };
@@ -2108,19 +2107,13 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 3)            // Desperate Search: Off, 5 seconds, 1 minute, 2 minutes, Exit Elevator
-        {
-            hintDelay = (hintDelay + 1) % 5;
-            DrawWallMenu ();
-            WaitPadRelease ();
-        }
-        else if (which == 4)            // Touch Screen Map
+        else if (which == 3)            // Touch Screen Map
         {
             autoMapOn = !autoMapOn;
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 5)            // Change View (its own screen, then back here)
+        else if (which == 4)            // Change View (its own screen, then back here)
         {
             WaitPadRelease ();
             CP_ChangeView (0);
@@ -2146,7 +2139,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 6 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 5 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2158,21 +2151,21 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[6] = {
+        const char *wd[5] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
             "Pick how the hints help you, from\neasiest to hardest.",
-            "When the sound hints wake up.\nOff: right away.",
             "Touch the bottom screen to see\nthe map of the level.",
             "Make the game screen bigger\nor smaller."
         };
-        SetDescs (wd, 6, SM_X - 8, box1 + 6 * 13 + 10, SM_W);
+        SetDescs (wd, 5, SM_X - 8, box1 + 5 * 13 + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     static const char *const delayN[5] = { "Off", "5 secs", "1 min", "2 mins", "Exit" };
-    const char *vals[6] = { ">", ">", PresetName (), delayN[hintDelay], autoMapOn ? "On" : "Off", ">" };
-    for (int i = 0; i < 6; i++)
+    (void) delayN;
+    const char *vals[5] = { ">", ">", PresetName (), autoMapOn ? "On" : "Off", ">" };
+    for (int i = 0; i < 5; i++)
     {
         PrintRight (vals[i], WallItems.y + i * 13);
     }
