@@ -394,7 +394,7 @@ void VL_PresentBuffer (SDL_Surface *src)
     }
 
     // menus: keep the red logo on the touch screen (drawn again a few times a second)
-    if(menuStereo && !menuBottomPreview)
+    if(menuStereo && !menuBottomPreview && !menuMapPreviewOn)
     {
         static unsigned lastLogo = 0;
         const unsigned nowT = SDL_GetTicks();

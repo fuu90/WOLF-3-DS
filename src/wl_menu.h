@@ -196,6 +196,7 @@ int CP_Sound(int);
 int CP_WallPress(int);
 int CP_GameMenu(int);
 int CP_Hints(int);
+int CP_MapMenu(int);
 void MakeSaveName(char *out);
 void DrawWallMenu(void);
 int  CP_LoadGame(int quick);
@@ -221,7 +222,8 @@ enum {MOUSE,JOYSTICK,KEYBOARDBTNS,KEYBOARDMOVE};        // FOR INPUT TYPES
 enum menuitems
 {
         backtodemo,         // "Back to Game": only shown while a game is running
-        hintsmenu,          // "Hints" (yellow): only shown while a game is running
+        hintsmenu,          // "Hints": only shown while a game is running
+        mapmenu,            // "Map": only shown while a game is running
         newgame,            // becomes "Save Game" while a game is running
         gamemenu,           // "Game": Load Game, New Game (in a game) / Save Game, End Game
         soundmenu,
@@ -239,7 +241,7 @@ enum menuitems
         quit
 };
 
-extern int MainMenuFirst;   // 0 while a game is running (Back to Game and Hints are shown), otherwise 2
+extern int MainMenuFirst;   // 0 while a game is running (Back to Game, Hints and Map are shown), otherwise 3
 
 //
 // WL_INTER

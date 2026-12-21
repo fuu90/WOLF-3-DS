@@ -24,6 +24,7 @@ int  srVol        = 1;           // Same Room: volume 0 low, 1 medium, 2 high
 int  srFreq       = 1;           // Same Room: how often 0 slow, 1 normal, 2 fast
 int  srReach      = 0;           // Same Room: 0 whole room, 1 within 5 tiles
 bool autoMapOn    = true; 
+bool mapZoom      = false;                  // Touch Screen Map: only the area around the player, always facing up
 bool mapShown     = false;
 
 static byte     seen[MAPSIZE][MAPSIZE];     // 1 = the player has seen this tile
@@ -634,7 +635,7 @@ void AutoMapFrame (void)
 enum
 {
     M_BLACK, M_FLOOR, M_WALL, M_DOOR, M_GOLD, M_SILVER, M_ELEV, M_PLAYER, M_NOSE,
-    M_DEAD, M_AMMO, M_FOOD, M_TREASURE, M_GUN, M_SECRET, M_ONEUP, M_CHECK, M_ZONE, M_COUNT
+    M_DEAD, M_AMMO, M_FOOD, M_TREASURE, M_GUN, M_SECRET, M_ONEUP, M_CHECK, M_ZONE, M_PLAYERDIM, M_COUNT
 };
 
 static const u8 mapRgb[M_COUNT][3] =
@@ -657,6 +658,7 @@ static const u8 mapRgb[M_COUNT][3] =
     { 130, 150, 255 },      // extra life
     { 255,  70, 170 },      // wall that was checked
     { 150, 100,  30 },      // ping: tiles the secret could be near
+    { 110, 110, 140 },      // player triangle, dim half of the flash
 };
 
 typedef const char *const Icon[5];
@@ -693,17 +695,169 @@ static void PutBar (int x, int y, bool vertical, int thick, u8 col)
             canvas[y + (vertical ? i : from + t)][x + (vertical ? from + t : i)] = col;
 }
 
+static void CanvasToScreen (u8 *fb, int bpp)
+{
+    // to the touch screen (it is turned sideways: 240 wide x 320 tall)
+    u8 pal[M_COUNT][3];
+    for (int i = 0; i < M_COUNT; i++)
+        for (int k = 0; k < 3; k++)
+            pal[i][k] = (u8) (mapRgb[i][k] * TouchDimNow () / 100);
+
+    u8 pix[M_COUNT][4];
+    for (int i = 0; i < M_COUNT; i++)
+    {
+        const u8 *c = pal[i];
+        if (bpp == 4)      { pix[i][0] = 255; pix[i][1] = c[2]; pix[i][2] = c[1]; pix[i][3] = c[0]; }
+        else if (bpp == 3) { pix[i][0] = c[2]; pix[i][1] = c[1]; pix[i][2] = c[0]; }
+        else
+        {
+            const u16 v = ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3);
+            pix[i][0] = v & 255; pix[i][1] = v >> 8;
+        }
+    }
+    for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 320; x++)
+            memcpy (fb + bpp * (240 * x + (239 - y)), pix[canvas[y][x]], bpp);
+}
+
+// ---- the zoomed in map: the player is always in the middle and always looks up
+static void ZoomDot (float sx, float sy, int r, u8 col)
+{
+    const int cx = (int) floorf (sx), cy = (int) floorf (sy);
+    for (int y = cy - r; y <= cy + r; y++)
+        for (int x = cx - r; x <= cx + r; x++)
+            if (x >= 0 && y >= 0 && x < 320 && y < 240)
+                canvas[y][x] = col;
+}
+
+static void DrawZoomedCanvas (bool flashOn, bool zoneOn)
+{
+    const float Z = 14.0f;                                  // pixels per tile
+    const float ang = player->angle * 3.14159265f / 180.0f;
+    const float ca = cosf (ang), sa = sinf (ang);
+    const float px = player->x * (1.0f / 65536.0f), py = player->y * (1.0f / 65536.0f);
+
+    static u8 col[MAPSIZE][MAPSIZE];
+    for (int tx = 0; tx < MAPSIZE; tx++)
+        for (int ty = 0; ty < MAPSIZE; ty++)
+        {
+            u8 c = M_BLACK;
+            const tiletype t = tilemap[tx][ty];
+            if (seen[tx][ty])
+            {
+                if (!t)
+                    c = M_FLOOR;
+                else if (t & BIT_DOOR)
+                {
+                    c = M_DOOR;
+                    switch (doorobjlist[t & LAST_DOORNUM].lock)
+                    {
+                        case dr_lock1: case dr_lock3: c = M_GOLD;   break;
+                        case dr_lock2: case dr_lock4: c = M_SILVER; break;
+                        case dr_elevator:             c = M_ELEV;   break;
+                        default: break;
+                    }
+                }
+                else if (t == ELEVATORTILE || t == ELEVATORTILE + 1)
+                    c = M_ELEV;
+                else
+                    c = M_WALL;
+                if (mark[tx][ty] == 1)
+                    c = M_CHECK;
+                else if (mark[tx][ty] == 2)
+                    c = M_SECRET;
+            }
+            if (zoneOn && pingZone[tx][ty] && !t && (c == M_FLOOR || c == M_BLACK))
+                c = M_ZONE;
+            col[tx][ty] = c;
+        }
+
+    // every pixel looks up the tile it shows (the picture is turned so the player looks up)
+    for (int y = 0; y < 240; y++)
+    {
+        const float dyp = (y + 0.5f - 120.0f) / Z;
+        const float dx0 = (0.5f - 160.0f) / Z;
+        float wx = px + dx0 * sa - dyp * ca;
+        float wy = py + dx0 * ca + dyp * sa;
+        const float stepX = sa / Z, stepY = ca / Z;
+        for (int x = 0; x < 320; x++)
+        {
+            u8 c = M_BLACK;
+            if (wx >= 0 && wy >= 0)
+            {
+                const int ix = (int) wx, iy = (int) wy;
+                if (ix < MAPSIZE && iy < MAPSIZE)
+                    c = col[ix][iy];
+            }
+            canvas[y][x] = c;
+            wx += stepX;
+            wy += stepY;
+        }
+    }
+
+    // items the player has seen, and dead enemies
+    for (statobj_t *s = &statobjlist[0]; s < laststatobj; s++)
+    {
+        const int i = (int) (s - &statobjlist[0]);
+        if (!statSeen[i] || s->shapenum == -1)
+            continue;
+        u8 c;
+        switch (s->itemnumber)
+        {
+            case bo_firstaid: case bo_food: case bo_alpo:  c = M_FOOD; break;
+            case bo_fullheal:                              c = M_ONEUP; break;
+            case bo_clip: case bo_clip2: case bo_25clip:   c = M_AMMO; break;
+            case bo_machinegun: case bo_chaingun:          c = M_GUN; break;
+            case bo_cross: case bo_chalice: case bo_bible: case bo_crown: case bo_spear: c = M_TREASURE; break;
+            case bo_key1: case bo_key3:                    c = M_GOLD; break;
+            case bo_key2: case bo_key4:                    c = M_SILVER; break;
+            default: continue;
+        }
+        const float u = s->tilex + 0.5f - px, v = s->tiley + 0.5f - py;
+        ZoomDot (160.0f + Z * (u * sa + v * ca), 120.0f + Z * (v * sa - u * ca), 3, c);
+    }
+    for (objtype *ob = player->next; ob; ob = ob->next)
+        if ((ob->flags & FL_MAPSEEN) && ob->tilex < MAPSIZE)
+        {
+            const float u = ob->tilex + 0.5f - px, v = ob->tiley + 0.5f - py;
+            ZoomDot (160.0f + Z * (u * sa + v * ca), 120.0f + Z * (v * sa - u * ca), 3, M_DEAD);
+        }
+
+    // the player: a bright white triangle in the middle, looking up, flashing
+    {
+        const float tx = 160.0f, ty = 120.0f - 8.0f, bx = 160.0f - 5.0f, by = 120.0f + 5.0f, rx = 160.0f + 5.0f, ry = 120.0f + 5.0f;
+        const u8 c = flashOn ? M_PLAYER : M_PLAYERDIM;
+        for (int y = 110; y <= 126; y++)
+            for (int x = 154; x <= 166; x++)
+            {
+                const float qx = x + 0.5f, qy = y + 0.5f;
+                const float s1 = (bx - tx) * (qy - ty) - (by - ty) * (qx - tx);
+                const float s2 = (rx - bx) * (qy - by) - (ry - by) * (qx - bx);
+                const float s3 = (tx - rx) * (qy - ry) - (ty - ry) * (qx - rx);
+                if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0))
+                    canvas[y][x] = c;
+            }
+    }
+}
+
 void AutoMapDraw (u8 *fb, int bpp, bool force)
 {
     static unsigned lastSig = 0;
 
-    const int oct = ((player->angle + 22) / 45) & 7;
+    const bool flashOn = ((SDL_GetTicks () / 250) & 1) != 0;       // the player triangle flashes
     unsigned sig = mapVersion * 2654435761u;
-    sig += (unsigned) (player->tilex * MAPSIZE + player->tiley) * 40503u;
-    sig += (unsigned) oct * 7919u + (unsigned) TouchDimNow () * 131u + (ZoneOn () ? 977u : 0u) + 1u;
+    sig += (unsigned) (player->x >> 12) * 40503u + (unsigned) (player->y >> 12) * 65537u;
+    sig += (unsigned) player->angle * 7919u + (unsigned) TouchDimNow () * 131u + (ZoneOn () ? 977u : 0u) + (flashOn ? 131071u : 0u) + (mapZoom ? 55555u : 0u) + 1u;
     if (!force && sig == lastSig)
         return;                                 // nothing new to show
     lastSig = sig;
+
+    if (mapZoom)
+    {
+        DrawZoomedCanvas (flashOn, ZoneOn ());
+        CanvasToScreen (fb, bpp);
+        return;
+    }
 
     int top = player->tiley - 24;
     if (top < 0) top = 0;
@@ -798,49 +952,35 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
             PutIcon (ob->tilex * 5, ty * 5, iconDead, M_DEAD);
     }
 
-    // the player: a white arrow pointing the way he looks (east, north-east, north, ...)
+    // the player: a bright white triangle pointing exactly the way he looks, moving smoothly and flashing
     {
-        static Icon arrows[8] =
-        {
-            { "..X..", "...X.", "XXXXX", "...X.", "..X.." },
-            { "..XXX", "...XX", "..X.X", ".X...", "X...." },
-            { "..X..", ".XXX.", "X.X.X", "..X..", "..X.." },
-            { "XXX..", "XX...", "X.X..", "...X.", "....X" },
-            { "..X..", ".X...", "XXXXX", ".X...", "..X.." },
-            { "X....", ".X...", "..X.X", "...XX", "..XXX" },
-            { "..X..", "..X..", "X.X.X", ".XXX.", "..X.." },
-            { "....X", "...X.", "X.X..", "XX...", "XXX.." }
-        };
-        const int px = player->tilex * 5, py = (player->tiley - top) * 5;
-        if (py >= 0 && py < 240 - 4)
-            PutIcon (px, py, arrows[oct], M_PLAYER);
+        const float ang = player->angle * 3.14159265f / 180.0f;
+        const float dx = cosf (ang), dy = -sinf (ang);
+        const float cx = player->x * (5.0f / 65536.0f), cy = player->y * (5.0f / 65536.0f) - top * 5;
+        const float tx = cx + dx * 7.0f, ty = cy + dy * 7.0f;                       // tip
+        const float bx = cx - dx * 4.5f, by = cy - dy * 4.5f;                       // middle of the back
+        const float lx = bx - dy * 4.5f, ly = by + dx * 4.5f;                       // back corners
+        const float rx = bx + dy * 4.5f, ry = by - dx * 4.5f;
+        const u8 col = flashOn ? M_PLAYER : M_PLAYERDIM;
+        int x0 = (int) floorf (fminf (tx, fminf (lx, rx))), x1 = (int) ceilf (fmaxf (tx, fmaxf (lx, rx)));
+        int y0 = (int) floorf (fminf (ty, fminf (ly, ry))), y1 = (int) ceilf (fmaxf (ty, fmaxf (ly, ry)));
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
+        if (x1 > 319) x1 = 319;
+        if (y1 > 239) y1 = 239;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                const float px = x + 0.5f, py = y + 0.5f;
+                const float s1 = (lx - tx) * (py - ty) - (ly - ty) * (px - tx);
+                const float s2 = (rx - lx) * (py - ly) - (ry - ly) * (px - lx);
+                const float s3 = (tx - rx) * (py - ry) - (ty - ry) * (px - rx);
+                if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0))
+                    canvas[y][x] = col;
+            }
     }
 
-    // to the touch screen (it is turned sideways: 240 wide x 320 tall)
-    u8 pal[M_COUNT][3];
-    for (int i = 0; i < M_COUNT; i++)
-        for (int k = 0; k < 3; k++)
-            pal[i][k] = (u8) (mapRgb[i][k] * TouchDimNow () / 100);
-
-    for (int y = 0; y < 240; y++)
-        for (int x = 0; x < 320; x++)
-        {
-            u8 *p = fb + bpp * (240 * x + (239 - y));
-            const u8 *c = pal[canvas[y][x]];
-            if (bpp == 4)
-            {
-                p[0] = 255; p[1] = c[2]; p[2] = c[1]; p[3] = c[0];
-            }
-            else if (bpp == 3)
-            {
-                p[0] = c[2]; p[1] = c[1]; p[2] = c[0];
-            }
-            else
-            {
-                const u16 v = ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3);
-                p[0] = v & 255; p[1] = v >> 8;
-            }
-        }
+    CanvasToScreen (fb, bpp);
 }
 
 ////////////////////////////////////////////////////////////////////

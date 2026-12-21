@@ -1057,6 +1057,7 @@ extern  int             audioWhen;          // 0 Same Room, 1 Vague, 2 Very Vagu
 extern  int             srVol, srFreq, srReach;   // Same Room settings
 void ApplyHintPreset (int p);
 void ApplyHintFromOldAudio (int oldAudio);
+extern  bool            mapZoom;            // Touch Screen Map: only the area around the player (needs autoMapOn)
 extern  bool            autoMapOn;          // More Options: auto map on the touch screen
 extern  bool            mapShown;           // fullscreen view: the touch screen shows the map instead of the status bar
 void    AutoMapNewLevel (void);
@@ -1099,7 +1100,8 @@ extern  bool            menuBottomPreview;
 extern  bool            gyroStartOn;
 void GyroGameStart (void);
 void DrawBottomLogo (void);
-void DrawBottomMapPreview (void);
+void DrawBottomMapPreview (int style);      // 0 full map, 1 zoomed in map, 2 none (the logo)
+extern bool menuMapPreviewOn;
 void ClearBottomScreen (void);
 void    DrawBottomBar (void);              // fullscreen view: status bar on the touch screen
 

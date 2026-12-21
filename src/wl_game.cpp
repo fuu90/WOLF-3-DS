@@ -1061,7 +1061,7 @@ void DrawBottomBar (void)
         SIGADD (gamestate.mapon); SIGADD (gamestate.score); SIGADD (gamestate.lives);
         SIGADD (gamestate.health); SIGADD (gamestate.ammo); SIGADD (gamestate.keys);
         SIGADD (gamestate.bestweapon); SIGADD (gamestate.weapon); SIGADD (gamestate.faceframe);
-        SIGADD (TouchDimNow ()); SIGADD (bpp); SIGADD (viewsize); SIGADD (autoMapOn);
+        SIGADD (TouchDimNow ()); SIGADD (bpp); SIGADD (viewsize); SIGADD (autoMapOn); SIGADD (mapZoom);
         for (int i = 0; i < 256; i += 3)            // the colours change in a flash / fade
             SIGADD (sp[i].r + sp[i].g * 3 + sp[i].b * 7);
         #undef SIGADD

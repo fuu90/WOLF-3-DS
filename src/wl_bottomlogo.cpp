@@ -5,6 +5,8 @@
 extern const unsigned char bottomLogoPal[768];
 extern const unsigned char bottomLogoPix[320*240];
 
+bool menuMapPreviewOn = false;     // the "Do you want a map?" picture is on the touch screen (the logo must not be drawn over it)
+
 void DrawBottomLogo (void)
 {
     VL_BottomSingleBuffer ();
@@ -82,6 +84,7 @@ void DrawBottomLogo (void)
 // leaving the menus: touch screen back to black (the game draws its own bar again)
 void ClearBottomScreen (void)
 {
+    menuMapPreviewOn = false;
     VL_BottomSingleBuffer ();
     u8 *fb = gfxGetFramebuffer (GFX_BOTTOM, GFX_LEFT, NULL, NULL);
     if (!fb) return;
@@ -93,8 +96,15 @@ void ClearBottomScreen (void)
 }
 
 // the "Do you want a map?" screen: a small made-up map on the touch screen (same colours as the real map)
-void DrawBottomMapPreview (void)
+void DrawBottomMapPreview (int style)
 {
+    if (style == 2)                 // no map: the usual red logo
+    {
+        menuMapPreviewOn = false;
+        DrawBottomLogo ();
+        return;
+    }
+    menuMapPreviewOn = true;
     VL_BottomSingleBuffer ();
     u8 *fb = gfxGetFramebuffer (GFX_BOTTOM, GFX_LEFT, NULL, NULL);
     if (!fb) return;
@@ -138,16 +148,23 @@ void DrawBottomMapPreview (void)
         "#....#..f....#",
         "###D###..#####",
         "#....#..#....#",
-        "#.p..D..D..a.#",
+        "#....Dp..D.a.#",
         "#....#..#....#",
         "##############"
     };
-    const int C = 20, x0 = (320 - 14 * C) / 2, y0 = (240 - 9 * C) / 2;
-    for (int y = 0; y < 9; y++)
-        for (int x = 0; x < 14; x++)
+    // style 0: the whole picture; style 1: only 9 x 7 tiles around the player, bigger
+    const int C = style == 1 ? 30 : 20;
+    const int cols = style == 1 ? 9 : 14, rows = style == 1 ? 7 : 9;
+    const int startX = style == 1 ? 6 - 4 : 0, startY = style == 1 ? 6 - 3 : 0;
+    const int x0 = (320 - cols * C) / 2, y0 = (240 - rows * C) / 2;
+    for (int yy = 0; yy < rows; yy++)
+        for (int xx = 0; xx < cols; xx++)
         {
+            const int x = startX + xx, y = startY + yy;
+            if (x < 0 || y < 0 || x >= 14 || y >= 9)
+                continue;                                   // outside the picture: stays black
             const char ch = pic[y][x];
-            const int px = x0 + x * C, py = y0 + y * C;
+            const int px = x0 + xx * C, py = y0 + yy * C;
             put.rect (px, py, C, C, ch == '#' ? wall : floorC);
             if (ch == 'D')
             {
@@ -159,8 +176,17 @@ void DrawBottomMapPreview (void)
             else if (ch == 'g') put.rect (px + 3, py + 3, C - 6, C - 6, gold);
             else if (ch == 'f') put.rect (px + 3, py + 3, C - 6, C - 6, food);
             else if (ch == 'a') put.rect (px + 3, py + 3, C - 6, C - 6, ammo);
-            else if (ch == 'p') put.rect (px + 3, py + 3, C - 6, C - 6, player);
+            else if (ch == 'p' && style == 0) put.rect (px + 3, py + 3, C - 6, C - 6, player);
         }
+    if (style == 1)                 // the player: a white triangle in the middle, looking up
+    {
+        const int cx = x0 + cols * C / 2, cy = y0 + rows * C / 2;
+        for (int j = -11; j <= 9; j++)
+        {
+            const int half = (j + 11) * 8 / 20;
+            put.rect (cx - half, cy + j, half * 2 + 1, 1, player);
+        }
+    }
     gfxFlushBuffers ();
     bottomDirty = false;
 }

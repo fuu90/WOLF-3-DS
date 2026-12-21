@@ -218,7 +218,7 @@ void ReadConfig(void)
                 if (read(file,&ct,1) == 1) secretVisual = ct != 0;
                 int oldAudio = -1;
                 if (read(file,&ct,1) == 1) oldAudio = ct <= 2 ? ct : 1;
-                if (read(file,&ct,1) == 1) autoMapOn = ct != 0;
+                if (read(file,&ct,1) == 1) { autoMapOn = ct != 0; mapZoom = (ct == 2); }
                 if (read(file,&ct,1) == 1 && ct <= 8) dimAfter = ct;
                 bool legacyHints = false, newHints = false;
                 if (read(file,&ct,1) == 1 && ct <= 3)       // hint settings of 1.2.24 to 1.2.31
@@ -427,7 +427,7 @@ void WriteConfig(void)
         write(file,&ct,1);
         ct = audioOn ? 1 : 0;       // (old file format: 0 = audio off)
         write(file,&ct,1);
-        ct = autoMapOn;
+        ct = autoMapOn ? (mapZoom ? 2 : 1) : 0;
         write(file,&ct,1);
         ct = dimAfter;
         write(file,&ct,1);

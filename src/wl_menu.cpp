@@ -65,7 +65,8 @@ CP_itemtype MainMenu[] = {
 #else
 
     {1, STR_BD, 0},
-    {1, "Hints and Map", CP_Hints},
+    {1, "Hints", CP_Hints},
+    {1, "Map", CP_MapMenu},
     {1, STR_NG, CP_NewGame},
     {1, "Game", CP_GameMenu},
     {1, STR_SD, CP_Sound},
@@ -256,7 +257,24 @@ static int RowGap (CP_iteminfo *it, int i)
 {
     return (it == &MainItems && i >= mainGapIdx) ? mainGapPx : 0;
 }
-int MainMenuFirst = 2;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
+int MainMenuFirst = 3;     // first menu row shown: 0 = "Back to Game" is visible (game running), 3 = the three game rows are hidden
+static CP_itemtype MainShown[16];    // the rows that are shown right now (a copy of MainMenu without the hidden rows)
+static int mainMap[16];              // shown row -> row of MainMenu (the numbering of enum menuitems)
+// in a game the main menu has no High Scores and no Check for Updates; outside a game it has no Back to Game, Hints and Map
+static void BuildMainList (void)
+{
+    int n = 0;
+    for (int i = 0; i < (int) lengthof (MainMenu) && n < 16; i++)
+    {
+        const bool shown = ingame ? (i != viewscores && i != updatemenu) : (i >= 3);
+        if (!shown)
+            continue;
+        MainShown[n] = MainMenu[i];
+        mainMap[n] = i;
+        n++;
+    }
+    MainItems.amount = n;
+}
 int lsmY = 55;              // top row of the Load/Save list
 static unsigned int menuEnterTime = 0;   // when the control panel was last opened
 
@@ -453,9 +471,9 @@ US_ControlPanel (ScanCode scancode)
     menuStereo = true;              // menus use the 3D slider (layers pop out / push in)
 
     // "Back to Game" is the first row while a game is running; otherwise that row is hidden
-    MainMenuFirst = ingame ? 0 : 2;
-    MainItems.amount = lengthof(MainMenu) - MainMenuFirst;
-    MainItems.curpos = ingame ? 0 : newgame - MainMenuFirst;
+    MainMenuFirst = ingame ? 0 : 3;
+    BuildMainList ();
+    MainItems.curpos = 0;
 
     //
     // F-KEYS FROM WITHIN GAME
@@ -516,9 +534,9 @@ US_ControlPanel (ScanCode scancode)
     do
     {
         fontnumber = 0;                     // the main list is always the small font
-        which = HandleMenu (&MainItems, &MainMenu[MainMenuFirst], NULL);
+        which = HandleMenu (&MainItems, MainShown, NULL);
         if (which >= 0)
-            which += MainMenuFirst;         // back to the full-list numbering
+            which = mainMap[which];         // back to the full-list numbering
 
 #ifdef SPEAR
 #ifndef SPEARDEMO
@@ -647,9 +665,10 @@ DrawMainMenu (void)
 
     int boxTop = BoxTopUnder (C_OPTIONSPIC);
     // in a game: the game's name (yellow), then a box with this game's rows (Back to Game, Hints, Save Game), a gap, then the box with the rest
-    const int NAMEH = 14, GAP = 14, GAMEROWS = 3;
+    const int NAMEH = 14, GAP = 14, GAMEROWS = 4;
     const int extra = ingame ? NAMEH : 0;
-    int totalH = MENU_H - 13 * MainMenuFirst + extra;
+    BuildMainList ();                                       // (also sets how many rows there are)
+    int totalH = 13 * MainItems.amount + 6 + extra;
     if (ingame)
         totalH += GAP - 6;                                  // the extra gap and the second box's own border
     if (boxTop + totalH > (int) screenHeight - 14)          // keep everything on the screen
@@ -670,7 +689,7 @@ DrawMainMenu (void)
         DrawWindow (MENU_X - 8, MainItems.y + GAMEROWS * 13 + GAP - 3, MENU_W, (MainItems.amount - GAMEROWS) * 13 + 6, BKGDCOLOR);
     }
     else
-        DrawWindow (MENU_X - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst, BKGDCOLOR);
+        DrawWindow (MENU_X - 8, boxTop, MENU_W, 13 * MainItems.amount + 6, BKGDCOLOR);
 #endif
 #endif
 
@@ -735,7 +754,8 @@ DrawMainMenu (void)
             color_norml[3] = yel;
         }
     }
-    DrawMenu (&MainItems, &MainMenu[MainMenuFirst]);
+    BuildMainList ();                   // (the texts above are final now)
+    DrawMenu (&MainItems, MainShown);
 
     // the running game's name, in yellow, above the list
     if (ingame)
@@ -1184,7 +1204,9 @@ static void HPRoutine (int w)
     PrintX = (NM_X);
     PrintY = HP_BY - 10 + HP_H + 9;
     if (mapRow)
-        US_Print ("A map of the level on the\ntouch screen. Press A to switch.");
+        US_Print (!autoMapOn ? "No map, like the original game.\nPress A to change." :
+                  mapZoom ? "Only the area around you; you face up.\nPress A to change." :
+                            "The whole level, as you explore.\nPress A to change.");
     else
         US_Print (presetDesc[w >= 0 && w < 8 ? w : 0]);
     VW_UpdateScreen ();
@@ -1210,9 +1232,9 @@ static void DrawHPScreen (void)
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     if (hpRows == 6)                        // the map switch
     {
-        PrintX = (NM_X) + NM_W - 38;
+        PrintX = (NM_X) + NM_W - 50;
         PrintY = HP_BY + 5 * 13;
-        US_Print (autoMapOn ? "On" : "Off");
+        US_Print (autoMapOn ? (mapZoom ? "Zoomed" : "Full") : "Off");
     }
     for (int i = 0; i < 5; i++)             // a star marks the preset that is on now
         if (presetOrder[i] == hintPreset)
@@ -1241,7 +1263,7 @@ static void DrawHPScreen (void)
         WindowX = 0;
         WindowW = screenWidth;
         PrintY = HP_BY - 10 + HP_H + 4 + 34 + 6;
-        US_CPrint ("You can change these anytime in Hints and Map.");
+        US_CPrint ("You can change these anytime in the Hints menu.");
     }
 
     DrawMenuGun (&HPItems);
@@ -1271,7 +1293,12 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
         which = HandleMenu (&HPItems, HPMenu, HPRoutine);
         if (which == 5 && hpRows == 6)          // Touch Screen Map: a simple switch
         {
-            autoMapOn = !autoMapOn;
+            if (autoMapOn && !mapZoom)              // Full -> Zoomed In -> Off -> Full
+                mapZoom = true;
+            else if (autoMapOn)
+                autoMapOn = mapZoom = false;
+            else
+                autoMapOn = true;
             WaitPadRelease ();
             DrawHPScreen ();
             continue;
@@ -1320,17 +1347,39 @@ static int NearPal (int r, int g, int b)
     return best;
 }
 
-static CP_iteminfo MapChoiceItems = { NM_X, HP_BY, 2, 0, 24 };
-static CP_itemtype MapChoiceMenu[2] = {
-    {1, "Use the Map", 0},
+#define MC_H (13 * 3 + 15)
+static CP_iteminfo MapChoiceItems = { NM_X, HP_BY, 3, 0, 24 };
+static CP_itemtype MapChoiceMenu[3] = {
+    {1, "Full Map", 0},
+    {1, "Zoomed In Map", 0},
     {1, "No Map (Original)", 0}
 };
+
+static void MapChoiceRoutine (int w)       // the description under the list, and the touch screen picture
+{
+    static const char *const desc[3] = {
+        "The whole level on the touch\nscreen, filling in as you explore.",
+        "Only the area around you. You are\nalways in the middle, facing up.\nHelps a little, not too much.",
+        "The original game has no map.\nPlaying without one is a valid way\nto test your memory and navigation."
+    };
+    if (w < 0 || w > 2)
+        return;
+    DrawWindow ((NM_X) - 5, HP_BY - 10 + MC_H + 3, NM_W, 46, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    WindowX = (NM_X);
+    WindowW = NM_W - 12;
+    PrintX = (NM_X);
+    PrintY = HP_BY - 10 + MC_H + 8;
+    US_Print (desc[w]);
+    DrawBottomMapPreview (w);
+    VW_UpdateScreen ();
+}
 
 static void DrawMapChoiceScreen (void)
 {
     ClearMScreen ();
-    DrawBottomMapPreview ();                // the preview of the map is on the touch screen
-    DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, 41);
+    DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, MC_H);
 
     fontnumber = 0;
     SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
@@ -1338,19 +1387,10 @@ static void DrawMapChoiceScreen (void)
     PrintY = HP_BY - 32;
     US_Print ("Do you want a map?");
 
-    DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, 41, BKGDCOLOR);
+    DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, MC_H, BKGDCOLOR);
     MapChoiceItems.x = NM_X;
     MapChoiceItems.y = HP_BY;
     DrawMenu (&MapChoiceItems, MapChoiceMenu);
-
-    DrawWindow ((NM_X) - 5, HP_BY - 10 + 41 + 3, NM_W, 46, BKGDCOLOR);
-    fontnumber = 0;
-    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    WindowX = (NM_X);
-    WindowW = NM_W - 12;
-    PrintX = (NM_X);
-    PrintY = HP_BY - 10 + 41 + 8;
-    US_Print ("The original game has no map.\nPlaying without one is a valid\nway to test your memory and\nnavigation skills.");
 
     {
         static int faint = -1;
@@ -1361,29 +1401,45 @@ static void DrawMapChoiceScreen (void)
         SETFONTCOLOR (faint, BORDCOLOR);
         WindowX = 0;
         WindowW = screenWidth;
-        PrintY = HP_BY - 10 + 41 + 3 + 46 + 5;
-        US_CPrint ("You can change this anytime in Hints and Map.");
+        PrintY = HP_BY - 10 + MC_H + 3 + 46 + 5;
+        US_CPrint ("You can change this anytime in the Map menu.");
     }
 
+    MapChoiceRoutine (MapChoiceItems.curpos);       // description and touch screen picture
     DrawMenuGun (&MapChoiceItems);
     VW_UpdateScreen ();
 }
 
-static void MapChoiceRoutine (int) {}
-
+static bool mcFadeIn = false;       // opened from the main menu: the screen is faded out, fade it in
 static bool
 NewGameMapMenu (void)               // true = chosen, false = backed out with B
 {
-    MapChoiceItems.curpos = autoMapOn ? 0 : 1;
+    MapChoiceItems.curpos = autoMapOn ? (mapZoom ? 1 : 0) : 2;
     WaitKeyUp ();
     WaitPadRelease ();
     DrawMapChoiceScreen ();
+    if (mcFadeIn)
+    {
+        MenuFadeIn ();
+        mcFadeIn = false;
+    }
     const int which = HandleMenu (&MapChoiceItems, MapChoiceMenu, MapChoiceRoutine);
     if (which < 0)
         return false;
-    autoMapOn = (which == 0);
+    autoMapOn = (which != 2);
+    mapZoom = (which == 1);
     WaitPadRelease ();
     return true;
+}
+
+// main menu "Map" (only while a game is running)
+int
+CP_MapMenu (int)
+{
+    mcFadeIn = true;
+    NewGameMapMenu ();
+    MenuFadeOut ();
+    return 0;
 }
 
 // main menu "Hints" (only while a game is running)
@@ -1391,7 +1447,7 @@ int
 CP_Hints (int)
 {
     hpFadeIn = true;
-    hpRows = 6;
+    hpRows = 5;
     RunHintPresetMenu ();
     MenuFadeOut ();
     return 0;
@@ -4338,6 +4394,7 @@ IntroScreen (void)
 void
 ClearMScreen (void)
 {
+    menuMapPreviewOn = false;       // a new menu screen: the logo may come back
     menuDepthForce = 0;             // stereo: the whole background is the back layer
 #ifndef SPEAR
     VWB_Bar (0, 0, 400, 240, BORDCOLOR);
