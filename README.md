@@ -59,7 +59,7 @@ Each effect can be switched off in More Options.
 
 <p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Original secret wall on the left, hand made alternative on the right"><br><em>Left: the normal wall. Right: its hand made alternative, used on the secret wall.</em></p>
 
-**⚙️ More Options** also has Auto Wallpress, Touch Screen Brightness, Dim Only After (the dimming only applies from the chosen hour, 5 PM to 12 AM, until 9 AM, using the 3DS clock) and "Gyro Only When Still".
+**⚙️ More Options** also has Touch Screen Brightness, Dim Only After (the dimming only applies from the chosen hour, 5 PM to 12 AM, until 9 AM, using the 3DS clock) and "Gyro Only When Still".
 
 ## 🎮 Default controls
 

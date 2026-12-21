@@ -180,7 +180,7 @@ void ReadConfig(void)
         // WallPressing settings (saved after the older settings; missing in older config files)
         {
             unsigned char wp[2];
-            if (read(file,wp,2) == 2) { wallAuto = wp[0] != 0; wallSound = wp[1] != 0; }
+            if (read(file,wp,2) == 2) { wallAuto = false; wallSound = wp[1] != 0; }   // Auto Wallpress was removed (the hints replace it)
 
             unsigned int b[4][2];
             if (read(file,b,sizeof(b)) == (int) sizeof(b))
