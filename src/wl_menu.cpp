@@ -1142,17 +1142,16 @@ static const char *const presetDesc[8] = {
     "Touch the bottom screen to see\nthe map of the level."
 };
 #define HP_BY   76
-#define HP_H    (13 * 8 + 15)
-static CP_iteminfo HPItems = { NM_X, HP_BY, 8, 0, 24 };
-static CP_itemtype HPMenu[8] = {
+#define HP_H    (13 * 7 + 15)
+static CP_iteminfo HPItems = { NM_X, HP_BY, 7, 0, 24 };
+static CP_itemtype HPMenu[7] = {
     {1, "I'm a Dumbass", 0},
     {1, "Obvious", 0},
     {1, "Just Listen", 0},
     {1, "Listen Closely", 0},
     {1, "Just Look", 0},
     {1, "OG", 0},
-    {1, "Custom", 0},
-    {1, "Touch Screen Map", 0}
+    {1, "Custom", 0}
 };
 
 static void HPRoutine (int w)
@@ -1195,9 +1194,6 @@ static void DrawHPScreen (void)
     PrintX = (NM_X) + 140;                  // a star marks the preset that is on now
     PrintY = HP_BY + hintPreset * 13;
     US_Print ("*");
-    PrintX = (NM_X) + 140;
-    PrintY = HP_BY + 7 * 13;
-    US_Print (autoMapOn ? "On" : "Off");
 
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
@@ -1236,12 +1232,6 @@ static void RunHintPresetMenu (void)
                 WaitPadRelease ();
                 return;
             }
-            DrawHPScreen ();
-            WaitPadRelease ();
-        }
-        else if (which == 7)
-        {
-            autoMapOn = !autoMapOn;
             DrawHPScreen ();
             WaitPadRelease ();
         }
