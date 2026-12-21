@@ -324,7 +324,7 @@ noconfig:
         if (IN_JoyPresent())
             joystickenabled = true;
 
-        viewsize = 19;                          // start with a good size
+        viewsize = 21;                          // start in fullscreen view
         mouseadjustment=5;
     }
 

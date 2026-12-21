@@ -398,17 +398,17 @@ const int speedPct[NUMSPEEDS] = { 50, 75, 100, 125, 150, 200 };    // Controls m
 int strafeSpeedIdx = 2;     // Controls menu: strafe speed (100%)
 int turnSpeedIdx = 2;       // Controls menu: turn speed (100%)
 bool turn180 = true;        // More Options: double tap L or R = instant 180 degree turn
-bool circleTurn = true;   // Controls menu: circle pad moves + turns (true) or only moves (false)
+bool circleTurn = false;   // Controls menu: circle pad moves + turns (true) or only moves (false)
 // rows 4 and 5 are the gyro buttons: 4 = gyro while held, 5 = gyro on / off switch
-unsigned int bindings[6][2] = { { KEY_B, 0 }, { KEY_A, 0 }, { KEY_L, KEY_R }, { KEY_DLEFT, KEY_DRIGHT },
+unsigned int bindings[6][2] = { { KEY_B, 0 }, { KEY_A, 0 }, { KEY_DLEFT, KEY_DRIGHT }, { KEY_L, KEY_R },
                                 { KEY_X, 0 }, { KEY_Y, 0 } };
-bool gyroStill = false;     // More Options: gyro only works while standing still
+bool gyroStill = true;      // More Options: gyro only works while standing still
 const int gyroPct[NUMGYRO] = { 5, 10, 20, 35, 50, 75, 100 };   // Controls menu: gyro sensitivity choices
 int gyroSensIdx = 2;        // Controls menu: gyro sensitivity (20%)
 int cstickIdx = 2;          // Controls menu: C-Stick sensitivity (100%)
-const int dimPct[NUMDIM] = { 100, 80, 60, 40, 20 };     // More Options: touch screen brightness
-int touchDimIdx = 0;
-int dimAfter = 0;                   // More Options: Dim Only After: 0 = off, 1..7 = 5 PM..11 PM, 8 = 12 AM
+const int dimPct[NUMDIM] = { 100, 80, 70, 60, 40, 20 };     // More Options: touch screen brightness
+int touchDimIdx = 2;                 // 70%
+int dimAfter = 4;                   // More Options: Dim Only After: 0 = off, 1..7 = 5 PM..11 PM, 8 = 12 AM
 
 // the touch screen brightness to use right now (percent): the chosen one, but with Dim Only After on, only from that
 // hour (3DS clock) until 9 AM; at other times the touch screen is at normal brightness
@@ -436,15 +436,15 @@ void GyroGameStart (void) { gyroSwitched = true; }      // gyro is already on wh
 
 void ResetBindings (void)
 {
-    circleTurn = true;
+    circleTurn = false;
     strafeSpeedIdx = turnSpeedIdx = gyroSensIdx = cstickIdx = 2;
     gyroSwitched = false;
     bindings[4][0] = KEY_X;  bindings[4][1] = 0;
     bindings[5][0] = KEY_Y;  bindings[5][1] = 0;
     bindings[0][0] = KEY_B;  bindings[0][1] = 0;
     bindings[1][0] = KEY_A;  bindings[1][1] = 0;
-    bindings[2][0] = KEY_L;  bindings[2][1] = KEY_R;
-    bindings[3][0] = KEY_DLEFT;  bindings[3][1] = KEY_DRIGHT;
+    bindings[2][0] = KEY_DLEFT;  bindings[2][1] = KEY_DRIGHT;       // strafe: D-Pad
+    bindings[3][0] = KEY_L;  bindings[3][1] = KEY_R;               // turn: L and R
 }
 
 void PollControls (void)

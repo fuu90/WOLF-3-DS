@@ -1033,7 +1033,7 @@ extern  int             gyroSensIdx, cstickIdx;
 extern  bool            gyroStill;
 #define NUMGYRO 7
 extern  const int       gyroPct[NUMGYRO];
-#define NUMDIM 5
+#define NUMDIM 6
 extern  const int       dimPct[NUMDIM];     // touch screen brightness choices (percent)
 extern  int             touchDimIdx;
 extern  int             dimAfter;           // Dim Only After: 0 off, 1..7 = 5 PM..11 PM, 8 = 12 AM

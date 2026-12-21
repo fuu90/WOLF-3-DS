@@ -28,7 +28,7 @@ Choose **Check for Updates** in the main menu. It looks for a newer release on G
 - 🧭 Gyro aiming: turn the 3DS to turn in the game. X = gyro while held, Y = gyro on/off. Sensitivity from 5% to 100%.
 - 🧭 Gyro is already on when a game starts; your gyro button still switches it off and on.
 - 🕹️ C-Stick turning (New 3DS) with its own sensitivity.
-- ⭕ Circle Pad can move + turn, or move + strafe.
+- ⭕ Circle Pad can move + strafe (the default) or move + turn.
 - ⚡ Strafe and turn speed options.
 - 🔁 Double-tap L or R for an instant 180° turn (can be switched off).
 - 🎚️ Controls has its own list: Bindings (its own sub menu), gyro and C-Stick sensitivity, Circle Pad, strafe and turn speed, 180° turn, and "Gyro Only When Still".
@@ -81,6 +81,10 @@ More about the hints:
 
 The LED flash for "all found" (100%) is long, a short pause, then long again.
 
+## ⚙️ Defaults on a fresh install
+
+Fullscreen view, Touch Screen Map on, touch screen brightness 70% (dimmed after 8 PM), gyro on at 20% and only while standing still, Circle Pad moves and strafes, L and R turn, hint preset Look Closely, Listen Later.
+
 ## 🎮 Default controls
 
 | Button | Action |
@@ -88,9 +92,9 @@ The LED flash for "all found" (100%) is long, a short pause, then long again.
 | A | Fire |
 | B | Open / use |
 | X / Y | Gyro (hold / on-off) |
-| L / R | Strafe (double-tap = 180° turn) |
-| D-Pad | Move up/down, turn left/right |
-| Circle Pad | Move and turn |
+| L / R | Turn (double-tap = 180° turn) |
+| D-Pad | Move up/down, strafe left/right |
+| Circle Pad | Move and strafe |
 | C-Stick | Turn |
 | ZL | Run |
 | START | Menu (hold 4 seconds to quit) |
