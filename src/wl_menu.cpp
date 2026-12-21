@@ -1816,7 +1816,11 @@ static void DrawCust (void)
     WindowX = 0;
     WindowW = screenWidth;
     PrintY = box - 14;
-    US_CPrint ("Customise Hints");
+    {
+        char title[40];
+        snprintf (title, sizeof (title), "Customise Hints: %s", PresetName ());
+        US_CPrint (title);
+    }
 
     DrawMenu (&CustItems, CustMenu);
 
@@ -1866,6 +1870,16 @@ static void RunCustomHints (void)
         }
         else if (which >= 0 && which < 6 && CustMenu[which].active)
         {
+            if (hintPreset != 3)        // leaving a preset: ask first
+            {
+                WaitPadRelease ();
+                if (!Confirm ("Changing this sets the\npreset to Custom. Continue?"))
+                {
+                    DrawCust ();
+                    WaitPadRelease ();
+                    continue;
+                }
+            }
             switch (which)
             {
                 case 0: secretVisual = !secretVisual; break;
