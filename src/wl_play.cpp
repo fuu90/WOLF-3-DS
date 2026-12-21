@@ -431,8 +431,8 @@ int TouchDimNow (void)
     return active ? dimPct[touchDimIdx] : 100;
 }
 static bool gyroSwitched = false;   // the on / off switch state
-bool gyroStartOn = false;           // Controls: gyro is already on when a game starts
-void GyroGameStart (void) { gyroSwitched = gyroStartOn; }
+bool gyroStartOn = true;            // (kept only for the settings file)
+void GyroGameStart (void) { gyroSwitched = true; }      // gyro is already on when a game starts; the gyro button toggles it
 
 void ResetBindings (void)
 {

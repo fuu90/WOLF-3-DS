@@ -220,18 +220,43 @@ void ReadConfig(void)
                 if (read(file,&ct,1) == 1) oldAudio = ct <= 2 ? ct : 1;
                 if (read(file,&ct,1) == 1) autoMapOn = ct != 0;
                 if (read(file,&ct,1) == 1 && ct <= 8) dimAfter = ct;
-                if (read(file,&ct,1) == 1 && ct <= 3)       // new hint settings
+                bool legacyHints = false, newHints = false;
+                if (read(file,&ct,1) == 1 && ct <= 3)       // hint settings of 1.2.24 to 1.2.31
                 {
-                    hintPreset = ct;
+                    legacyHints = true;
                     if (read(file,&ct,1) == 1) audioOn = ct != 0;
                     if (read(file,&ct,1) == 1 && ct <= 2) audioWhen = ct;
                     if (read(file,&ct,1) == 1 && ct <= 2) srVol = ct;
                     if (read(file,&ct,1) == 1 && ct <= 2) srFreq = ct;
                     if (read(file,&ct,1) == 1 && ct <= 1) srReach = ct;
                     if (read(file,&ct,1) == 1) gyroStartOn = ct != 0;
+                    if (read(file,&ct,1) == 1 && ct == 2)   // hint presets (1.2.32 and later)
+                    {
+                        newHints = true;
+                        if (read(file,&ct,1) == 1 && ct <= 6) hintPreset = ct;
+                        if (read(file,&ct,1) == 1) cVisual = ct != 0;
+                        if (read(file,&ct,1) == 1) cOn = ct != 0;
+                        if (read(file,&ct,1) == 1 && ct <= 2) cWhen = ct;
+                        if (read(file,&ct,1) == 1 && ct <= 2) cVol = ct;
+                        if (read(file,&ct,1) == 1 && ct <= 2) cFreq = ct;
+                        if (read(file,&ct,1) == 1 && ct <= 1) cReach = ct;
+                    }
                 }
                 else if (oldAudio >= 0)
+                {
                     ApplyHintFromOldAudio (oldAudio);
+                    legacyHints = true;
+                }
+                if (newHints)
+                {
+                    customInit = true;
+                    ApplyHintPreset (hintPreset);
+                }
+                else if (legacyHints)               // older settings become the Custom settings
+                {
+                    CustomFromActive ();
+                    hintPreset = 6;
+                }
             }
         }
 
@@ -405,7 +430,7 @@ void WriteConfig(void)
         write(file,&ct,1);
         ct = dimAfter;
         write(file,&ct,1);
-        ct = hintPreset;
+        ct = 3;                     // (old file format: hint settings follow)
         write(file,&ct,1);
         ct = audioOn;
         write(file,&ct,1);
@@ -418,6 +443,22 @@ void WriteConfig(void)
         ct = srReach;
         write(file,&ct,1);
         ct = gyroStartOn;
+        write(file,&ct,1);
+        ct = 2;                     // hint presets and the Custom settings
+        write(file,&ct,1);
+        ct = hintPreset;
+        write(file,&ct,1);
+        ct = cVisual;
+        write(file,&ct,1);
+        ct = cOn;
+        write(file,&ct,1);
+        ct = cWhen;
+        write(file,&ct,1);
+        ct = cVol;
+        write(file,&ct,1);
+        ct = cFreq;
+        write(file,&ct,1);
+        ct = cReach;
         write(file,&ct,1);
 
         close(file);

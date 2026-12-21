@@ -13,7 +13,11 @@
 #pragma hdrstop
 
 bool secretVisual = true;        // Customise Hints: secret walls look different
-int  hintPreset   = 1;           // 0 Obvious, 1 Normal, 2 Subtle, 3 Custom
+int  hintPreset   = 6;           // 0 I'm a Dumbass, 1 Obvious, 2 Just Listen, 3 Listen Closely, 4 Just Look, 5 OG, 6 Custom
+// the Custom settings (edited in Customise Hints; never lost when another preset is picked)
+bool cVisual = true, cOn = true;
+int  cWhen = 0, cVol = 1, cFreq = 1, cReach = 0;
+bool customInit = false;
 bool audioOn      = true;        // Customise Hints: audio hint on / off
 int  audioWhen    = 0;           // 0 Same Room, 1 Vague, 2 Very Vague
 int  srVol        = 1;           // Same Room: volume 0 low, 1 medium, 2 high
@@ -161,30 +165,39 @@ byte HintPixel (byte col, int, int, int)
 //
 ////////////////////////////////////////////////////////////////////
 
-// audio part of a preset
-static void ApplyAudioPreset (int p)
-{
-    audioOn = true;
-    if (p == 0)         // Obvious: Same Room, loud, often, whole room
-    {
-        audioWhen = 0; srVol = 2; srFreq = 2; srReach = 0;
-    }
-    else                // Normal and Subtle: Very Vague
-    {
-        audioWhen = 2; srVol = 1; srFreq = 1; srReach = 0;
-    }
-}
-
+// Presets, easiest to hardest (picture = Visual Difference, sounds: normal = Same Room, hard = Vague, very hard = Very Vague):
+//   0 I'm a Dumbass: picture + normal sounds     1 Obvious: picture + hard sounds
+//   2 Just Listen: normal sounds only            3 Listen Closely: very hard sounds only
+//   4 Just Look: picture only                    5 OG: nothing                    6 Custom: your own settings
 void ApplyHintPreset (int p)
 {
     hintPreset = p;
-    secretVisual = (p != 2);        // Obvious and Normal: picture hint on; Subtle: sound only
-    ApplyAudioPreset (p);
+    audioWhen = 0; srVol = 1; srFreq = 1; srReach = 0;
+    switch (p)
+    {
+        case 0: secretVisual = true;  audioOn = true;  audioWhen = 0; break;
+        case 1: secretVisual = true;  audioOn = true;  audioWhen = 1; break;
+        case 2: secretVisual = false; audioOn = true;  audioWhen = 0; break;
+        case 3: secretVisual = false; audioOn = true;  audioWhen = 2; break;
+        case 4: secretVisual = true;  audioOn = false; break;
+        case 5: secretVisual = false; audioOn = false; break;
+        default:                        // Custom: the settings made in Customise Hints
+            hintPreset = 6;
+            secretVisual = cVisual; audioOn = cOn; audioWhen = cWhen;
+            srVol = cVol; srFreq = cFreq; srReach = cReach;
+            break;
+    }
 }
 
-void ApplyHintFromOldAudio (int oldAudio)      // old config files: 0 off, 1 obvious, 2 subtle
+void CustomFromActive (void)
 {
-    hintPreset = 3;
+    cVisual = secretVisual; cOn = audioOn; cWhen = audioWhen;
+    cVol = srVol; cFreq = srFreq; cReach = srReach;
+    customInit = true;
+}
+
+void ApplyHintFromOldAudio (int oldAudio)      // config files before the hint presets: 0 off, 1 obvious, 2 subtle
+{
     if (oldAudio == 0)
     {
         audioOn = false;

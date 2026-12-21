@@ -1047,7 +1047,10 @@ extern  int             hintVolume;         // 0..128
 
 // secret wall hints and the self-revealing map (wl_automap.cpp)
 extern  bool            secretVisual;       // More Options: faint warmer / cooler tint on secret walls
-extern  int             hintPreset;         // 0 Obvious, 1 Normal, 2 Subtle, 3 Custom
+extern  int             hintPreset;         // 0..5 presets, 6 Custom
+extern  bool            cVisual, cOn, customInit;
+extern  int             cWhen, cVol, cFreq, cReach;
+void CustomFromActive (void);
 extern  bool            audioOn;            // audio hint on / off
 extern  int             audioWhen;          // 0 Same Room, 1 Vague, 2 Very Vague
 extern  int             srVol, srFreq, srReach;   // Same Room settings
