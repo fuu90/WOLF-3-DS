@@ -2122,7 +2122,7 @@ static void
 RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
 {
     const int boxX = SM_X - 8, boxW = SM_W;
-    const int swX = boxX + boxW - 70;               // touching the switch end of a row flips it
+    const int swX = boxX + boxW - 50;               // the switch end of a row: touching it flips the setting
     int cur = 0, exit = 0, lastHit = -1, lastMx = 0;
     int cur0 = 0; (void) cur0;
     ControlInfo ci;
@@ -2158,7 +2158,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
             }
             lastHit = hit;
             lastMx = mx;
-            if (hit >= 0 && hit != cur)
+            if (hit >= 0 && hit != cur)         // touching a row selects it
             {
                 cur = hit;
                 redraw = true;
@@ -2166,8 +2166,10 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
         }
         else if (touchWas && lastHit >= 0 && lastMx >= swX)
         {
+            cur = lastHit;                      // touching the switch itself flips it
             TogSet (rows[lastHit], !TogGet (rows[lastHit]));
             redraw = true;
+            lastHit = -1;
         }
         touchWas = touching;
 
@@ -4867,6 +4869,10 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
     exit = 0;
     lastBlinkTime = GetTimeCount ();
     IN_ClearKeysDown ();
+    int tHit = -1;                  // the row the finger is on
+    bool tWas = false;              // the finger was down on the last round
+    hidScanInput ();
+    tWas = (hidKeysHeld () & KEY_TOUCH) != 0;       // a finger that is already down (from the screen before) chooses nothing
 
 
     do
@@ -5016,8 +5022,10 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
         //
         if (menuStereo && !menuBottomPreview && !menuViewOnTop)
         {
+            // touch: the row under the finger lights up; lifting the finger chooses it (the same on every screen)
             hidScanInput ();
-            if (hidKeysHeld () & KEY_TOUCH)
+            const bool tNow = (hidKeysHeld () & KEY_TOUCH) != 0;
+            if (tNow)
             {
                 touchPosition tp;
                 hidTouchRead (&tp);
@@ -5029,13 +5037,19 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
                     if (my >= ry && my < ry + 13)
                         hit = i;
                 }
-                if (hit >= 0 && hit != which && (items + hit)->active)
+                if (hit >= 0 && !(items + hit)->active)
+                    hit = -1;
+                tHit = hit;
+                if (hit >= 0 && hit != which)
                 {
                     EraseGun (item_i, items, x, y, which);
                     which = hit;
                     DrawGun (item_i, items, x, &y, which, basey, routine);
                 }
             }
+            else if (tWas && tHit >= 0 && tHit == which)
+                exit = 1;
+            tWas = tNow;
         }
 
         if (ci.button0 || Keyboard[sc_Space] || Keyboard[sc_Enter])
