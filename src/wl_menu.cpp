@@ -1129,13 +1129,13 @@ static void RunCustomHints (void) __attribute__((unused));
 
 static const char *const presetDesc[8] = {
     "You see it and you hear it.\nBarely a challenge.",
-    "The picture is clear. In the room, a\nping points the way. It repeats.",
+    "Picture on. In the room a ping\nshows the way. It repeats.",
     "No picture. A faint sound from\nall around, with no direction.",
-    "No picture. A very faint ping, no\ndirection. It repeats, rarely.",
-    "The picture is your only clue.\nIt is silent.",
+    "No picture. Very faint ping,\nno direction. Repeats rarely.",
+    "Picture only.\nNo sounds.",
     "No picture. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
-    "Picture on. In the general area, one\nvery faint ping comes late. Only ONE!"
+    "Picture on. In the area, ONE\nvery faint ping comes late."
 };
 #define HP_BY   76
 #define HP_H    (13 * 5 + 15)
@@ -1150,7 +1150,7 @@ static CP_itemtype HPMenu[5] = {                // Custom is kept in the code bu
 
 static void HPRoutine (int w)
 {
-    static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, C_HARDPIC, FACE1BPIC, GOTGATLINGPIC, FACE1APIC, FACE2APIC };
+    static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, C_NORMALPIC, C_NORMALPIC, C_HARDPIC, C_NORMALPIC, C_NORMALPIC };     // only the faces of the difficulty screen
     if (w >= 0 && w < 5)
         w = presetOrder[w];                 // row -> preset
     VWB_Bar ((NM_X) + 178, HP_BY - 6, 40, HP_H - 8, BKGDCOLOR);        // face (same spot as the difficulty face)
