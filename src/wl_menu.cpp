@@ -1704,6 +1704,17 @@ static OptRow dimRows[2] = {
     { "Dim Only After", NULL, 2, "Dim only from this hour until 9 AM\n(3DS clock). Off = always dim." }
 };
 
+// a value, right-aligned inside the dark red box of the settings menus
+static void PrintRight (const char *txt, int y)
+{
+    word w = 0, h = 0;
+    fontnumber = 0;
+    VW_MeasurePropString (txt, &w, &h);
+    PrintX = SM_X - 8 + SM_W - 10 - w;
+    PrintY = y;
+    US_Print (txt);
+}
+
 static void
 DrawOptMenu (const char *title, OptRow *rows, int n, CP_iteminfo &it, CP_itemtype *items)
 {
@@ -1746,9 +1757,7 @@ DrawOptMenu (const char *title, OptRow *rows, int n, CP_iteminfo &it, CP_itemtyp
         }
         else
             snprintf (v, sizeof (v), "%s", *rows[i].flag ? "On" : "Off");
-        PrintX = SM_X + 190;
-        PrintY = it.y + i * 13;
-        US_Print (v);
+        PrintRight (v, it.y + i * 13);
     }
 
     DrawMenuGun (&it);
@@ -2151,13 +2160,11 @@ DrawWallMenu (void)
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    static const char *const delayN[5] = { "Off", "5 Seconds", "1 Minute", "2 Minutes", "Exit Elevator" };
+    static const char *const delayN[5] = { "Off", "5 secs", "1 min", "2 mins", "Exit" };
     const char *vals[6] = { ">", ">", PresetName (), delayN[hintDelay], autoMapOn ? "On" : "Off", ">" };
     for (int i = 0; i < 6; i++)
     {
-        PrintX = SM_X + 190;
-        PrintY = WallItems.y + i * 13;
-        US_Print (vals[i]);
+        PrintRight (vals[i], WallItems.y + i * 13);
     }
 
     DrawMenuGun (&WallItems);

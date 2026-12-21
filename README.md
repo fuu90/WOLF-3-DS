@@ -26,16 +26,22 @@ Choose **Check for Updates** in the main menu. It looks for a newer release on G
 **🎮 Controls**
 - 🎛️ Pick your own buttons for Open, Fire, Strafe and Turn, with a "Return to default" button.
 - 🧭 Gyro aiming: turn the 3DS to turn in the game. X = gyro while held, Y = gyro on/off. Sensitivity from 5% to 100%.
+- 🧭 Gyro is already on when a game starts; your gyro button still switches it off and on.
 - 🕹️ C-Stick turning (New 3DS) with its own sensitivity.
 - ⭕ Circle Pad can move + turn, or move + strafe.
 - ⚡ Strafe and turn speed options.
 - 🔁 Double-tap L or R for an instant 180° turn (can be switched off).
+- 🎚️ Controls has its own list: Bindings (its own sub menu), gyro and C-Stick sensitivity, Circle Pad, strafe and turn speed, 180° turn, and "Gyro Only When Still".
 
 **🖥️ Screens**
 - 👓 Stereo 3D: the gun, status bar and pause message pop out with the 3D slider.
 - 📺 Fullscreen view puts the status bar on the touch screen. It turns red when you die, and goes black in menus. Brightness is adjustable.
+- 🔴 In the menus the touch screen shows a red background with the Wolfenstein 3-DS logo and the version number in the lower right corner.
 - 🧹 Cleaner, centred menus, a simpler Sound menu, and save slots that name themselves.
-- 🔢 Version number at the bottom right of the main menu.
+- 📂 **Game** menu: Load Game, New Game (Save Game when no game is running) and End Game on the left, the 10 save slots on the right. While a game runs, the game's name shows in yellow above the main menu, and Save Game sits in the main menu.
+- 🏆 High Scores comes after More Options, and new scores are named like save games.
+- 👆 In the first screens (intro, title) a tap on the touch screen counts as A.
+- ↩️ B goes back one menu everywhere, including the new game steps (hints, difficulty, episode).
 
 **💡 Notification LED**
 Each effect can be switched off in More Options.
@@ -52,14 +58,25 @@ Each effect can be switched off in More Options.
 
 **🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
 - Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
-- Hint Preset: Obvious, Normal or Subtle (or Custom). When you start a new game you pick one; you can change it anytime in More Options. Pressing it while it says Custom asks first, because the custom settings are deleted.
-- Customise Hints: Visual Difference (secret walls use an alternative picture; many are hand made, the rest are the normal picture with a shifted hue; press SELECT on this row to preview all wall pictures and their alt). Audio Hint On/Off. Audio Plays When: Same Room (a ping from the direction of the secret wall while it is in your room; Volume, How Often and Reach are adjustable) , Vague (a secret within about 7x7 tiles; first ping after a random 1 to 4 seconds, then every 4 seconds) or Very Vague (a much larger area; first ping after a random 4 to 8 seconds, then every 7 seconds). Changing any of these sets the preset to Custom.
+- Hint presets, from easiest to hardest. You pick one when you start a new game, and you can change it anytime in More Options. Each has a face and a short description.
+  - **I'm a Dumbass:** picture hint + a ping from the direction of the secret while it is in your room.
+  - **Obvious:** picture hint + a ping from the direction of a secret within about 15x15 tiles (Vague Surroundings).
+  - **Just Listen:** no picture, a faint sound from all around with no direction (Very Vague Surroundings, about 31x31 tiles).
+  - **Listen Closely:** no picture, a very faint sound, rarely, with no direction.
+  - **Just Look:** picture hint only, silent.
+  - **OG:** no picture, no sounds.
+- The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue).
+- Harder presets (everything except I'm a Dumbass and Obvious) stay silent until you have entered the secret's room.
+- **Desperate Search** (More Options): when the sound hints wake up. Off, 5 secs (default), 1 min or 2 mins after you first enter the secret's room, or Exit once you get close to the level's exit elevator. It only affects sounds; the picture hint is always on when the preset has it.
+- A custom hint mix (Picture Hint on/off + one sound type) is in the code but hidden from the menus.
 
 <p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>
 
 <p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Original secret wall on the left, hand made alternative on the right"><br><em>Left: the normal wall. Right: its hand made alternative, used on the secret wall.</em></p>
 
-**⚙️ More Options** has sub menus for LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock) and Other Toggles (double-tap 180, gyro only when still).
+**⚙️ More Options** has LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock), Hint Preset, Desperate Search, Touch Screen Map and Change View. Each row shows a short description of what it does.
+
+The LED flash for "all found" (100%) is long, a short pause, then long again.
 
 ## 🎮 Default controls
 
