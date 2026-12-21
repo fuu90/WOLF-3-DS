@@ -1852,7 +1852,7 @@ static void DrawCust (void)
     dl[1] = sd[CustSound ()];
     SetDescs (dl, 2, SM_X - 8, box + 2 * 13 + 10, SM_W);
 
-    static const char *const soundN[4] = { "Off", "Same Room", "Vague Surroundings", "Very Vague Surroundings" };
+    static const char *const soundN[4] = { "Off", "Same Room", "Wide Radius", "Very Wide Radius" };
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     PrintX = SM_X + 170;
     PrintY = CustItems.y;

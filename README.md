@@ -60,8 +60,8 @@ Each effect can be switched off in More Options.
 - Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
 - Hint presets, from easiest to hardest. You pick one when you start a new game, and you can change it anytime in More Options. Each has a face and a short description.
   - **I'm a Dumbass:** picture hint + a ping from the direction of the secret while it is in your room.
-  - **Obvious:** picture hint + a ping from the direction of a secret within about 15x15 tiles (Vague Surroundings).
-  - **Just Listen:** no picture, a faint sound from all around with no direction (Very Vague Surroundings, about 31x31 tiles).
+  - **Obvious:** picture hint + a ping from the direction of a secret within about 15x15 tiles (Wide Radius).
+  - **Just Listen:** no picture, a faint sound from all around with no direction (Very Wide Radius, about 31x31 tiles).
   - **Listen Closely:** no picture, a very faint sound, rarely, with no direction.
   - **Look Closely, Listen Later** (the default): picture hint, plus a very faint sound with no direction that only starts at least a minute after you enter the secret's room.
   - **Just Look:** picture hint only, silent.
