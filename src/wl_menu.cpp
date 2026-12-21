@@ -1329,7 +1329,8 @@ static CP_itemtype MapChoiceMenu[2] = {
 static void DrawMapChoiceScreen (void)
 {
     ClearMScreen ();
-    DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, 60);
+    DrawBottomMapPreview ();                // the preview of the map is on the touch screen
+    DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, 41);
 
     fontnumber = 0;
     SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
@@ -1337,51 +1338,18 @@ static void DrawMapChoiceScreen (void)
     PrintY = HP_BY - 32;
     US_Print ("Do you want a map?");
 
-    DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, 60, BKGDCOLOR);
+    DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, 41, BKGDCOLOR);
     MapChoiceItems.x = NM_X;
     MapChoiceItems.y = HP_BY;
     DrawMenu (&MapChoiceItems, MapChoiceMenu);
 
-    // a small picture of what the touch screen map looks like
-    static const char *const pic[9] =
-    {
-        "##############",
-        "#....#.......#",
-        "#....D.....g.#",
-        "#....#..f....#",
-        "###D###..#####",
-        "#....#..#....#",
-        "#.p..D..D..a.#",
-        "#....#..#....#",
-        "##############"
-    };
-    const int wallC = NearPal (40, 46, 78), floorC = NearPal (58, 66, 104), doorC = NearPal (200, 148, 70);
-    const int goldC = NearPal (255, 215, 0), foodC = NearPal (110, 240, 130), ammoC = NearPal (255, 225, 70), plC = NearPal (255, 255, 255);
-    const int px = (NM_X) + 128, py = HP_BY - 4;
-    for (int y = 0; y < 9; y++)
-        for (int x = 0; x < 14; x++)
-        {
-            int c = floorC;
-            switch (pic[y][x])
-            {
-                case '#': c = wallC; break;
-                case 'D': c = doorC; break;
-                case 'g': c = goldC; break;
-                case 'f': c = foodC; break;
-                case 'a': c = ammoC; break;
-                case 'p': c = plC; break;
-                default: break;
-            }
-            VWB_Bar (px + x * 6, py + y * 6, 6, 6, c);
-        }
-
-    DrawWindow ((NM_X) - 5, HP_BY - 10 + 60 + 3, NM_W, 46, BKGDCOLOR);
+    DrawWindow ((NM_X) - 5, HP_BY - 10 + 41 + 3, NM_W, 46, BKGDCOLOR);
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     WindowX = (NM_X);
     WindowW = NM_W - 12;
     PrintX = (NM_X);
-    PrintY = HP_BY - 10 + 60 + 8;
+    PrintY = HP_BY - 10 + 41 + 8;
     US_Print ("The original game has no map.\nPlaying without one is a valid\nway to test your memory and\nnavigation skills.");
 
     {
@@ -1393,7 +1361,7 @@ static void DrawMapChoiceScreen (void)
         SETFONTCOLOR (faint, BORDCOLOR);
         WindowX = 0;
         WindowW = screenWidth;
-        PrintY = HP_BY - 10 + 60 + 3 + 46 + 5;
+        PrintY = HP_BY - 10 + 41 + 3 + 46 + 5;
         US_CPrint ("You can change this anytime in Hints and Map.");
     }
 

@@ -35,6 +35,14 @@ static byte     pingZone[MAPSIZE][MAPSIZE]; // the same, kept for the map while 
 static unsigned pingZoneUntil = 0;          // time when the ping highlight on the map ends (0 = none)
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
+static bool ZoneOn (void)                   // the ping highlight flashes 3 times: on, off, on, off, on, off (0.6 s each)
+{
+    if (!pingZoneUntil)
+        return false;
+    const int t = (int) (SDL_GetTicks () - (pingZoneUntil - 3600));
+    const int phase = t / 600;
+    return t >= 0 && phase < 6 && !(phase & 1);
+}
 static unsigned lastHintTime = 0;
 int hintDelay = 0;                              // "Desperate Search" (sound): 0 off, 1 after 5 s, 2 after 1 min, 3 after 2 min (counted from entering the secret's room), 4 once the exit elevator has been reached
 static bool endReached = false;
@@ -412,7 +420,7 @@ static void SecretAudio (void)
         if (hintPreset == 7)        // default preset: show on the map every tile the secret could be near
         {
             memcpy (pingZone, scanZone, sizeof (pingZone));
-            pingZoneUntil = now + 8000;
+            pingZoneUntil = now + 3600;
             if (!pingZoneUntil) pingZoneUntil = 1;
             mapVersion++;
         }
@@ -544,6 +552,15 @@ void AutoMapFrame (void)
     {
         pingZoneUntil = 0;          // the ping highlight is over
         mapVersion++;
+    }
+    {
+        static bool zoneWasOn = false;
+        const bool on = ZoneOn ();
+        if (on != zoneWasOn)
+        {
+            zoneWasOn = on;
+            mapVersion++;           // a flash starts or ends: draw the map again
+        }
     }
     secretHitsShown = secretHitsNow;
     secretHitsNow = 0;
@@ -683,7 +700,7 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
     const int oct = ((player->angle + 22) / 45) & 7;
     unsigned sig = mapVersion * 2654435761u;
     sig += (unsigned) (player->tilex * MAPSIZE + player->tiley) * 40503u;
-    sig += (unsigned) oct * 7919u + (unsigned) TouchDimNow () * 131u + (pingZoneUntil ? 977u : 0u) + 1u;
+    sig += (unsigned) oct * 7919u + (unsigned) TouchDimNow () * 131u + (ZoneOn () ? 977u : 0u) + 1u;
     if (!force && sig == lastSig)
         return;                                 // nothing new to show
     lastSig = sig;
@@ -692,6 +709,7 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
     if (top < 0) top = 0;
     if (top > MAPSIZE - 48) top = MAPSIZE - 48;
 
+    const bool zoneOn = ZoneOn ();
     // floor, walls, doors
     for (int ty = 0; ty < 48; ty++)
         for (int tx = 0; tx < MAPSIZE; tx++)
@@ -708,7 +726,7 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
                 else
                     c = M_WALL;
             }
-            if (pingZoneUntil && pingZone[tx][my] && (c == M_FLOOR || c == M_BLACK) && !tilemap[tx][my])
+            if (zoneOn && pingZone[tx][my] && (c == M_FLOOR || c == M_BLACK) && !tilemap[tx][my])
                 c = M_ZONE;                 // ping: tiles the secret could be near
             FillCell (tx * 5, ty * 5, c);
 

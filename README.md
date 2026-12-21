@@ -58,7 +58,7 @@ Each effect can be switched off in More Options. When something reaches 100% the
 | Treasure / all treasure | ⚪ White pulse / double flash |
 
 **🗺️ Touch Screen Map**
-- A self-revealing map on the touch screen (you choose it on a "Do you want a map?" screen with a small preview after the hints when you start a new game; in a game, switch it in Hints and Map. The original game has no map, and playing without one is a valid way to test your memory and navigation). It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
+- A self-revealing map on the touch screen (you choose it on a "Do you want a map?" screen with a small preview of the map on the touch screen after the hints when you start a new game; in a game, switch it in Hints and Map. The original game has no map, and playing without one is a valid way to test your memory and navigation). It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
 
 **🕵️ Secret hints**
 You pick a hint preset right after the difficulty when you start a new game (B goes back). During a game you can change it with the yellow **Hints and Map** entry of the main menu. Each preset has a face from the difficulty screen and a short description.
@@ -71,7 +71,7 @@ You pick a hint preset right after the difficulty when you start a new game (B g
 More about the hints:
 - The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue). When a secret wall starts to slide it switches between the alternative picture and the real one a few times, then stays on the real picture.
 - Pings get quieter with distance: full volume in your room, 60% one room away, 30% two rooms away. A secret very far away inside a huge room counts as one or two rooms further.
-- In the default preset every ping also lights up, on the Touch Screen Map, all the tiles the secret could be near (up to 2 rooms away) for a few seconds.
+- In the default preset every ping also lights up, on the Touch Screen Map, all the tiles the secret could be near (up to 2 rooms away) by flashing 3 times.
 - Every sound hint stays silent until you have entered the secret's room. A ping only comes from a secret that is at most 2 rooms away (rooms are closed by doors), never from one that is only close through walls.
 - A custom hint mix and a "Desperate Search" delay exist in the code but are hidden from the menus.
 

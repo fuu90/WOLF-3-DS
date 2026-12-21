@@ -1099,6 +1099,7 @@ extern  bool            menuBottomPreview;
 extern  bool            gyroStartOn;
 void GyroGameStart (void);
 void DrawBottomLogo (void);
+void DrawBottomMapPreview (void);
 void ClearBottomScreen (void);
 void    DrawBottomBar (void);              // fullscreen view: status bar on the touch screen
 
