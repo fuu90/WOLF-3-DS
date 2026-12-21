@@ -1287,3 +1287,73 @@ SD_MusicPlaying(void)
 
     return(result);
 }
+
+///////////////////////////////////////////////////////////////////////////
+//
+//      SD_PlayHintTone() - the secret wall hint: a short bell-like two note ping made
+//      here (so it does not depend on which digitised sounds the game has),
+//      panned like the game's own positioned sounds. volume is 0..128.
+//
+///////////////////////////////////////////////////////////////////////////
+void SD_PlayHintTone(int leftpos, int rightpos, int volume)
+{
+    static Mix_Chunk *tone = NULL;
+
+    if (!DigiMode)
+        return;
+
+    if (!tone)
+    {
+        const int rate = param_samplerate;
+        const int total = rate * 30 / 100;              // 0.30 seconds
+        byte *wavebuffer = (byte *) malloc(sizeof(headchunk) + sizeof(wavechunk) + total * 2);
+        if (wavebuffer == NULL)
+            return;
+
+        headchunk head = {{'R','I','F','F'}, 0, {'W','A','V','E'},
+            {'f','m','t',' '}, 0x10, 0x0001, 1, (longword) rate, (longword) (rate*2), 2, 16};
+        wavechunk dhead = {{'d', 'a', 't', 'a'}, (longword) (total*2)};
+        head.filelenminus8 = sizeof(head) + total*2;
+        memcpy(wavebuffer, &head, sizeof(head));
+        memcpy(wavebuffer+sizeof(head), &dhead, sizeof(dhead));
+
+        Sint16 *s = (Sint16 *)(void *) (wavebuffer + sizeof(headchunk) + sizeof(wavechunk));
+        for (int i = 0; i < total; i++)
+        {
+            const float t = (float) i / (float) rate;
+            // note 1 (high), then note 2 (higher) after 0.13 seconds; each one fades out quickly
+            float v = 0.0f;
+            v += sinf(6.2831853f * 1175.0f * t) * expf(-t * 16.0f);
+            v += 0.35f * sinf(6.2831853f * 2350.0f * t) * expf(-t * 24.0f);
+            if (t >= 0.13f)
+            {
+                const float u = t - 0.13f;
+                v += 0.9f * sinf(6.2831853f * 1568.0f * u) * expf(-u * 16.0f);
+                v += 0.3f * sinf(6.2831853f * 3136.0f * u) * expf(-u * 24.0f);
+            }
+            float attack = t < 0.004f ? t / 0.004f : 1.0f;
+            int iv = (int) (v * attack * 22000.0f);
+            if (iv > 32767) iv = 32767;
+            if (iv < -32768) iv = -32768;
+            s[i] = (Sint16) iv;
+        }
+
+        tone = Mix_LoadWAV_RW(SDL_RWFromMem(wavebuffer, sizeof(headchunk) + sizeof(wavechunk) + total * 2), 1);
+        free(wavebuffer);
+        if (!tone)
+            return;
+    }
+
+    int channel = Mix_GroupAvailable(1);
+    if (channel == -1) channel = Mix_GroupOldest(1);
+    if (channel == -1)
+        return;
+
+    if (leftpos < 0) leftpos = 0;
+    if (leftpos > 15) leftpos = 15;
+    if (rightpos < 0) rightpos = 0;
+    if (rightpos > 15) rightpos = 15;
+    Mix_SetPanning(channel, ((15 - leftpos) << 4) + 15, ((15 - rightpos) << 4) + 15);
+    Mix_Volume(channel, volume);
+    Mix_PlayChannel(channel, tone, 0);
+}

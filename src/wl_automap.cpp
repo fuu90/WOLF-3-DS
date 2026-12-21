@@ -157,12 +157,14 @@ byte HintPixel (byte col, int, int, int)
 ////////////////////////////////////////////////////////////////////
 
 static byte roomSeen[MAPSIZE][MAPSIZE];
+extern int leftchannel, rightchannel;
+void SetSoundLoc (fixed gx, fixed gy);
 
 static void SecretAudio (void)
 {
     if (playstate != ex_stillplaying || gamestate.health <= 0)
         return;
-    if (DigiMode == sds_Off || DigiMap[DONOTHINGSND] == -1)
+    if (DigiMode == sds_Off)
         return;
 
     const bool obvious = secretAudio == 1;
@@ -232,9 +234,9 @@ static void SecretAudio (void)
 
     lastHintTime = now;
     hinted[bestX][bestY]++;
-    faintDigi = true;
-    PlaySoundLocTile (DONOTHINGSND, bestX, bestY);
-    faintDigi = false;
+    // the ping comes from the direction of the wall (left / right volume like the game's own sounds)
+    SetSoundLoc (((fixed) bestX << TILESHIFT) + (TILEGLOBAL / 2), ((fixed) bestY << TILESHIFT) + (TILEGLOBAL / 2));
+    SD_PlayHintTone (leftchannel, rightchannel, hintVolume);
 }
 
 ////////////////////////////////////////////////////////////////////

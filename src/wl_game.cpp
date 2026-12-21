@@ -1176,27 +1176,54 @@ void DrawBottomBar (void)
             const int d = dr * dr + dg * dg + db * db;
             if (d < bestD) { bestD = d; hintIdx = i; }
         }
-        SDL_Surface *hs = curSurface;
-        const int hp = curPitch;
-        curSurface = botSurf;
-        curPitch = botSurf->pitch;
-        const int hf = fontnumber;
-        const byte hfc = fontcolor, hbc = backcolor;
-        const word hx = PrintX, hy = PrintY;
-        fontnumber = 0;
-        SETFONTCOLOR (hintIdx, bg);
-        word tw = 0, th = 0;
-        VW_MeasurePropString ("Touch for map", &tw, &th);
-        PrintX = (240 - tw) / 2;
-        PrintY = 240 - th - 4;
-        VWB_DrawPropString ("Touch for map");
-        fontnumber = hf;
-        fontcolor = hfc;
-        backcolor = hbc;
-        PrintX = hx;
-        PrintY = hy;
-        curSurface = hs;
-        curPitch = hp;
+        // the text is made into a small stencil once, then always stamped at the same spot
+        static bool stencilReady = false;
+        static byte stencil[16][128];
+        static int stW = 0, stH = 0;
+        if (!stencilReady)
+        {
+            SDL_Surface *ts = SDL_CreateRGBSurface (SDL_SWSURFACE, 128, 16, 8, 0, 0, 0, 0);
+            if (ts)
+            {
+                memset (ts->pixels, 0, ts->pitch * 16);
+                SDL_Surface *hs = curSurface;
+                const int hp = curPitch;
+                curSurface = ts;
+                curPitch = ts->pitch;
+                const int hf = fontnumber;
+                const byte hfc = fontcolor, hbc = backcolor;
+                const word hx = PrintX, hy = PrintY;
+                fontnumber = 0;
+                SETFONTCOLOR (1, 0);
+                PrintX = 0;
+                PrintY = 0;
+                VWB_DrawPropString ("Touch for map");
+                fontnumber = hf;
+                fontcolor = hfc;
+                backcolor = hbc;
+                PrintX = hx;
+                PrintY = hy;
+                curSurface = hs;
+                curPitch = hp;
+                for (int yy = 0; yy < 16; yy++)
+                    for (int xx = 0; xx < 128; xx++)
+                    {
+                        stencil[yy][xx] = ((const byte *) ts->pixels)[yy * ts->pitch + xx] != 0;
+                        if (stencil[yy][xx])
+                        {
+                            if (xx + 1 > stW) stW = xx + 1;
+                            if (yy + 1 > stH) stH = yy + 1;
+                        }
+                    }
+                SDL_FreeSurface (ts);
+            }
+            stencilReady = true;
+        }
+        const int sx0 = (240 - stW) / 2, sy0 = 240 - stH - 6;
+        for (int yy = 0; yy < stH; yy++)
+            for (int xx = 0; xx < stW; xx++)
+                if (stencil[yy][xx])
+                    dst[(sy0 + yy) * dp + sx0 + xx] = (byte) hintIdx;
     }
 
     // every teal colour on the touch screen becomes the same blue as the rest of the bar
