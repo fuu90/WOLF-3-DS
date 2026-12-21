@@ -55,6 +55,8 @@ Each effect can be switched off in More Options.
 - Secret Hint: Visual: secret walls have a slightly different hue. In More Options, press SELECT on this option to preview all wall pictures and their alt.
 - Secret Hint: Audio: a very faint tick when you look at a secret wall nearby.
 
+<p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>
+
 **⚙️ More Options** also has Auto Wallpress, Touch Screen Brightness and "Gyro Only When Still".
 
 ## 🎮 Default controls
