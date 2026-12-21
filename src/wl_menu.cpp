@@ -65,7 +65,7 @@ CP_itemtype MainMenu[] = {
 #else
 
     {1, STR_BD, 0},
-    {1, "Hints", CP_Hints},
+    {1, "Hints and Map", CP_Hints},
     {1, STR_NG, CP_NewGame},
     {1, "Game", CP_GameMenu},
     {1, STR_SD, CP_Sound},
@@ -248,7 +248,6 @@ CP_itemtype CusMenu[] = {
 CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
-    {1, "Touch Screen Map", 0},
     {1, "Change View", 0}
 };
 
@@ -1153,23 +1152,26 @@ static const char *const presetDesc[8] = {
     "Picture on. In the area, ONE\nvery faint ping comes late."
 };
 #define HP_BY   76
-#define HP_H    (13 * 5 + 15)
+static int hpRows = 5;                      // 5 presets; 6 in a game (the sixth row is the Touch Screen Map switch)
+#define HP_H    (13 * hpRows + 15)
 static CP_iteminfo HPItems = { NM_X, HP_BY, 5, 0, 24 };
-static CP_itemtype HPMenu[5] = {                // Custom is kept in the code but hidden from the list
+static CP_itemtype HPMenu[6] = {                // Custom is kept in the code but hidden from the list
     {1, "I'm a Moron", 0},
     {1, "Look Closely, Listen Later", 0},
     {1, "Just Listen", 0},
     {1, "Just Look", 0},
-    {1, "OG", 0}
+    {1, "OG", 0},
+    {1, "Touch Screen Map", 0}
 };
 
 static void HPRoutine (int w)
 {
+    const bool mapRow = (hpRows == 6 && w == 5);
     static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, C_NORMALPIC, C_NORMALPIC, C_HARDPIC, C_NORMALPIC, C_NORMALPIC };     // only the faces of the difficulty screen
     if (w >= 0 && w < 5)
         w = presetOrder[w];                 // row -> preset
     VWB_Bar ((NM_X) + 178, HP_BY - 6, 40, HP_H - 8, BKGDCOLOR);        // face (same spot as the difficulty face)
-    if (w >= 0 && w < 8)
+    if (!mapRow && w >= 0 && w < 8)
     {
         CA_CacheGrChunk (faces[w]);
         VWB_DrawPic ((NM_X) + 185, HP_BY - 3, faces[w]);
@@ -1181,7 +1183,10 @@ static void HPRoutine (int w)
     WindowW = NM_W - 12;
     PrintX = (NM_X);
     PrintY = HP_BY - 10 + HP_H + 9;
-    US_Print (presetDesc[w >= 0 && w < 8 ? w : 0]);
+    if (mapRow)
+        US_Print ("A map of the level on the\ntouch screen. Press A to switch.");
+    else
+        US_Print (presetDesc[w >= 0 && w < 8 ? w : 0]);
     VW_UpdateScreen ();
 }
 
@@ -1199,9 +1204,16 @@ static void DrawHPScreen (void)
     DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, HP_H, BKGDCOLOR);
     HPItems.x = NM_X;
     HPItems.y = HP_BY;
+    HPItems.amount = hpRows;
     DrawMenu (&HPItems, HPMenu);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    if (hpRows == 6)                        // the map switch
+    {
+        PrintX = (NM_X) + NM_W - 38;
+        PrintY = HP_BY + 5 * 13;
+        US_Print (autoMapOn ? "On" : "Off");
+    }
     for (int i = 0; i < 5; i++)             // a star marks the preset that is on now
         if (presetOrder[i] == hintPreset)
         {
@@ -1229,7 +1241,7 @@ static void DrawHPScreen (void)
         WindowX = 0;
         WindowW = screenWidth;
         PrintY = HP_BY - 10 + HP_H + 4 + 34 + 6;
-        US_CPrint ("You can change these anytime in the Hints menu.");
+        US_CPrint ("You can change these anytime in Hints and Map.");
     }
 
     DrawMenuGun (&HPItems);
@@ -1241,6 +1253,7 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
 {
     int which;
 
+    HPItems.amount = hpRows;
     HPItems.curpos = 1;                                   // the default row
     for (int i = 0; i < 5; i++)
         if (presetOrder[i] == hintPreset)
@@ -1256,6 +1269,13 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
     do
     {
         which = HandleMenu (&HPItems, HPMenu, HPRoutine);
+        if (which == 5 && hpRows == 6)          // Touch Screen Map: a simple switch
+        {
+            autoMapOn = !autoMapOn;
+            WaitPadRelease ();
+            DrawHPScreen ();
+            continue;
+        }
         if (which >= 0 && which < 5)
         {
             ApplyHintPreset (presetOrder[which]);
@@ -1283,7 +1303,119 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
 static bool
 NewGameHintsMenu (void)
 {
+    hpRows = 5;
     return RunHintPresetMenu ();
+}
+
+// new game: "Do you want a map?" with a small preview of the touch screen map
+static int NearPal (int r, int g, int b)
+{
+    int best = 0, bestD = 1 << 30;
+    for (int i = 0; i < 256; i++)
+    {
+        const int dr = r - gamepal[i].r, dg = g - gamepal[i].g, db = b - gamepal[i].b;
+        const int d = dr * dr + dg * dg + db * db;
+        if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+}
+
+static CP_iteminfo MapChoiceItems = { NM_X, HP_BY, 2, 0, 24 };
+static CP_itemtype MapChoiceMenu[2] = {
+    {1, "Use the Map", 0},
+    {1, "No Map (Original)", 0}
+};
+
+static void DrawMapChoiceScreen (void)
+{
+    ClearMScreen ();
+    DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, 60);
+
+    fontnumber = 0;
+    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
+    PrintX = (NM_X) + 4;
+    PrintY = HP_BY - 32;
+    US_Print ("Do you want a map?");
+
+    DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, 60, BKGDCOLOR);
+    MapChoiceItems.x = NM_X;
+    MapChoiceItems.y = HP_BY;
+    DrawMenu (&MapChoiceItems, MapChoiceMenu);
+
+    // a small picture of what the touch screen map looks like
+    static const char *const pic[9] =
+    {
+        "##############",
+        "#....#.......#",
+        "#....D.....g.#",
+        "#....#..f....#",
+        "###D###..#####",
+        "#....#..#....#",
+        "#.p..D..D..a.#",
+        "#....#..#....#",
+        "##############"
+    };
+    const int wallC = NearPal (40, 46, 78), floorC = NearPal (58, 66, 104), doorC = NearPal (200, 148, 70);
+    const int goldC = NearPal (255, 215, 0), foodC = NearPal (110, 240, 130), ammoC = NearPal (255, 225, 70), plC = NearPal (255, 255, 255);
+    const int px = (NM_X) + 128, py = HP_BY - 4;
+    for (int y = 0; y < 9; y++)
+        for (int x = 0; x < 14; x++)
+        {
+            int c = floorC;
+            switch (pic[y][x])
+            {
+                case '#': c = wallC; break;
+                case 'D': c = doorC; break;
+                case 'g': c = goldC; break;
+                case 'f': c = foodC; break;
+                case 'a': c = ammoC; break;
+                case 'p': c = plC; break;
+                default: break;
+            }
+            VWB_Bar (px + x * 6, py + y * 6, 6, 6, c);
+        }
+
+    DrawWindow ((NM_X) - 5, HP_BY - 10 + 60 + 3, NM_W, 46, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    WindowX = (NM_X);
+    WindowW = NM_W - 12;
+    PrintX = (NM_X);
+    PrintY = HP_BY - 10 + 60 + 8;
+    US_Print ("The original game has no map.\nPlaying without one is a valid\nway to test your memory and\nnavigation skills.");
+
+    {
+        static int faint = -1;
+        if (faint < 0)
+            faint = NearPal ((gamepal[TEXTCOLOR].r * 3 + gamepal[BORDCOLOR].r * 7) / 10,
+                             (gamepal[TEXTCOLOR].g * 3 + gamepal[BORDCOLOR].g * 7) / 10,
+                             (gamepal[TEXTCOLOR].b * 3 + gamepal[BORDCOLOR].b * 7) / 10);
+        SETFONTCOLOR (faint, BORDCOLOR);
+        WindowX = 0;
+        WindowW = screenWidth;
+        PrintY = HP_BY - 10 + 60 + 3 + 46 + 5;
+        US_CPrint ("You can change this anytime in Hints and Map.");
+    }
+
+    DrawMenuGun (&MapChoiceItems);
+    VW_UpdateScreen ();
+}
+
+static void MapChoiceRoutine (int) {}
+
+static bool
+NewGameMapMenu (void)               // true = chosen, false = backed out with B
+{
+    MapChoiceItems.curpos = autoMapOn ? 0 : 1;
+    WaitKeyUp ();
+    WaitPadRelease ();
+    DrawMapChoiceScreen ();
+    const int which = HandleMenu (&MapChoiceItems, MapChoiceMenu, MapChoiceRoutine);
+    if (which < 0)
+        return false;
+    autoMapOn = (which == 0);
+    WaitPadRelease ();
+    return true;
 }
 
 // main menu "Hints" (only while a game is running)
@@ -1291,6 +1423,7 @@ int
 CP_Hints (int)
 {
     hpFadeIn = true;
+    hpRows = 6;
     RunHintPresetMenu ();
     MenuFadeOut ();
     return 0;
@@ -1400,11 +1533,14 @@ CP_NewGame (int)
     }
 
     ShootSnd ();
+  hintspart:
     if (!NewGameHintsMenu ())               // choose the secret hints; B goes back to the difficulty
     {
         MenuFadeOut ();
         goto secondpart;
     }
+    if (!NewGameMapMenu ())                 // choose the map; B goes back to the hints
+        goto hintspart;
     activeGameName[0] = 0;
     NewGame (which, episode);
     StartGame = 1;
@@ -2161,13 +2297,7 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 2)            // Touch Screen Map
-        {
-            autoMapOn = !autoMapOn;
-            DrawWallMenu ();
-            WaitPadRelease ();
-        }
-        else if (which == 3)            // Change View (its own screen, then back here)
+        else if (which == 2)            // Change View (its own screen, then back here)
         {
             WaitPadRelease ();
             CP_ChangeView (0);
@@ -2193,7 +2323,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 4 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 3 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2205,20 +2335,19 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[4] = {
+        const char *wd[3] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
-            "Touch the bottom screen to see\nthe map of the level.",
             "Make the game screen bigger\nor smaller."
         };
-        SetDescs (wd, 4, SM_X - 8, box1 + 4 * 13 + 10, SM_W);
+        SetDescs (wd, 3, SM_X - 8, box1 + 3 * 13 + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     static const char *const delayN[5] = { "Off", "5 secs", "1 min", "2 mins", "Exit" };
     (void) delayN;
-    const char *vals[4] = { ">", ">", autoMapOn ? "On" : "Off", ">" };
-    for (int i = 0; i < 4; i++)
+    const char *vals[3] = { ">", ">", ">" };
+    for (int i = 0; i < 3; i++)
     {
         PrintRight (vals[i], WallItems.y + i * 13);
     }

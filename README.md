@@ -39,10 +39,10 @@ Choose **Check for Updates** in the main menu. It looks for a newer release on G
 - 🔴 In the menus the touch screen shows a red background with the Wolfenstein 3-DS logo and the version number in the lower right corner.
 - 🧹 Cleaner, centred menus, a simpler Sound menu, and save slots that name themselves.
 - 📂 **Game** menu: Load Game, New Game (Save Game when no game is running) and End Game on the left, the 10 save slots on the right.
-- 🎮 While a game runs, the main menu shows the game's name in yellow, then a box with this game's rows (Back to Game, Hints, Save Game), then a separate box with everything else.
+- 🎮 While a game runs, the main menu shows the game's name in yellow, then a box with this game's rows (Back to Game, Hints and Map, Save Game), then a separate box with everything else.
 - 🏆 High Scores comes after More Options, and new scores are named like save games.
 - 👆 In the first screens (intro, title) a tap on the touch screen counts as A.
-- ↩️ B goes back one menu everywhere, including the new game steps (episode, difficulty, hints).
+- ↩️ B goes back one menu everywhere, including the new game steps (episode, difficulty, hints, map).
 
 **💡 Notification LED**
 Each effect can be switched off in More Options. When something reaches 100% the flash is long, a short pause, then long again.
@@ -58,10 +58,10 @@ Each effect can be switched off in More Options. When something reaches 100% the
 | Treasure / all treasure | ⚪ White pulse / double flash |
 
 **🗺️ Touch Screen Map**
-- A self-revealing map on the touch screen (switch it on or off in More Options). It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
+- A self-revealing map on the touch screen (you choose it on a "Do you want a map?" screen with a small preview after the hints when you start a new game; in a game, switch it in Hints and Map. The original game has no map, and playing without one is a valid way to test your memory and navigation). It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
 
 **🕵️ Secret hints**
-You pick a hint preset right after the difficulty when you start a new game (B goes back). During a game you can change it with the yellow **Hints** entry of the main menu. Each preset has a face from the difficulty screen and a short description.
+You pick a hint preset right after the difficulty when you start a new game (B goes back). During a game you can change it with the yellow **Hints and Map** entry of the main menu. Each preset has a face from the difficulty screen and a short description.
 - **I'm a Moron:** picture hint, plus a ping from the direction of a secret in the general area (at most 2 rooms away, within about 15x15 tiles). It repeats, and it starts once you are in the secret's room.
 - **Look Closely, Listen Later** (the default): picture hint, plus ONE very faint ping with no direction, when you are in the general area (at most 2 rooms away, within about 31x31 tiles), after a random 10 to 20 seconds. It never repeats.
 - **Just Listen:** no picture. A very faint ping with no direction in the general area (at most 2 rooms away, within about 31x31 tiles), first after a random 6 to 9 seconds, then every 15 seconds.
@@ -79,7 +79,7 @@ More about the hints:
 
 <p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Original secret wall on the left, hand made alternative on the right"><br><em>Left: the normal wall. Right: its hand made alternative, used on the secret wall.</em></p>
 
-**⚙️ More Options** has LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock), Touch Screen Map and Change View. Each row shows a short description of what it does.
+**⚙️ More Options** has LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock) and Change View. Each row shows a short description of what it does.
 
 The LED flash for "all found" (100%) is long, a short pause, then long again.
 

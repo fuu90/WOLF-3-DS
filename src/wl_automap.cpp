@@ -623,12 +623,12 @@ enum
 static const u8 mapRgb[M_COUNT][3] =
 {
     {   0,   0,   0 },      // not seen yet
-    {  34,  38,  66 },      // floor
-    { 122, 132, 168 },      // wall
+    {  58,  66, 104 },      // floor (a little lighter, same hue as the walls)
+    {  40,  46,  78 },      // wall (a little darker, same hue as the floor)
     { 200, 148,  70 },      // door
     { 255, 215,   0 },      // gold key / gold door
     { 205, 212, 225 },      // silver key / silver door
-    {  40, 170, 170 },      // elevator
+    {   0, 225, 190 },      // elevator
     { 255, 255, 255 },      // player
     { 255,  90,  60 },      // player: the way he looks
     { 235,  45,  45 },      // dead enemy
@@ -637,20 +637,20 @@ static const u8 mapRgb[M_COUNT][3] =
     { 255, 150,  30 },      // treasure
     { 255, 140,  40 },      // weapon
     { 200,  90, 255 },      // secret that was found
-    {  90, 200, 255 },      // extra life
-    {  60, 225, 255 },      // wall that was checked
+    { 130, 150, 255 },      // extra life
+    { 255,  70, 170 },      // wall that was checked
     { 150, 100,  30 },      // ping: tiles the secret could be near
 };
 
 typedef const char *const Icon[5];
-static Icon iconDead  = { "X...X", ".X.X.", "..X..", ".X.X.", "X...X" };
-static Icon iconAmmo  = { "..X..", ".XXX.", ".XXX.", ".XXX.", ".XXX." };
-static Icon iconFood  = { "..X..", "..X..", "XXXXX", "..X..", "..X.." };
+static Icon iconDead  = { "XXXXX", "X.X.X", "XXXXX", ".XXX.", ".X.X." };
+static Icon iconAmmo  = { ".XXX.", ".XXX.", ".XXX.", ".XXX.", ".XXX." };
+static Icon iconFood  = { ".XXX.", ".XXX.", "XXXXX", ".XXX.", ".XXX." };
 static Icon iconTreas = { "..X..", ".XXX.", "XXXXX", ".XXX.", "..X.." };
-static Icon iconKey   = { ".XXX.", ".X.X.", ".XXX.", "..X..", "..XX." };
-static Icon iconGun   = { ".....", "XXXXX", "XXXXX", ".XX..", ".X..." };
-static Icon iconFound = { "..X..", ".X.X.", "X...X", ".X.X.", "..X.." };
-static Icon iconCheck = { ".....", ".X.X.", "..X..", ".X.X.", "....." };
+static Icon iconKey   = { ".XXX.", "XX.XX", ".XXX.", "..XX.", "..XXX" };
+static Icon iconGun   = { "XXXXX", "XXXXX", "XXXXX", ".XXX.", ".XX.." };
+static Icon iconFound = { "XX.XX", "XXXXX", ".XXX.", "XXXXX", "XX.XX" };
+static Icon iconCheck = { "XX.XX", ".XXX.", "..X..", ".XXX.", "XX.XX" };
 
 static u8 canvas[240][320];
 
