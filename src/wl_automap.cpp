@@ -13,7 +13,7 @@
 #pragma hdrstop
 
 bool secretVisual = true;        // Customise Hints: secret walls look different
-int  hintPreset   = 6;           // 0 I'm a Dumbass, 1 Obvious, 2 Just Listen, 3 Listen Closely, 4 Just Look, 5 OG, 6 Custom
+int  hintPreset   = 0;           // 0 I'm a Dumbass, 1 Obvious, 2 Just Listen, 3 Listen Closely, 4 Just Look, 5 OG, 6 Custom
 // the Custom settings (edited in Customise Hints; never lost when another preset is picked)
 bool cVisual = true, cOn = true;
 int  cWhen = 0, cVol = 1, cFreq = 1, cReach = 0;

@@ -1110,7 +1110,7 @@ static const char *PresetName (void)
 }
 
 // ---- the hint presets screen: the same look as the "How tough are you?" screen
-static void RunCustomHints (void);
+static void RunCustomHints (void) __attribute__((unused));
 
 static const char *const presetDesc[8] = {
     "You see it and you hear it.\nBarely a challenge.",
@@ -1123,16 +1123,15 @@ static const char *const presetDesc[8] = {
     "Hints for a secret."
 };
 #define HP_BY   76
-#define HP_H    (13 * 7 + 15)
-static CP_iteminfo HPItems = { NM_X, HP_BY, 7, 0, 24 };
-static CP_itemtype HPMenu[7] = {
+#define HP_H    (13 * 6 + 15)
+static CP_iteminfo HPItems = { NM_X, HP_BY, 6, 0, 24 };
+static CP_itemtype HPMenu[6] = {                // Custom is kept in the code but hidden from the list
     {1, "I'm a Dumbass", 0},
     {1, "Obvious", 0},
     {1, "Just Listen", 0},
     {1, "Listen Closely", 0},
     {1, "Just Look", 0},
-    {1, "OG", 0},
-    {1, "Custom", 0}
+    {1, "OG", 0}
 };
 
 static void HPRoutine (int w)
@@ -1174,7 +1173,8 @@ static void DrawHPScreen (void)
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     PrintX = (NM_X) + 140;                  // a star marks the preset that is on now
     PrintY = HP_BY + hintPreset * 13;
-    US_Print ("*");
+    if (hintPreset < 6)
+        US_Print ("*");
 
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
@@ -1190,7 +1190,7 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
 {
     int which;
 
-    HPItems.curpos = hintPreset >= 0 && hintPreset <= 6 ? hintPreset : 6;
+    HPItems.curpos = hintPreset >= 0 && hintPreset <= 5 ? hintPreset : 0;
     WaitKeyUp ();
     WaitPadRelease ();
     DrawHPScreen ();
