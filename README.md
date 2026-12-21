@@ -62,15 +62,15 @@ Each effect can be switched off in More Options. When something reaches 100% the
 
 **🕵️ Secret hints**
 You pick a hint preset right after the difficulty when you start a new game (B goes back). During a game you can change it with the yellow **Hints** entry of the main menu. Each preset has a face from the difficulty screen and a short description.
-- **I'm a Moron:** picture hint, plus a ping from the direction of a secret in the general area (about 15x15 tiles). It repeats, and it starts once you are in the secret's room.
-- **Look Closely, Listen Later** (the default): picture hint, plus ONE very faint ping with no direction, when you are in the general area (about 31x31 tiles), after a random 10 to 20 seconds. It never repeats.
-- **Just Listen:** no picture. A very faint ping with no direction in the general area (about 31x31 tiles), first after a random 6 to 9 seconds, then every 15 seconds.
+- **I'm a Moron:** picture hint, plus a ping from the direction of a secret in the general area (at most 2 rooms away, within about 15x15 tiles). It repeats, and it starts once you are in the secret's room.
+- **Look Closely, Listen Later** (the default): picture hint, plus ONE very faint ping with no direction, when you are in the general area (at most 2 rooms away, within about 31x31 tiles), after a random 10 to 20 seconds. It never repeats.
+- **Just Listen:** no picture. A very faint ping with no direction in the general area (at most 2 rooms away, within about 31x31 tiles), first after a random 6 to 9 seconds, then every 15 seconds.
 - **Just Look:** picture hint only, silent.
 - **OG:** no picture, no sounds.
 
 More about the hints:
 - The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue). When a secret wall starts to slide it switches between the alternative picture and the real one a few times, then stays on the real picture.
-- Every sound hint stays silent until you have entered the secret's room.
+- Every sound hint stays silent until you have entered the secret's room. A ping only comes from a secret that is at most 2 rooms away (rooms are closed by doors), never from one that is only close through walls.
 - A custom hint mix and a "Desperate Search" delay exist in the code but are hidden from the menus.
 
 <p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>

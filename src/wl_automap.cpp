@@ -291,6 +291,63 @@ static bool IsSecretWall (int x, int y)
     return tilemap[x][y] && !(tilemap[x][y] & BIT_DOOR) && MAPSPOT (x, y, 1) == PUSHABLETILE;
 }
 
+// The nearest secret wall that is at most 2 rooms away (rooms are closed by doors; walking through a door = one room further)
+// and inside the square of radius R around the player. Walls do not count: only places you can walk to.
+static bool FindNearbySecret (int px, int py, int R, int &bestX, int &bestY)
+{
+    static byte seenT[MAPSIZE][MAPSIZE];
+    static short qa[MAPSIZE * MAPSIZE], qb[MAPSIZE * MAPSIZE];      // x,y packed: x * 256 + y
+    memset (seenT, 0, sizeof (seenT));
+    short *cur = qa, *nxt = qb;
+    int curN = 0, nxtN = 0;
+    cur[curN++] = (short) (px * 256 + py);
+    seenT[px][py] = 1;
+    bestX = bestY = -1;
+    float bestDist = 1e9f;
+    static const int dx4[4] = { 1, -1, 0, 0 }, dy4[4] = { 0, 0, 1, -1 };
+    for (int level = 0; level <= 2; level++)
+    {
+        for (int head = 0; head < curN; head++)
+        {
+            const int x = cur[head] / 256, y = cur[head] & 255;
+            for (int k = 0; k < 4; k++)
+            {
+                const int nx = x + dx4[k], ny = y + dy4[k];
+                if (nx < 1 || ny < 1 || nx >= MAPSIZE - 1 || ny >= MAPSIZE - 1)
+                    continue;
+                if (nx < px - R || nx > px + R || ny < py - R || ny > py + R)
+                    continue;
+                if (tilemap[nx][ny])
+                {
+                    if (tilemap[nx][ny] & BIT_DOOR)
+                    {
+                        if (level < 2 && !seenT[nx][ny])        // a door leads to the next room
+                        {
+                            seenT[nx][ny] = 1;
+                            nxt[nxtN++] = (short) (nx * 256 + ny);
+                        }
+                    }
+                    else if (IsSecretWall (nx, ny) && AudioOK (nx, ny) && !(sndOnce && hinted[nx][ny]))
+                    {
+                        const float d = (float) ((nx - px) * (nx - px) + (ny - py) * (ny - py));
+                        if (d < bestDist) { bestDist = d; bestX = nx; bestY = ny; }
+                    }
+                    continue;
+                }
+                if (!seenT[nx][ny])
+                {
+                    seenT[nx][ny] = 1;
+                    if (curN < MAPSIZE * MAPSIZE - 1)
+                        cur[curN++] = (short) (nx * 256 + ny);
+                }
+            }
+        }
+        short *t = cur; cur = nxt; nxt = t;         // next room
+        curN = nxtN; nxtN = 0;
+    }
+    return bestX >= 0;
+}
+
 static void SecretAudio (void)
 {
     static bool vagueIn = false;
@@ -308,19 +365,19 @@ static void SecretAudio (void)
 
     if (audioWhen != 0)
     {
-        // VAGUE / VERY VAGUE: any secret wall inside a square around the player, no rooms.
-        // The first ping comes after a random wait, then it repeats at a steady beat.
+        // VAGUE / VERY VAGUE: a secret wall at most 2 rooms away (and inside a square around the player).
+        // The first ping comes after a random wait, then it repeats at a steady beat (or only once).
         const int R = audioWhen == 1 ? 7 : 15;
-        int bestX = -1, bestY = -1;
-        float bestDist = 1e9f;
-        for (int y = py - R; y <= py + R; y++)
-            for (int x = px - R; x <= px + R; x++)
-            {
-                if (x < 1 || y < 1 || x >= MAPSIZE - 1 || y >= MAPSIZE - 1 || !IsSecretWall (x, y) || !AudioOK (x, y) || (sndOnce && hinted[x][y]))
-                    continue;
-                const float d = (float) ((x - px) * (x - px) + (y - py) * (y - py));
-                if (d < bestDist) { bestDist = d; bestX = x; bestY = y; }
-            }
+        static unsigned lastScan = 0;
+        static int cacheX = -1, cacheY = -1;
+        if (now - lastScan >= 300)
+        {
+            lastScan = now;
+            FindNearbySecret (px, py, R, cacheX, cacheY);
+        }
+        int bestX = cacheX, bestY = cacheY;
+        if (bestX >= 0 && (!IsSecretWall (bestX, bestY) || (sndOnce && hinted[bestX][bestY])))
+            bestX = bestY = -1;
         if (bestX < 0)
         {
             vagueIn = false;
