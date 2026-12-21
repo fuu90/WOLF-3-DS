@@ -247,16 +247,9 @@ CP_itemtype CusMenu[] = {
 
 // WallPressing menu: Automatic Off/On (rows 0-1), Sound Off/On (rows 4-5)
 CP_itemtype WallMenu[] = {
-    {1, "Hit LED", 0},
-    {1, "Secret LED", 0},
-    {1, "Shooting LED", 0},
-    {1, "Health LED", 0},
-    {1, "Ammo LED", 0},
-    {1, "Treasure LED", 0},
-    {1, "L/R Double-tap 180", 0},
-    {1, "Touch Screen Brightness", 0},
-    {1, "Dim Only After", 0},
-    {1, "Gyro Only When Still", 0},
+    {1, "LED Options", 0},
+    {1, "Touch Screen Dimming", 0},
+    {1, "Other Toggles", 0},
     {1, "Secret Hint: Visual", 0},
     {1, "Secret Hint: Audio", 0},
     {1, "Touch Screen Map", 0}
@@ -1105,6 +1098,87 @@ CP_ViewScores (int)
 
 ////////////////////////////////////////////////////////////////////
 //
+// NEW GAME: choose the secret hints and the touch screen map
+//
+////////////////////////////////////////////////////////////////////
+static void WaitPadRelease (void);
+
+static CP_iteminfo HintItems = { SM_X, 70, 4, 0, 52 };
+static CP_itemtype HintMenu[] = {
+    {1, "Secret Hint: Visual", 0},
+    {1, "Secret Hint: Audio", 0},
+    {1, "Touch Screen Map", 0},
+    {1, "Continue", 0}
+};
+
+static void
+DrawHintMenu (void)
+{
+    ClearMScreen ();
+
+    const int box = 60;
+    HintItems.x = SM_X - 6;
+    HintItems.indent = 28;
+    HintItems.y = box + 3;
+    DrawWindow (SM_X - 8, box, SM_W, 4 * 13 + 6 + 28, BKGDCOLOR);
+
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = box - 14;
+    US_CPrint ("Hints and Map");
+
+    DrawMenu (&HintItems, &HintMenu[0]);
+
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    PrintX = SM_X + 190;
+    PrintY = HintItems.y;
+    US_Print (secretVisual ? "On" : "Off");
+    PrintX = SM_X + 190;
+    PrintY = HintItems.y + 13;
+    US_Print (secretAudio == 1 ? "Obvious" : (secretAudio == 2 ? "Subtle" : "Off"));
+    PrintX = SM_X + 190;
+    PrintY = HintItems.y + 26;
+    US_Print (autoMapOn ? "On" : "Off");
+
+    PrintX = SM_X + 4;
+    PrintY = HintItems.y + 4 * 13 + 4;
+    US_Print ("You can change these anytime");
+    PrintX = SM_X + 4;
+    PrintY = HintItems.y + 4 * 13 + 15;
+    US_Print ("in More Options.");
+
+    DrawMenuGun (&HintItems);
+    VW_UpdateScreen ();
+}
+
+static void
+NewGameHintsMenu (void)
+{
+    int which;
+
+    HintItems.curpos = 0;
+    DrawHintMenu ();
+    do
+    {
+        which = HandleMenu (&HintItems, &HintMenu[0], NULL);
+        if (which == 0)
+            secretVisual = !secretVisual;
+        else if (which == 1)
+            secretAudio = (secretAudio + 1) % 3;
+        else if (which == 2)
+            autoMapOn = !autoMapOn;
+        else
+            break;
+        DrawHintMenu ();
+        WaitPadRelease ();
+    }
+    while (1);
+}
+
+////////////////////////////////////////////////////////////////////
+//
 // START A NEW GAME
 //
 ////////////////////////////////////////////////////////////////////
@@ -1206,6 +1280,7 @@ CP_NewGame (int)
     }
 
     ShootSnd ();
+    NewGameHintsMenu ();                    // choose the secret hints and the touch screen map
     NewGame (which, episode);
     StartGame = 1;
     MenuFadeOut ();
@@ -1531,6 +1606,100 @@ DrawSoundMenu (void)
 ////////////////////////////////////////////////////////////////////
 static void WaitPadRelease (void);
 
+// One row of a "More Options" sub menu: On/Off (kind 0), Touch Screen Dimming percent (kind 1), Dim Only After (kind 2)
+struct OptRow { const char *label; bool *flag; int kind; };
+
+static OptRow ledRows[6] = {
+    { "Hit LED", &hitLed, 0 }, { "Secret LED", &secretLed, 0 }, { "Shooting LED", &shootLed, 0 },
+    { "Health LED", &healthLed, 0 }, { "Ammo LED", &ammoLed, 0 }, { "Treasure LED", &treasureLed, 0 }
+};
+static OptRow dimRows[2] = {
+    { "Touch Screen Dimming", NULL, 1 }, { "Dim Only After", NULL, 2 }
+};
+static OptRow toggleRows[2] = {
+    { "L/R Double-tap 180", &turn180, 0 }, { "Gyro Only When Still", &gyroStill, 0 }
+};
+
+static void
+DrawOptMenu (const char *title, OptRow *rows, int n, CP_iteminfo &it, CP_itemtype *items)
+{
+    ClearMScreen ();
+
+    const int box = 50;
+    it.x = SM_X - 6;
+    it.indent = 28;
+    it.y = box + 3;
+    DrawWindow (SM_X - 8, box, SM_W, n * 13 + 6, BKGDCOLOR);
+
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = box - 14;
+    US_CPrint (title);
+
+    DrawMenu (&it, items);
+
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    for (int i = 0; i < n; i++)
+    {
+        char v[16];
+        if (rows[i].kind == 1)
+            snprintf (v, sizeof (v), "%d%%", dimPct[touchDimIdx]);
+        else if (rows[i].kind == 2)
+        {
+            if (!dimAfter)
+                snprintf (v, sizeof (v), "Off");
+            else
+                snprintf (v, sizeof (v), "%d %s", dimAfter == 8 ? 12 : dimAfter + 4, dimAfter == 8 ? "AM" : "PM");
+        }
+        else
+            snprintf (v, sizeof (v), "%s", *rows[i].flag ? "On" : "Off");
+        PrintX = SM_X + 190;
+        PrintY = it.y + i * 13;
+        US_Print (v);
+    }
+
+    DrawMenuGun (&it);
+    VW_UpdateScreen ();
+}
+
+static void
+RunOptMenu (const char *title, OptRow *rows, int n)
+{
+    static CP_itemtype items[8];
+    CP_iteminfo it = { SM_X, SM_Y1, n, 0, 52 };
+    for (int i = 0; i < n; i++)
+    {
+        items[i].active = 1;
+        snprintf (items[i].string, sizeof (items[i].string), "%s", rows[i].label);
+        items[i].routine = NULL;
+    }
+
+    int which;
+    DrawOptMenu (title, rows, n, it, items);
+    WaitKeyUp ();
+    do
+    {
+        which = HandleMenu (&it, items, NULL);
+        if (which >= 0 && which < n)
+        {
+            if (rows[which].kind == 1)
+            {
+                touchDimIdx = (touchDimIdx + 1) % NUMDIM;
+                bottomDirty = false;            // draw the touch screen again with the new brightness
+            }
+            else if (rows[which].kind == 2)
+                dimAfter = (dimAfter + 1) % 9;  // Off, 5 PM ... 11 PM, 12 AM
+            else
+                *rows[which].flag = !*rows[which].flag;
+            DrawOptMenu (title, rows, n, it, items);
+            WaitPadRelease ();                  // one press = one click, even if the button is held
+        }
+    }
+    while (which >= 0);
+}
+
 int
 CP_WallPress (int)
 {
@@ -1543,42 +1712,38 @@ CP_WallPress (int)
     do
     {
         which = HandleMenu (&WallItems, &WallMenu[0], NULL);
-        if (which >= 0 && which < 7)        // A switches the chosen option On / Off
+        if (which == 0)
         {
-            bool *opt[7] = { &hitLed, &secretLed, &shootLed, &healthLed, &ammoLed, &treasureLed, &turn180 };
-            *opt[which] = !*opt[which];
-            DrawWallMenu ();
-            WaitPadRelease ();          // one press = one click, even if the button is held
-        }
-        else if (which == 9)            // gyro only when standing still: On / Off
-        {
-            gyroStill = !gyroStill;
+            RunOptMenu ("LED Options", ledRows, 6);
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which >= 10 && which <= 12)    // secret hints (picture, sound) and the auto map: On / Off
+        else if (which == 1)
         {
-            bool *extra[3] = { &secretVisual, &secretAudio, &autoMapOn };
-            *extra[which - 10] = !*extra[which - 10];
+            RunOptMenu ("Touch Screen Dimming", dimRows, 2);
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 8)            // Dim Only After: steps through Off, 5 PM ... 11 PM, 12 AM
+        else if (which == 2)
         {
-            dimAfter = (dimAfter + 1) % 9;
+            RunOptMenu ("Other Toggles", toggleRows, 2);
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
+        else if (which >= 3 && which <= 5)      // secret hints (picture, sound) and the touch screen map
+        {
+            if (which == 3)
+                secretVisual = !secretVisual;
+            else if (which == 4)                // the sound hint steps through Off, Obvious, Subtle
+                secretAudio = (secretAudio + 1) % 3;
+            else
+                autoMapOn = !autoMapOn;
             DrawWallMenu ();
             WaitPadRelease ();
         }
         else if (which == 100)          // SELECT on Secret Hint: Visual: preview of every wall picture and its alt
         {
             TintGallery ();
-            DrawWallMenu ();
-            WaitPadRelease ();
-        }
-        else if (which == 7)            // A steps through the touch screen brightness levels
-        {
-            touchDimIdx = (touchDimIdx + 1) % NUMDIM;
-            bottomDirty = false;        // draw the touch screen again with the new brightness
             DrawWallMenu ();
             WaitPadRelease ();
         }
@@ -1594,14 +1759,13 @@ DrawWallMenu (void)
 {
     ClearMScreen ();
 
-    // one box with six options; A switches the option On / Off
+    // one box: three sub menus (LED Options, Touch Screen Dimming, Other Toggles), then the hints and the map
     const int box1 = 50;
     WallItems.x = SM_X - 6;
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
-    const bool vals[7] = { hitLed, secretLed, shootLed, healthLed, ammoLed, treasureLed, turn180 };
 
-    DrawWindow (SM_X - 8, box1, SM_W, 13 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 6 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1613,42 +1777,18 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    for (int i = 0; i < 7; i++)
+    const char *vals[6] = { ">", ">", ">", secretVisual ? "On" : "Off",
+                            secretAudio == 1 ? "Obvious" : (secretAudio == 2 ? "Subtle" : "Off"), autoMapOn ? "On" : "Off" };
+    for (int i = 0; i < 6; i++)
     {
         PrintX = SM_X + 190;
         PrintY = WallItems.y + i * 13;
-        US_Print (vals[i] ? "On" : "Off");
-    }
-    {
-        char bp[16];
-        snprintf (bp, sizeof (bp), "%d%%", dimPct[touchDimIdx]);
-        PrintX = SM_X + 190;
-        PrintY = WallItems.y + 7 * 13;
-        US_Print (bp);
-        char dp[16];
-        if (!dimAfter)
-            snprintf (dp, sizeof (dp), "Off");
-        else
-            snprintf (dp, sizeof (dp), "%d %s", dimAfter == 8 ? 12 : dimAfter + 4, dimAfter == 8 ? "AM" : "PM");
-        PrintX = SM_X + 190;
-        PrintY = WallItems.y + 8 * 13;
-        US_Print (dp);
-        PrintX = SM_X + 190;
-        PrintY = WallItems.y + 9 * 13;
-        US_Print (gyroStill ? "On" : "Off");
-        const bool extras[3] = { secretVisual, secretAudio, autoMapOn };
-        for (int i = 0; i < 3; i++)
-        {
-            PrintX = SM_X + 190;
-            PrintY = WallItems.y + (10 + i) * 13;
-            US_Print (extras[i] ? "On" : "Off");
-        }
+        US_Print (vals[i]);
     }
 
     DrawMenuGun (&WallItems);
     VW_UpdateScreen ();
 }
-
 
 //
 // DRAW LOAD/SAVE IN PROGRESS
@@ -4000,7 +4140,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
             exit = 2;
 
         // More Options: SELECT on "Secret Hint: Visual" opens the wall picture preview
-        if (item_i == &WallItems && which == 10 && (hidKeysHeld () & KEY_SELECT))
+        if (item_i == &WallItems && which == 3 && (hidKeysHeld () & KEY_SELECT))
             exit = 3;
 
     }

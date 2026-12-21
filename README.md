@@ -53,13 +53,13 @@ Each effect can be switched off in More Options.
 **🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
 - Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
 - Secret Hint: Visual: secret walls use an alternative picture. Many are hand made; the rest are the normal picture with a shifted hue. In More Options, press SELECT on this option to preview all wall pictures and their alt.
-- Secret Hint: Audio: a very faint tick when you look at a secret wall nearby.
+- Secret Hint: Audio: a tick sound from the direction of a secret wall. Obvious: anywhere in the room with the wall, louder and more often in bigger rooms. Subtle: only within 5 tiles, softer and less often. When you start a new game you can choose the hints and the map; you can change them anytime in More Options.
 
 <p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>
 
 <p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Original secret wall on the left, hand made alternative on the right"><br><em>Left: the normal wall. Right: its hand made alternative, used on the secret wall.</em></p>
 
-**⚙️ More Options** also has Touch Screen Brightness, Dim Only After (the dimming only applies from the chosen hour, 5 PM to 12 AM, until 9 AM, using the 3DS clock) and "Gyro Only When Still".
+**⚙️ More Options** has sub menus for LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock) and Other Toggles (double-tap 180, gyro only when still).
 
 ## 🎮 Default controls
 

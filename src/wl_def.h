@@ -1042,11 +1042,12 @@ void    ResetBindings (void);
 extern  bool            wallAuto;          // WallPressing: Automatic
 extern  bool            wallSound;          // WallPressing: Sound
 extern  bool            quietDigi;          // next digitised sound plays quietly
-extern  bool            faintDigi;          // next digitised sound plays very quietly (secret hint)
+extern  bool            faintDigi;          // next digitised sound plays at hintVolume (secret hint)
+extern  int             hintVolume;         // 0..128
 
 // secret wall hints and the self-revealing map (wl_automap.cpp)
 extern  bool            secretVisual;       // More Options: faint warmer / cooler tint on secret walls
-extern  bool            secretAudio;        // More Options: faint sound near secret walls
+extern  int             secretAudio;        // More Options: sound hint near secret walls: 0 off, 1 obvious, 2 subtle
 extern  bool            autoMapOn;          // More Options: auto map on the touch screen
 extern  bool            mapShown;           // fullscreen view: the touch screen shows the map instead of the status bar
 void    AutoMapNewLevel (void);

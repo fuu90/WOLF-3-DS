@@ -216,7 +216,7 @@ void ReadConfig(void)
                 if (read(file,&ct,1) == 1 && ct < NUMDIM) touchDimIdx = ct;
                 if (read(file,&ct,1) == 1) gyroStill = ct != 0;
                 if (read(file,&ct,1) == 1) secretVisual = ct != 0;
-                if (read(file,&ct,1) == 1) secretAudio = ct != 0;
+                if (read(file,&ct,1) == 1) secretAudio = ct <= 2 ? ct : 1;
                 if (read(file,&ct,1) == 1) autoMapOn = ct != 0;
                 if (read(file,&ct,1) == 1 && ct <= 8) dimAfter = ct;
             }

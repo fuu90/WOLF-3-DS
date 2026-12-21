@@ -13,7 +13,7 @@
 #pragma hdrstop
 
 bool secretVisual = false;
-bool secretAudio  = false;
+int  secretAudio  = 0;           // 0 off, 1 obvious, 2 subtle
 bool autoMapOn    = false;
 bool mapShown     = false;
 
@@ -146,12 +146,17 @@ byte HintPixel (byte col, int, int, int)
 
 ////////////////////////////////////////////////////////////////////
 //
-// SECRET WALL: SOUND HINT
-// A very faint tick, from the direction of the wall, when the player
-// looks at a secret wall from up to three tiles away. At most once
-// every 2.4 seconds, and only four times for each wall.
+// SECRET WALL: SOUND HINT (More Options: Off / Obvious / Subtle)
+// A tick sound, from the direction of the wall, when a secret wall is in the
+// room the player is in (doors close a room).
+//   Obvious: anywhere in the room. The bigger the room, the louder and the
+//            more often (small rooms: softer and less often).
+//   Subtle:  only within 5 tiles of the wall, every few seconds, softer than
+//            Obvious, the same in every room.
 //
 ////////////////////////////////////////////////////////////////////
+
+static byte roomSeen[MAPSIZE][MAPSIZE];
 
 static void SecretAudio (void)
 {
@@ -160,43 +165,76 @@ static void SecretAudio (void)
     if (DigiMode == sds_Off || DigiMap[DONOTHINGSND] == -1)
         return;
 
+    const bool obvious = secretAudio == 1;
     const unsigned now = SDL_GetTicks ();
-    if (now - lastHintTime < 2400)
+    if (now - lastHintTime < (obvious ? 2200u : 5000u))
         return;
 
     const int px = player->tilex, py = player->tiley;
-    for (int y = py - 3; y <= py + 3; y++)
-        for (int x = px - 3; x <= px + 3; x++)
+    if (px < 1 || py < 1 || px >= MAPSIZE - 1 || py >= MAPSIZE - 1 || tilemap[px][py])
+        return;
+
+    // find the room: all open floor tiles connected to the player's tile (doors and walls close it)
+    static short qx[MAPSIZE * MAPSIZE], qy[MAPSIZE * MAPSIZE];
+    memset (roomSeen, 0, sizeof (roomSeen));
+    int head = 0, tail = 0, area = 0;
+    qx[tail] = (short) px; qy[tail++] = (short) py;
+    roomSeen[px][py] = 1;
+    int bestX = -1, bestY = -1;
+    float bestDist = 1e9f;
+    while (head < tail && area < 700)
+    {
+        const int x = qx[head], y = qy[head++];
+        area++;
+        static const int dx4[4] = { 1, -1, 0, 0 }, dy4[4] = { 0, 0, 1, -1 };
+        for (int k = 0; k < 4; k++)
         {
-            if (x < 1 || y < 1 || x >= MAPSIZE - 1 || y >= MAPSIZE - 1)
+            const int nx = x + dx4[k], ny = y + dy4[k];
+            if (nx < 1 || ny < 1 || nx >= MAPSIZE - 1 || ny >= MAPSIZE - 1)
                 continue;
-            if (MAPSPOT (x, y, 1) != PUSHABLETILE || !tilemap[x][y] || hinted[x][y] >= 4)
+            if (tilemap[nx][ny])
+            {
+                // a wall next to the room: is it a secret wall?
+                if (MAPSPOT (nx, ny, 1) == PUSHABLETILE && !(tilemap[nx][ny] & BIT_DOOR) && hinted[nx][ny] < (obvious ? 12 : 6))
+                {
+                    const float ddx = (float) (nx - px), ddy = (float) (ny - py);
+                    const float d = sqrtf (ddx * ddx + ddy * ddy);
+                    if (d < bestDist && (obvious || d <= 5.0f))
+                    {
+                        bestDist = d;
+                        bestX = nx;
+                        bestY = ny;
+                    }
+                }
                 continue;
-
-            const float dx = (float) (((int32_t) x << TILESHIFT) + (TILEGLOBAL / 2) - player->x);
-            const float dy = (float) (((int32_t) y << TILESHIFT) + (TILEGLOBAL / 2) - player->y);
-            if (sqrtf (dx * dx + dy * dy) > 3.0f * TILEGLOBAL)
-                continue;
-
-            // in front of the player (angle 0 = east, counter-clockwise; the map's y points down)
-            int diff = (int) (atan2f (-dy, dx) * 180.0f / 3.14159265f) - player->angle;
-            while (diff > 180) diff -= 360;
-            while (diff < -180) diff += 360;
-            if (diff > 40 || diff < -40)
-                continue;
-
-            // and in view: an open tile next to the wall that was seen this frame
-            if (!((!tilemap[x - 1][y] && spotvis[x - 1][y]) || (!tilemap[x + 1][y] && spotvis[x + 1][y]) ||
-                  (!tilemap[x][y - 1] && spotvis[x][y - 1]) || (!tilemap[x][y + 1] && spotvis[x][y + 1])))
-                continue;
-
-            lastHintTime = now;
-            hinted[x][y]++;
-            faintDigi = true;
-            PlaySoundLocTile (DONOTHINGSND, x, y);
-            faintDigi = false;
-            return;
+            }
+            if (!roomSeen[nx][ny])
+            {
+                roomSeen[nx][ny] = 1;
+                qx[tail] = (short) nx; qy[tail++] = (short) ny;
+            }
         }
+    }
+    if (bestX < 0)
+        return;
+
+    if (obvious)
+    {
+        // bigger room: louder and more often (small room: softer, and only every 6 seconds)
+        const int vol = area < 25 ? 70 : (area < 60 ? 100 : 128);
+        const unsigned gap = area < 25 ? 6000u : (area < 60 ? 3800u : 2200u);
+        if (now - lastHintTime < gap)
+            return;
+        hintVolume = vol;
+    }
+    else
+        hintVolume = 80;
+
+    lastHintTime = now;
+    hinted[bestX][bestY]++;
+    faintDigi = true;
+    PlaySoundLocTile (DONOTHINGSND, bestX, bestY);
+    faintDigi = false;
 }
 
 ////////////////////////////////////////////////////////////////////
