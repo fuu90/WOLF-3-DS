@@ -377,6 +377,13 @@ static void MenuBottomScreen (SDL_Surface *src)
 
 void VL_PresentBuffer (SDL_Surface *src)
 {
+    // menus: the menu itself is on the touch screen, the top screen shows the logo (or a map picture)
+    if(menuStereo && !menuBottomPreview && !menuViewOnTop && screen->format->BytesPerPixel == 4)
+    {
+        MenuSplitPresent(src);
+        return;
+    }
+
     // Touch screen in menus (red background + prompts) is switched off while we hunt the submenu crash
     // in menus the touch screen is plain black (never the in-game status bar), once per menu visit
     if(menuStereo && bottomDirty && !menuBottomPreview)

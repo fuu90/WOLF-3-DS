@@ -95,98 +95,242 @@ void ClearBottomScreen (void)
     bottomDirty = false;
 }
 
-// the "Do you want a map?" screen: a small made-up map on the touch screen (same colours as the real map)
-void DrawBottomMapPreview (int style)
+////////////////////////////////////////////////////////////////////
+//
+// MENUS ON THE TOUCH SCREEN
+// While a menu is open, the menu itself (title, black line, red box with the rows) is shown on the touch screen,
+// centred. The top screen shows the logo (it pops out in 3D with the 3D slider) and the version number.
+// On the "Do you want a map?" screen the top screen shows a picture of the map instead of the logo.
+//
+////////////////////////////////////////////////////////////////////
+
+extern const unsigned char mapPrevPal[19 * 3];
+extern const unsigned char mapPrevFull[320 * 240];
+extern const unsigned char mapPrevZoom[320 * 240];
+
+int menuTopScene = 2;               // top screen in menus: 0 = full map picture, 1 = zoomed in map picture, 2 = the logo
+
+static u8 sceneL[240][400][3];      // the top screen picture for the left eye
+static u8 sceneR[240][400][3];      // ... and for the right eye
+static u32 topL32[240 * 400];       // the left eye, in the screen's own pixel format
+static u8 *topRfb = NULL;           // the right eye, already in the 3DS picture layout
+static int topRbpp = 0;
+static int topBuiltKey = -1;
+
+static void SceneRect (u8 img[240][400][3], int x, int y, int w, int h, const u8 *c)
 {
-    if (style == 2)                 // no map: the usual red logo
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++)
+        {
+            const int xx = x + i, yy = y + j;
+            if (xx < 0 || yy < 0 || xx >= 400 || yy >= 240) continue;
+            img[yy][xx][0] = c[0]; img[yy][xx][1] = c[1]; img[yy][xx][2] = c[2];
+        }
+}
+
+static void BuildTopScene (int scene, int shift)
+{
+    const u8 bgi = bottomLogoPix[0];
+    const u8 bg[3] = { bottomLogoPal[bgi * 3], bottomLogoPal[bgi * 3 + 1], bottomLogoPal[bgi * 3 + 2] };
+    SceneRect (sceneL, 0, 0, 400, 240, bg);
+    SceneRect (sceneR, 0, 0, 400, 240, bg);
+
+    if (scene == 2)
     {
-        menuMapPreviewOn = false;
-        DrawBottomLogo ();
-        return;
+        // the logo: everything that is not the red background. The left eye sees it moved right, the right eye moved left (it pops out)
+        for (int by = 0; by < 240; by++)
+            for (int bx = 0; bx < 320; bx++)
+            {
+                const u8 idx = bottomLogoPix[by * 320 + bx];
+                if (idx == bgi) continue;
+                const u8 *c = &bottomLogoPal[idx * 3];
+                const int xl = 40 + bx + shift, xr = 40 + bx - shift;
+                if (xl >= 0 && xl < 400) { sceneL[by][xl][0] = c[0]; sceneL[by][xl][1] = c[1]; sceneL[by][xl][2] = c[2]; }
+                if (xr >= 0 && xr < 400) { sceneR[by][xr][0] = c[0]; sceneR[by][xr][1] = c[1]; sceneR[by][xr][2] = c[2]; }
+            }
+        // the version number, lower right (a tiny 5x7 font, drawn double size, popping out a little)
+        static const char *const glyph[12][7] = {
+            {"01110","10001","10011","10101","11001","10001","01110"},
+            {"00100","01100","00100","00100","00100","00100","01110"},
+            {"01110","10001","00001","00010","00100","01000","11111"},
+            {"11110","00001","00001","01110","00001","00001","11110"},
+            {"00010","00110","01010","10010","11111","00010","00010"},
+            {"11111","10000","11110","00001","00001","10001","01110"},
+            {"00110","01000","10000","11110","10001","10001","01110"},
+            {"11111","00001","00010","00100","01000","01000","01000"},
+            {"01110","10001","10001","01110","10001","10001","01110"},
+            {"01110","10001","10001","01111","00001","00010","01100"},
+            {"00000","00000","00000","00000","00000","00000","00100"},
+            {"00000","00000","10001","10001","01010","01010","00100"}
+        };
+        char ver[16];
+        snprintf (ver, sizeof (ver), "v%s", APP_VERSION);
+        const int n = (int) strlen (ver);
+        const int S = 2;
+        const int x0 = 400 - 10 - n * 6 * S + S, y0 = 240 - 10 - 7 * S;
+        static const u8 white[3] = { 240, 240, 240 };
+        for (int i = 0; i < n; i++)
+        {
+            const int g = ver[i] == 'v' ? 11 : ver[i] == '.' ? 10 : ver[i] - '0';
+            if (g < 0 || g > 11) continue;
+            for (int gy = 0; gy < 7; gy++)
+                for (int gx = 0; gx < 5; gx++)
+                    if (glyph[g][gy][gx] == '1')
+                    {
+                        SceneRect (sceneL, x0 + i * 6 * S + gx * S + shift / 2, y0 + gy * S, S, S, white);
+                        SceneRect (sceneR, x0 + i * 6 * S + gx * S - shift / 2, y0 + gy * S, S, S, white);
+                    }
+        }
     }
-    menuMapPreviewOn = true;
+    else if (scene == 0 || scene == 1)
+    {
+        // a real example of the touch screen map (made from a level of the game), the same size as on the touch screen
+        static const u8 black[3] = { 0, 0, 0 };
+        SceneRect (sceneL, 0, 0, 400, 240, black);
+        const unsigned char *img = scene == 1 ? mapPrevZoom : mapPrevFull;
+        for (int y = 0; y < 240; y++)
+            for (int x = 0; x < 320; x++)
+            {
+                const u8 *c = &mapPrevPal[img[y * 320 + x] * 3];
+                u8 *d = sceneL[y][40 + x];
+                d[0] = c[0]; d[1] = c[1]; d[2] = c[2];
+            }
+        memcpy (sceneR, sceneL, sizeof (sceneR));
+    }
+
+    // left eye: the screen's own pixel format
+    {
+        const SDL_PixelFormat *pf = screen->format;
+        u32 lastRgb = 0xFFFFFFFFu, lastVal = 0;
+        for (int y = 0; y < 240; y++)
+            for (int x = 0; x < 400; x++)
+            {
+                const u8 *c = sceneL[y][x];
+                const u32 rgb = ((u32) c[0] << 16) | ((u32) c[1] << 8) | c[2];
+                if (rgb != lastRgb)
+                {
+                    lastRgb = rgb;
+                    lastVal = ((u32) c[0] << pf->Rshift) | ((u32) c[1] << pf->Gshift) | ((u32) c[2] << pf->Bshift) | pf->Amask;
+                }
+                topL32[y * 400 + x] = lastVal;
+            }
+    }
+    // right eye: the 3DS picture layout
+    {
+        const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_TOP);
+        const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
+        if (!topRfb || topRbpp != bpp)
+        {
+            free (topRfb);
+            topRfb = (u8 *) malloc (240 * 400 * bpp);
+            topRbpp = bpp;
+        }
+        if (topRfb)
+            for (int y = 0; y < 240; y++)
+                for (int x = 0; x < 400; x++)
+                {
+                    const u8 *c = sceneR[y][x];
+                    u8 *p = topRfb + bpp * (240 * x + (239 - y));
+                    if (bpp == 4)      { const u32 v = ((u32) c[0] << 24) | ((u32) c[1] << 16) | ((u32) c[2] << 8) | 255; memcpy (p, &v, 4); }
+                    else if (bpp == 3) { p[0] = c[2]; p[1] = c[1]; p[2] = c[0]; }
+                    else               { const u16 v = ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3); memcpy (p, &v, 2); }
+                }
+    }
+}
+
+// the menu picture (centre 320 of the 400 wide menu surface) onto the touch screen, the logo / map picture onto the top screen
+void MenuSplitPresent (SDL_Surface *src)
+{
+    // ---- touch screen: the menu
     VL_BottomSingleBuffer ();
     u8 *fb = gfxGetFramebuffer (GFX_BOTTOM, GFX_LEFT, NULL, NULL);
-    if (!fb) return;
-
-    const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_BOTTOM);
-    const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
-    const int dim = TouchDimNow ();
-
-    struct Rgb { int r, g, b; };
-    const Rgb back = { 0, 0, 0 }, wall = { 40, 46, 78 }, floorC = { 58, 66, 104 }, door = { 200, 148, 70 };
-    const Rgb gold = { 255, 215, 0 }, food = { 110, 240, 130 }, ammo = { 255, 225, 70 }, player = { 255, 255, 255 };
-
-    struct Put
+    if (fb && src->format->palette)
     {
-        u8 *fb; int bpp, dim;
-        void pix (int x, int y, const Rgb &c) const
+        const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_BOTTOM);
+        const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
+        const int dim = TouchDimNow ();
+        u8 pix[256][4];
+        const SDL_Color *pc = src->format->palette->colors;
+        for (int i = 0; i < 256; i++)
         {
-            if (x < 0 || y < 0 || x >= 320 || y >= 240) return;
-            const int r = c.r * dim / 100, g = c.g * dim / 100, b = c.b * dim / 100;
-            u8 p[4];
-            if (bpp == 4)      { p[0] = 255; p[1] = b; p[2] = g; p[3] = r; }
-            else if (bpp == 3) { p[0] = b; p[1] = g; p[2] = r; }
-            else { const u16 v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3); p[0] = v & 255; p[1] = v >> 8; }
-            memcpy (fb + bpp * (240 * x + (239 - y)), p, bpp);
-        }
-        void rect (int x, int y, int w, int h, const Rgb &c) const
-        {
-            for (int j = 0; j < h; j++)
-                for (int i = 0; i < w; i++)
-                    pix (x + i, y + j, c);
-        }
-    } put = { fb, bpp, dim };
-
-    put.rect (0, 0, 320, 240, back);
-
-    static const char *const pic[9] =
-    {
-        "##############",
-        "#....#.......#",
-        "#....D.....g.#",
-        "#....#..f....#",
-        "###D###..#####",
-        "#....#..#....#",
-        "#....Dp..D.a.#",
-        "#....#..#....#",
-        "##############"
-    };
-    // style 0: the whole picture; style 1: only 9 x 7 tiles around the player, bigger
-    const int C = style == 1 ? 30 : 20;
-    const int cols = style == 1 ? 9 : 14, rows = style == 1 ? 7 : 9;
-    const int startX = style == 1 ? 6 - 4 : 0, startY = style == 1 ? 6 - 3 : 0;
-    const int x0 = (320 - cols * C) / 2, y0 = (240 - rows * C) / 2;
-    for (int yy = 0; yy < rows; yy++)
-        for (int xx = 0; xx < cols; xx++)
-        {
-            const int x = startX + xx, y = startY + yy;
-            if (x < 0 || y < 0 || x >= 14 || y >= 9)
-                continue;                                   // outside the picture: stays black
-            const char ch = pic[y][x];
-            const int px = x0 + xx * C, py = y0 + yy * C;
-            put.rect (px, py, C, C, ch == '#' ? wall : floorC);
-            if (ch == 'D')
+            const int r = pc[i].r * dim / 100, g = pc[i].g * dim / 100, b = pc[i].b * dim / 100;
+            if (bpp == 4)      { pix[i][0] = 255; pix[i][1] = b; pix[i][2] = g; pix[i][3] = r; }
+            else if (bpp == 3) { pix[i][0] = b; pix[i][1] = g; pix[i][2] = r; }
+            else
             {
-                if (x > 0 && pic[y][x - 1] == '#')
-                    put.rect (px, py + C / 2 - 3, C, 6, door);      // door in a horizontal wall
-                else
-                    put.rect (px + C / 2 - 3, py, 6, C, door);      // door in a vertical wall
+                const u16 v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+                pix[i][0] = v & 255; pix[i][1] = v >> 8;
             }
-            else if (ch == 'g') put.rect (px + 3, py + 3, C - 6, C - 6, gold);
-            else if (ch == 'f') put.rect (px + 3, py + 3, C - 6, C - 6, food);
-            else if (ch == 'a') put.rect (px + 3, py + 3, C - 6, C - 6, ammo);
-            else if (ch == 'p' && style == 0) put.rect (px + 3, py + 3, C - 6, C - 6, player);
         }
-    if (style == 1)                 // the player: a white triangle in the middle, looking up
-    {
-        const int cx = x0 + cols * C / 2, cy = y0 + rows * C / 2;
-        for (int j = -11; j <= 9; j++)
+        int sx0 = ((int) src->w - 320) / 2;
+        if (sx0 < 0) sx0 = 0;
+        for (int by = 0; by < 240 && by < src->h; by++)
         {
-            const int half = (j + 11) * 8 / 20;
-            put.rect (cx - half, cy + j, half * 2 + 1, 1, player);
+            const u8 *row = (const u8 *) src->pixels + by * src->pitch + sx0;
+            for (int bx = 0; bx < 320; bx++)
+                memcpy (fb + bpp * (240 * bx + (239 - by)), pix[row[bx]], bpp);
         }
+        gfxFlushBuffers ();
+        bottomDirty = false;
     }
-    gfxFlushBuffers ();
-    bottomDirty = false;
+
+    // ---- top screen: logo (3D) or map picture
+    if (screen->format->BytesPerPixel != 4)
+    {
+        SDL_BlitSurface (src, NULL, screen, NULL);
+        return;
+    }
+    if (menuTopScene == 3 && topSurf && src->format->palette)
+    {
+        // a face with its title: the picture drawn into topSurf, shown flat with the menu's own (fading) colours
+        const SDL_Color *pc = src->format->palette->colors;
+        const SDL_PixelFormat *pf = screen->format;
+        u32 map32[256];
+        for (int i = 0; i < 256; i++)
+            map32[i] = ((u32) pc[i].r << pf->Rshift) | ((u32) pc[i].g << pf->Gshift) | ((u32) pc[i].b << pf->Bshift) | pf->Amask;
+        gfxSet3D (false);
+        if (SDL_MUSTLOCK (screen)) SDL_LockSurface (screen);
+        for (int y = 0; y < 240 && y < screen->h && y < topSurf->h; y++)
+        {
+            const u8 *row = (const u8 *) topSurf->pixels + y * topSurf->pitch;
+            u32 *out = (u32 *) ((u8 *) screen->pixels + y * screen->pitch);
+            for (int x = 0; x < 400 && x < topSurf->w; x++)
+                out[x] = map32[row[x]];
+        }
+        if (SDL_MUSTLOCK (screen)) SDL_UnlockSurface (screen);
+        return;
+    }
+    const int scene = (menuTopScene == 0 || menuTopScene == 1) ? menuTopScene : 2;
+    int shift = 0;
+    if (scene == 2)
+    {
+        const float slider = osGet3DSliderState ();
+        shift = (int) (slider * 9.0f + 0.5f);
+    }
+    const GSPGPU_FramebufferFormat tf = gfxGetScreenFormat (GFX_TOP);
+    const int tbpp = tf == GSP_RGBA8_OES ? 4 : tf == GSP_BGR8_OES ? 3 : 2;
+    const int key = scene * 100 + shift + tbpp * 10000;
+    if (key != topBuiltKey)
+    {
+        BuildTopScene (scene, shift);
+        topBuiltKey = key;
+    }
+    gfxSet3D (shift > 0);
+    if (SDL_MUSTLOCK (screen)) SDL_LockSurface (screen);
+    for (int y = 0; y < 240 && y < screen->h; y++)
+        memcpy ((u8 *) screen->pixels + y * screen->pitch, &topL32[y * 400], 400 * 4);
+    if (SDL_MUSTLOCK (screen)) SDL_UnlockSurface (screen);
+    if (shift > 0 && topRfb)
+    {
+        u8 *fbR = gfxGetFramebuffer (GFX_TOP, GFX_RIGHT, NULL, NULL);
+        if (fbR)
+            memcpy (fbR, topRfb, 240 * 400 * topRbpp);
+    }
+}
+
+bool menuViewOnTop = false;         // the Change View screen shows the game picture on the top screen (not the logo)
+
+void DrawBottomMapPreview (int style)       // which picture the top screen shows in menus: 0 full map, 1 zoomed in map, 2 the logo
+{
+    menuTopScene = (style == 0 || style == 1) ? style : 2;
 }

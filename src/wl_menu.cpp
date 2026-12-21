@@ -1171,10 +1171,83 @@ static const char *const presetDesc[8] = {
     "Your own mix.\nOnly for those who dare.",
     "Picture on. In the area, ONE\nvery faint ping comes late."
 };
-#define HP_BY   76
+// the top screen of the new game screens: a face in the middle and its title below it (the menu itself is on the touch screen)
+SDL_Surface *topSurf = NULL;
+static SDL_Surface *faceTmp = NULL;
+static void TopFace (int pic, const char *title)
+{
+    if (!topSurf) topSurf = SDL_CreateRGBSurface (SDL_SWSURFACE, 400, 240, 8, 0, 0, 0, 0);
+    if (!faceTmp) faceTmp = SDL_CreateRGBSurface (SDL_SWSURFACE, 96, 96, 8, 0, 0, 0, 0);
+    if (!topSurf || !faceTmp) return;
+
+    SDL_Surface *oldSurf = curSurface;
+    const unsigned oldPitch = curPitch;
+    const bool oldStereo = menuStereo;
+    const byte oldfc = fontcolor, oldbc = backcolor;
+    const int oldfont = fontnumber;
+    const word oldx = PrintX, oldy = PrintY;
+    const int oldWX = WindowX, oldWW = WindowW;
+    menuStereo = false;
+
+    int fw = 0, fh = 0;
+    if (pic >= 0)
+    {
+        CA_CacheGrChunk (pic);
+        fw = pictable[pic - STARTPICS].width;
+        fh = pictable[pic - STARTPICS].height;
+        if (fw > 96) fw = 96;
+        if (fh > 96) fh = 96;
+        curSurface = faceTmp;
+        curPitch = faceTmp->pitch;
+        SDL_FillRect (faceTmp, NULL, BORDCOLOR);
+        VWB_DrawPic (0, 0, pic);
+    }
+    curSurface = topSurf;
+    curPitch = topSurf->pitch;
+    SDL_FillRect (topSurf, NULL, BORDCOLOR);
+
+    int scale = fh ? 120 / fh : 1;                  // the face is enlarged
+    if (scale < 1) scale = 1;
+    if (scale > 5) scale = 5;
+    const int gap = fh ? 12 : 0;
+    const int totalH = fh * scale + gap + 12;
+    const int y0 = (240 - totalH) / 2;
+    const int x0 = (400 - fw * scale) / 2;
+    for (int y = 0; y < fh; y++)
+        for (int x = 0; x < fw; x++)
+        {
+            const byte c = ((const byte *) faceTmp->pixels)[y * faceTmp->pitch + x];
+            for (int j = 0; j < scale; j++)
+                memset ((byte *) topSurf->pixels + (y0 + y * scale + j) * topSurf->pitch + x0 + x * scale, c, scale);
+        }
+
+    fontnumber = 0;
+    SETFONTCOLOR (READHCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = 400;
+    PrintY = y0 + fh * scale + gap;
+    US_CPrint (title);
+
+    curSurface = oldSurf;
+    curPitch = oldPitch;
+    menuStereo = oldStereo;
+    fontcolor = oldfc;
+    backcolor = oldbc;
+    fontnumber = oldfont;
+    PrintX = oldx;
+    PrintY = oldy;
+    WindowX = oldWX;
+    WindowW = oldWW;
+    menuTopScene = 3;
+}
+
+#define HP_BY   62
+#define HPX     50                          // the hints box on the touch screen: wide, centred
+#define HPW     300
+static int hpLast = -1;                     // the row whose face and description are shown now
 static int hpRows = 5;                      // 5 presets; 6 in a game (the sixth row is the Touch Screen Map switch)
 #define HP_H    (13 * hpRows + 15)
-static CP_iteminfo HPItems = { NM_X, HP_BY, 5, 0, 24 };
+static CP_iteminfo HPItems = { HPX + 5, HP_BY, 5, 0, 24 };
 static CP_itemtype HPMenu[6] = {                // Custom is kept in the code but hidden from the list
     {1, "I'm a Moron", 0},
     {1, "Look Closely, Listen Later", 0},
@@ -1190,18 +1263,16 @@ static void HPRoutine (int w)
     static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, C_NORMALPIC, C_NORMALPIC, C_HARDPIC, C_NORMALPIC, C_NORMALPIC };     // only the faces of the difficulty screen
     if (w >= 0 && w < 5)
         w = presetOrder[w];                 // row -> preset
-    VWB_Bar ((NM_X) + 178, HP_BY - 6, 40, HP_H - 8, BKGDCOLOR);        // face (same spot as the difficulty face)
-    if (!mapRow && w >= 0 && w < 8)
-    {
-        CA_CacheGrChunk (faces[w]);
-        VWB_DrawPic ((NM_X) + 185, HP_BY - 3, faces[w]);
-    }
-    DrawWindow ((NM_X) - 5, HP_BY - 10 + HP_H + 4, NM_W, 34, BKGDCOLOR);        // description
+    if ((mapRow ? 100 : w) == hpLast)
+        return;                             // (the menu calls this on every blink: draw only when the row changes)
+    hpLast = mapRow ? 100 : w;
+    TopFace (!mapRow && w >= 0 && w < 8 ? faces[w] : -1, "How do you want your hints?");     // the face and the title: top screen
+    DrawWindow (HPX, HP_BY - 10 + HP_H + 4, HPW, 34, BKGDCOLOR);        // description (under the list)
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    WindowX = (NM_X);
-    WindowW = NM_W - 12;
-    PrintX = (NM_X);
+    WindowX = HPX + 5;
+    WindowW = HPW - 12;
+    PrintX = HPX + 5;
     PrintY = HP_BY - 10 + HP_H + 9;
     if (mapRow)
         US_Print (!autoMapOn ? "No map, like the original game.\nPress A to change." :
@@ -1215,16 +1286,11 @@ static void HPRoutine (int w)
 static void DrawHPScreen (void)
 {
     ClearMScreen ();
-    DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, HP_H);
+    hpLast = -1;
+    DrawMenuPrompts (HPX, HP_BY - 10, HPW, HP_H);
 
-    fontnumber = 0;
-    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
-    PrintX = (NM_X) + 4;
-    PrintY = HP_BY - 32;
-    US_Print ("How do you want your hints?");
-
-    DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, HP_H, BKGDCOLOR);
-    HPItems.x = NM_X;
+    DrawWindow (HPX, HP_BY - 10, HPW, HP_H, BKGDCOLOR);
+    HPItems.x = HPX + 5;
     HPItems.y = HP_BY;
     HPItems.amount = hpRows;
     DrawMenu (&HPItems, HPMenu);
@@ -1232,14 +1298,14 @@ static void DrawHPScreen (void)
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     if (hpRows == 6)                        // the map switch
     {
-        PrintX = (NM_X) + NM_W - 50;
+        PrintX = HPX + HPW - 50;
         PrintY = HP_BY + 5 * 13;
         US_Print (autoMapOn ? (mapZoom ? "Zoomed" : "Full") : "Off");
     }
     for (int i = 0; i < 5; i++)             // a star marks the preset that is on now
         if (presetOrder[i] == hintPreset)
         {
-            PrintX = (NM_X) + NM_W - 26;
+            PrintX = HPX + HPW - 30;
             PrintY = HP_BY + i * 13;
             US_Print ("*");
         }
@@ -1266,6 +1332,7 @@ static void DrawHPScreen (void)
         US_CPrint ("You can change these anytime in the Hints menu.");
     }
 
+    HPRoutine (HPItems.curpos);             // the face and the description for the row the cursor is on
     DrawMenuGun (&HPItems);
     VW_UpdateScreen ();
 }
@@ -1355,15 +1422,17 @@ static CP_itemtype MapChoiceMenu[3] = {
     {1, "No Map (Original)", 0}
 };
 
-static void MapChoiceRoutine (int w)       // the description under the list, and the touch screen picture
+static int mcLast = -1;
+static void MapChoiceRoutine (int w)       // the description under the list, and the top screen picture
 {
     static const char *const desc[3] = {
         "The whole level on the touch\nscreen, filling in as you explore.",
         "Only the area around you. You are\nalways in the middle, facing up.\nHelps a little, not too much.",
         "The original game has no map.\nPlaying without one is a valid way\nto test your memory and navigation."
     };
-    if (w < 0 || w > 2)
-        return;
+    if (w < 0 || w > 2 || w == mcLast)
+        return;                                 // (the menu calls this on every blink: draw only when the row changes)
+    mcLast = w;
     DrawWindow ((NM_X) - 5, HP_BY - 10 + MC_H + 3, NM_W, 46, BKGDCOLOR);
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
@@ -1405,7 +1474,8 @@ static void DrawMapChoiceScreen (void)
         US_CPrint ("You can change this anytime in the Map menu.");
     }
 
-    MapChoiceRoutine (MapChoiceItems.curpos);       // description and touch screen picture
+    mcLast = -1;
+    MapChoiceRoutine (MapChoiceItems.curpos);       // description and top screen picture
     DrawMenuGun (&MapChoiceItems);
     VW_UpdateScreen ();
 }
@@ -1632,6 +1702,8 @@ DrawNewEpisode (void)
 //
 // DRAW NEW GAME MENU
 //
+static int ngLast = -1;                     // the difficulty whose face is on the top screen now
+
 void
 DrawNewGame (void)
 {
@@ -1639,22 +1711,10 @@ DrawNewGame (void)
     CA_CacheScreen (S_SKILLPIC);
 #else
     ClearMScreen ();
+    ngLast = -1;
     DrawMenuPrompts ((NM_X) - 5, NM_Y - 10, NM_W, NM_H);
 
-    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
-    PrintX = NM_X + 20;
-    PrintY = NM_Y - 32;
-
-#ifndef SPEAR
-#ifdef SPANISH
-    US_Print ("Eres macho?");
-#else
-    US_Print ("How tough are you?");
-#endif
-#else
-    VWB_DrawPic (PrintX, PrintY, C_HOWTOUGHPIC);
-#endif
-
+    // (the face and the title "How tough are you?" are on the top screen)
     DrawWindow (NM_X - 5, NM_Y - 10, NM_W, NM_H, BKGDCOLOR);
 #endif
 
@@ -1673,7 +1733,10 @@ DrawNewGame (void)
 void
 DrawNewGameDiff (int w)
 {
-    VWB_DrawPic (NM_X + 185, NM_Y + 7, w + C_BABYMODEPIC);
+    if (w == ngLast)
+        return;                             // (the menu calls this on every blink: draw only when the row changes)
+    ngLast = w;
+    TopFace (w + C_BABYMODEPIC, "How tough are you?");
 }
 
 
@@ -4153,6 +4216,7 @@ CP_ChangeView (int)
     WindowW = 320;
     WindowH = 200;
     newview = oldview = viewsize;
+    menuViewOnTop = true;                       // the top screen shows the game picture here, not the logo
     menuBottomPreview = (viewsize == 21);       // touch screen shows its preview at max fullscreen
     DrawChangeView (oldview);
     MenuFadeIn ();
@@ -4200,6 +4264,7 @@ CP_ChangeView (int)
             SD_PlaySound (ESCPRESSEDSND);
             menuBottomPreview = false;
             MenuFadeOut ();
+            menuViewOnTop = false;
             if(screenHeight % 200 != 0)
                 VL_ClearScreen(0);
             return 0;
@@ -4217,6 +4282,7 @@ CP_ChangeView (int)
 
     ShootSnd ();
     MenuFadeOut ();
+    menuViewOnTop = false;
     if(screenHeight % 200 != 0)
         VL_ClearScreen(0);
 
@@ -4394,7 +4460,7 @@ IntroScreen (void)
 void
 ClearMScreen (void)
 {
-    menuMapPreviewOn = false;       // a new menu screen: the logo may come back
+    menuTopScene = 2;               // a new menu screen: the top screen shows the logo again
     menuDepthForce = 0;             // stereo: the whole background is the back layer
 #ifndef SPEAR
     VWB_Bar (0, 0, 400, 240, BORDCOLOR);
@@ -4403,8 +4469,6 @@ ClearMScreen (void)
 #endif
     menuDepthForce = -1;
     menuDepth = 2;                  // everything drawn after this pops out
-    if (menuStereo && !menuBottomPreview)
-        DrawBottomLogo ();          // touch screen: red background with the logo
 }
 
 

@@ -1102,6 +1102,10 @@ void GyroGameStart (void);
 void DrawBottomLogo (void);
 void DrawBottomMapPreview (int style);      // 0 full map, 1 zoomed in map, 2 none (the logo)
 extern bool menuMapPreviewOn;
+extern int menuTopScene;             // 0 / 1 map pictures, 2 logo, 3 = the picture in topSurf (a face and a title)
+extern SDL_Surface *topSurf;
+extern bool menuViewOnTop;
+void MenuSplitPresent (SDL_Surface *src);
 void ClearBottomScreen (void);
 void    DrawBottomBar (void);              // fullscreen view: status bar on the touch screen
 
