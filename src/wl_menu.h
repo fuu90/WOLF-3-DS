@@ -52,7 +52,7 @@ void DrawMenuPrompts (int wx, int wy, int ww, int wh);
 #ifndef GOODTIMES
 #define MENU_H  13*12+6
 #else
-#define MENU_H  13*11+6      // one more row: Check for Updates
+#define MENU_H  13*10+6      // Check for Updates added, Change View moved into More Options
 #endif
 #else
 #define MENU_H  13*10+6
@@ -224,7 +224,6 @@ enum menuitems
         viewscores,         // becomes "End Game" once a game has started
         soundmenu,
         control,
-        changeview,
         wallpress,          // "WallPressing"
         updatemenu,         // "Check for Updates"
 

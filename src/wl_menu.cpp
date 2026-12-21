@@ -71,7 +71,6 @@ CP_itemtype MainMenu[] = {
     {1, STR_VS, CP_ViewScores},
     {1, STR_SD, CP_Sound},
     {1, STR_CL, CP_Control},
-    {1, STR_CV, CP_ChangeView},
     {1, "More Options", CP_WallPress},
     {1, "Check for Updates", CP_Update},
 
@@ -251,7 +250,8 @@ CP_itemtype WallMenu[] = {
     {1, "Touch Screen Dimming", 0},
     {1, "Hint Preset", 0},
     {1, "Customise Hints", 0},
-    {1, "Touch Screen Map", 0}
+    {1, "Touch Screen Map", 0},
+    {1, "Change View", 0}
 };
 
 int MainMenuFirst = 1;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
@@ -1908,6 +1908,14 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
+        else if (which == 5)            // Change View (its own screen, then back here)
+        {
+            WaitPadRelease ();
+            CP_ChangeView (0);
+            DrawWallMenu ();
+            MenuFadeIn ();
+            WaitPadRelease ();
+        }
     }
     while (which >= 0);
 
@@ -1926,7 +1934,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 5 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 6 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1938,7 +1946,7 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[5] = {
+        const char *wd[6] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
             hintPreset == 0 ? "Hints are easy to notice."
@@ -1946,14 +1954,15 @@ DrawWallMenu (void)
           : hintPreset == 2 ? "You'll need to pay close attention."
                             : "Your own settings.",
             "Set the picture and sound hints\nyourself, one by one.",
-            "Touch the bottom screen to see\nthe map of the level."
+            "Touch the bottom screen to see\nthe map of the level.",
+            "Make the game screen bigger\nor smaller."
         };
-        SetDescs (wd, 5, SM_X - 8, box1 + 5 * 13 + 10, SM_W);
+        SetDescs (wd, 6, SM_X - 8, box1 + 6 * 13 + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    const char *vals[5] = { ">", ">", PresetName (), ">", autoMapOn ? "On" : "Off" };
-    for (int i = 0; i < 5; i++)
+    const char *vals[6] = { ">", ">", PresetName (), ">", autoMapOn ? "On" : "Off", ">" };
+    for (int i = 0; i < 6; i++)
     {
         PrintX = SM_X + 190;
         PrintY = WallItems.y + i * 13;
