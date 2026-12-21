@@ -85,29 +85,54 @@ int SecretWallAt (int x, int y)
     return 1 + (int) (h & 0xFFFFF);
 }
 
-// For each palette colour: the palette colour that is the same colour with a slight touch of a warm hue
-// (never the same colour again). One alternative version for every wall picture.
+// The one alt for every secret wall picture: the hue of every colour turned by 20% of the colour wheel
+// (72 degrees), same brightness. Grey colours get a little saturation first so they turn too.
+// Each colour then becomes the closest palette colour.
 static byte hintTable[256];
 static bool hintReady = false;
 
-static const int hueRgb[3] = { 255, 170, 60 };
+static void RgbToHsv (float r, float g, float b, float &h, float &s, float &v)
+{
+    const float mx = fmaxf (r, fmaxf (g, b)), mn = fminf (r, fminf (g, b)), d = mx - mn;
+    v = mx;
+    s = mx > 0 ? d / mx : 0;
+    if (d <= 0) { h = 0; return; }
+    if (mx == r)      h = fmodf ((g - b) / d, 6.0f);
+    else if (mx == g) h = (b - r) / d + 2.0f;
+    else              h = (r - g) / d + 4.0f;
+    h *= 60.0f;
+    if (h < 0) h += 360.0f;
+}
+
+static void HsvToRgb (float h, float s, float v, float &r, float &g, float &b)
+{
+    const float c = v * s, x = c * (1.0f - fabsf (fmodf (h / 60.0f, 2.0f) - 1.0f)), m = v - c;
+    float rr = 0, gg = 0, bb = 0;
+    if (h < 60)       { rr = c; gg = x; }
+    else if (h < 120) { rr = x; gg = c; }
+    else if (h < 180) { gg = c; bb = x; }
+    else if (h < 240) { gg = x; bb = c; }
+    else if (h < 300) { rr = x; bb = c; }
+    else              { rr = c; bb = x; }
+    r = rr + m; g = gg + m; b = bb + m;
+}
 
 byte HintPixel (byte col, int, int, int)
 {
     if (!hintReady)
     {
-        const int hm = (hueRgb[0] + hueRgb[1] + hueRgb[2]) / 3;
         for (int i = 0; i < 256; i++)
         {
-            const int m = (gamepal[i].r + gamepal[i].g + gamepal[i].b) / 3;
-            const int tr = gamepal[i].r * 80 / 100 + hueRgb[0] * m / hm * 20 / 100;
-            const int tg = gamepal[i].g * 80 / 100 + hueRgb[1] * m / hm * 20 / 100;
-            const int tb = gamepal[i].b * 80 / 100 + hueRgb[2] * m / hm * 20 / 100;
+            float h, s, v, r, g, b;
+            RgbToHsv (gamepal[i].r / 255.0f, gamepal[i].g / 255.0f, gamepal[i].b / 255.0f, h, s, v);
+            if (s < 0.25f)
+                s = 0.25f;
+            h = fmodf (h + 72.0f, 360.0f);
+            HsvToRgb (h, s, v, r, g, b);
+            const int tr = (int) (r * 255), tg = (int) (g * 255), tb = (int) (b * 255);
             int best = i, bestDist = 1 << 30;
             for (int j = 0; j < 256; j++)
             {
-                if (j == i)
-                    continue;
                 const int dr = gamepal[j].r - tr, dg = gamepal[j].g - tg, db = gamepal[j].b - tb;
                 const int d = dr * dr + dg * dg + db * db;
                 if (d < bestDist) { bestDist = d; best = j; }
@@ -422,17 +447,22 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
             PutIcon (ob->tilex * 5, ty * 5, iconDead, M_DEAD);
     }
 
-    // the player: a white square with an orange nose pointing the way he looks
+    // the player: a white arrow pointing the way he looks (east, north-east, north, ...)
     {
-        static const int noseX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 };
-        static const int noseY[8] = { 0, -1, -1, -1, 0, 1, 1, 1 };
+        static Icon arrows[8] =
+        {
+            { "..X..", "...X.", "XXXXX", "...X.", "..X.." },
+            { "..XXX", "...XX", "..X.X", ".X...", "X...." },
+            { "..X..", ".XXX.", "X.X.X", "..X..", "..X.." },
+            { "XXX..", "XX...", "X.X..", "...X.", "....X" },
+            { "..X..", ".X...", "XXXXX", ".X...", "..X.." },
+            { "X....", ".X...", "..X.X", "...XX", "..XXX" },
+            { "..X..", "..X..", "X.X.X", ".XXX.", "..X.." },
+            { "....X", "...X.", "X.X..", "XX...", "XXX.." }
+        };
         const int px = player->tilex * 5, py = (player->tiley - top) * 5;
         if (py >= 0 && py < 240 - 4)
-        {
-            for (int r = 1; r <= 3; r++)
-                memset (&canvas[py + r][px + 1], M_PLAYER, 3);
-            canvas[py + 2 + 2 * noseY[oct]][px + 2 + 2 * noseX[oct]] = M_NOSE;
-        }
+            PutIcon (px, py, arrows[oct], M_PLAYER);
     }
 
     // to the touch screen (it is turned sideways: 240 wide x 320 tall)

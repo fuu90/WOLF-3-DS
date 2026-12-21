@@ -259,7 +259,7 @@ CP_itemtype WallMenu[] = {
     {1, "Gyro Only When Still", 0},
     {1, "Secret Hint: Visual", 0},
     {1, "Secret Hint: Audio", 0},
-    {1, "Auto Map", 0}
+    {1, "Touch Screen Map", 0}
 };
 
 int MainMenuFirst = 1;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden

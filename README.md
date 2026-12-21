@@ -50,8 +50,8 @@ Each effect can be switched off in More Options.
 | Ammo pickup / ammo full | 🔵 Blue pulse / double flash |
 | Treasure / all treasure | ⚪ White pulse / double flash |
 
-**🗺️ Auto Map and secret hints** (all optional, in More Options)
-- Auto Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
+**🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
+- Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
 - Secret Hint: Visual: secret walls have a slightly different hue. In More Options, press SELECT on this option to preview all wall pictures and their alt.
 - Secret Hint: Audio: a very faint tick when you look at a secret wall nearby.
 
