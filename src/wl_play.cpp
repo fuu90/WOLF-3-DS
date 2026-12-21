@@ -871,14 +871,15 @@ void CheckKeys (void)
         SDL_Surface *pp = latchpics[2 + PAUSEDPIC - LATCHPICS_LUMP_START];
         // the Paused picture is shown 3 times as big
         static SDL_Surface *bigPause = NULL;
-        if (!bigPause || bigPause->w != pp->w * 3)
+        const bool canBig = pp && pp->format && pp->format->BitsPerPixel == 8 && pp->format->palette && pp->pixels && pp->w * 3 <= (int) screenWidth && pp->h * 3 <= (int) screenHeight;
+        if (canBig && (!bigPause || bigPause->w != pp->w * 3))
         {
             if (bigPause)
                 SDL_FreeSurface (bigPause);
             bigPause = SDL_CreateRGBSurface (SDL_SWSURFACE, pp->w * 3, pp->h * 3, 8, 0, 0, 0, 0);
             if (bigPause)
             {
-                SDL_SetColors (bigPause, pp->format->palette->colors, 0, 256);
+                SDL_SetColors (bigPause, pp->format->palette->colors, 0, pp->format->palette->ncolors);
                 if (SDL_MUSTLOCK (pp)) SDL_LockSurface (pp);
                 for (int y = 0; y < bigPause->h; y++)
                     for (int x = 0; x < bigPause->w; x++)
@@ -886,7 +887,7 @@ void CheckKeys (void)
                 if (SDL_MUSTLOCK (pp)) SDL_UnlockSurface (pp);
             }
         }
-        if (bigPause && bigPause->w <= (int) screenWidth && bigPause->h <= (int) screenHeight)
+        if (canBig && bigPause && bigPause->w <= (int) screenWidth && bigPause->h <= (int) screenHeight)
             pp = bigPause;
         const int ppx = ((int) screenWidth - pp->w) / 2, ppy = ((int) screenHeight - pp->h) / 2;
         if (!StereoPausePresent (pp, ppx, ppy))
