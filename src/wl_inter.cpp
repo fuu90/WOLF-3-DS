@@ -97,7 +97,7 @@ EndSpear (void)
 
     EndScreen (END2PALETTE, ENDSCREEN12PIC);
 
-    MainMenu[savegame].active = 0;
+    // (Save Game is now in the Game menu)
 }
 #endif
 #endif
@@ -282,7 +282,7 @@ Victory (void)
     if(screenHeight % 200 != 0)
         VL_ClearScreen(0);
 
-    MainMenu[savegame].active = 0;  // ADDEDFIX 3 - Tricob
+    // (Save Game is now in the Game menu)
 
 #ifndef SPEAR
     UNCACHEGRCHUNK (C_TIMECODEPIC);

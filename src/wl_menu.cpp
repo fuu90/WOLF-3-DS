@@ -65,9 +65,8 @@ CP_itemtype MainMenu[] = {
 #else
 
     {1, STR_BD, 0},
-    {1, STR_LG, CP_LoadGame},
     {1, STR_NG, CP_NewGame},
-    {0, STR_SG, CP_SaveGame},
+    {1, "Game", CP_GameMenu},
     {1, STR_VS, CP_ViewScores},
     {1, STR_SD, CP_Sound},
     {1, STR_CL, CP_Control},
@@ -310,6 +309,7 @@ static int StartGame;
 static int SoundStatus = 1;
 static int pickquick;
 static char SaveGameNames[10][32];
+static char activeGameName[32] = "";       // name of the save slot the running game came from / was saved to
 static char SaveName[13] = "savegam?.";
 
 
@@ -568,16 +568,8 @@ US_ControlPanel (ScanCode scancode)
         switch (which)
         {
             case viewscores:
-                if (MainMenu[viewscores].routine == NULL)
-                {
-                    if (CP_EndGame (0))
-                        StartGame = 1;
-                }
-                else
-                {
-                    DrawMainMenu();
-                    MenuFadeIn ();
-                }
+                DrawMainMenu();
+                MenuFadeIn ();
                 break;
 
             case backtodemo:
@@ -635,10 +627,7 @@ US_ControlPanel (ScanCode scancode)
 
 void EnableEndGameMenuItem()
 {
-    MainMenu[viewscores].routine = NULL;
-#ifndef JAPAN
-    strcpy (MainMenu[viewscores].string, STR_EG);
-#endif
+    // (End Game now lives in the Game menu)
 }
 
 ////////////////////////
@@ -654,20 +643,21 @@ DrawMainMenu (void)
     ClearMScreen ();
 
     int boxTop = BoxTopUnder (C_OPTIONSPIC);
+    const int extra = ingame ? 13 : 0;                      // a game is running: its name is shown above the list
     {
-        const int mh = MENU_H - 13 * MainMenuFirst;         // keep the whole box on the screen
+        const int mh = MENU_H - 13 * MainMenuFirst + extra;         // keep the whole box on the screen
         if (boxTop + mh > (int) screenHeight - 14)
             boxTop = (int) screenHeight - 14 - mh;
     }
-    MainItems.y = boxTop + 3;
-    DrawMenuPrompts ((MENU_X) - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst);
+    MainItems.y = boxTop + 3 + extra;
+    DrawMenuPrompts ((MENU_X) - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst + extra);
     DrawStripes (10);
     VWB_DrawPic (PicCenterX (C_OPTIONSPIC), 0, C_OPTIONSPIC);
 
 #ifdef SPANISH
     DrawWindow (MENU_X - 8, boxTop, MENU_W + 8, MENU_H, BKGDCOLOR);
 #else
-    DrawWindow (MENU_X - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst, BKGDCOLOR);
+    DrawWindow (MENU_X - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst + extra, BKGDCOLOR);
 #endif
 #endif
 
@@ -715,6 +705,36 @@ DrawMainMenu (void)
 
     fontnumber = 0;                     // the main list is always the small font
     DrawMenu (&MainItems, &MainMenu[MainMenuFirst]);
+
+    // the running game's name, in yellow, above the list
+    if (ingame)
+    {
+        static int yellow = -1;
+        if (yellow < 0)
+        {
+            int bestD = 1 << 30;
+            for (int i = 0; i < 256; i++)
+            {
+                const int dr = gamepal[i].r - 255, dg = gamepal[i].g - 235, db = gamepal[i].b - 70;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < bestD) { bestD = d; yellow = i; }
+            }
+        }
+        char gn[40];
+        snprintf (gn, sizeof (gn), "%s", activeGameName[0] ? activeGameName : "Current Game");
+        word gw = 0, gh = 0;
+        VW_MeasurePropString (gn, &gw, &gh);
+        while (gw > MENU_W - 12 && strlen (gn) > 1)
+        {
+            gn[strlen (gn) - 1] = 0;
+            VW_MeasurePropString (gn, &gw, &gh);
+        }
+        SETFONTCOLOR (yellow, BKGDCOLOR);
+        PrintX = MENU_X - 8 + (MENU_W - gw) / 2;
+        PrintY = boxTop + 4;
+        US_Print (gn);
+        SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    }
 
     // version number, bottom right
     {
@@ -852,7 +872,7 @@ CP_CheckQuick (ScanCode scancode)
 
             WindowH = 200;
             fontnumber = 0;
-            MainMenu[savegame].active = 0;
+            activeGameName[0] = 0;
             return 1;
 
         //
@@ -1050,11 +1070,7 @@ CP_EndGame (int)
     playstate = ex_died;
     killerobj = NULL;
 
-    MainMenu[savegame].active = 0;
-    MainMenu[viewscores].routine = CP_ViewScores;
-#ifndef JAPAN
-    strcpy (MainMenu[viewscores].string, STR_VS);
-#endif
+    activeGameName[0] = 0;
 
     return 1;
 }
@@ -1315,6 +1331,7 @@ CP_NewGame (int)
 
     ShootSnd ();
     NewGameHintsMenu ();                    // choose the secret hints and the touch screen map
+    activeGameName[0] = 0;
     NewGame (which, episode);
     StartGame = 1;
     MenuFadeOut ();
@@ -1866,6 +1883,79 @@ static void RunCustomHints (void)
     while (which >= 0);
 }
 
+// ---- main menu: Game (Load Game, Save Game, End Game)
+static CP_iteminfo GameItems = { SM_X, 50, 3, 0, 52 };
+static CP_itemtype GameMenuRows[3] = {
+    {1, "Load Game", 0},
+    {1, "Save Game", 0},
+    {1, "End Game", 0}
+};
+
+static void DrawGameMenu (void)
+{
+    ClearMScreen ();
+
+    const int box = 50;
+    GameItems.x = SM_X - 6;
+    GameItems.indent = 28;
+    GameItems.y = box + 3;
+    GameMenuRows[1].active = ingame ? 1 : 0;        // only while a game is running
+    GameMenuRows[2].active = ingame ? 1 : 0;
+
+    DrawWindow (SM_X - 8, box, SM_W, 3 * 13 + 6, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = box - 14;
+    US_CPrint ("Game");
+
+    DrawMenu (&GameItems, GameMenuRows);
+
+    static const char *const gd[3] = {
+        "Continue a saved game.",
+        "Save the game you are playing.",
+        "Stop this game and go back\nto the main menu."
+    };
+    SetDescs (gd, 3, SM_X - 8, box + 3 * 13 + 10, SM_W);
+
+    DrawMenuGun (&GameItems);
+    VW_UpdateScreen ();
+}
+
+int
+CP_GameMenu (int)
+{
+    int which;
+
+    GameItems.curpos = 0;
+    DrawGameMenu ();
+    MenuFadeIn ();
+    WaitKeyUp ();
+    do
+    {
+        which = HandleMenu (&GameItems, GameMenuRows, DescRoutine);
+        if (which >= 0 && GameMenuRows[which].active)
+        {
+            if (which == 0)
+                CP_LoadGame (0);
+            else if (which == 1)
+                CP_SaveGame (0);
+            else if (CP_EndGame (0))
+                StartGame = 1;
+            if (StartGame)
+                return 0;               // a game was loaded or ended: leave the menus
+            DrawGameMenu ();
+            MenuFadeIn ();
+            WaitPadRelease ();
+        }
+    }
+    while (which >= 0);
+
+    MenuFadeOut ();
+    return 0;
+}
+
 int
 CP_WallPress (int)
 {
@@ -1949,10 +2039,10 @@ DrawWallMenu (void)
         const char *wd[6] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
-            hintPreset == 0 ? "Hints are easy to notice."
-          : hintPreset == 1 ? "A fair mix of help and searching."
-          : hintPreset == 2 ? "You'll need to pay close attention."
-                            : "Your own settings.",
+            hintPreset == 0 ? "How helpful the hints are.\nObvious: easy to notice."
+          : hintPreset == 1 ? "How helpful the hints are.\nNormal: help and searching."
+          : hintPreset == 2 ? "How helpful the hints are.\nSubtle: pay close attention."
+                            : "How helpful the hints are.\nCustom: your own settings.",
             "Set the picture and sound hints\nyourself, one by one.",
             "Touch the bottom screen to see\nthe map of the level.",
             "Make the game screen bigger\nor smaller."
@@ -2040,6 +2130,7 @@ CP_LoadGame (int quick)
             file = fopen (loadpath, "rb");
             fseek (file, 32, SEEK_SET);
             loadedgame = true;
+            strcpy (activeGameName, SaveGameNames[which]);
             LoadTheGame (file, 0, 0);
             loadedgame = false;
             fclose (file);
@@ -2087,6 +2178,7 @@ CP_LoadGame (int quick)
 
             DrawLSAction (0);
             loadedgame = true;
+            strcpy (activeGameName, SaveGameNames[which]);
 
             LoadTheGame (file, LSA_X + 8, LSA_Y + 5);
             fclose (file);
@@ -2263,6 +2355,7 @@ CP_SaveGame (int quick)
             file = fopen (savepath, "wb");
 
             strcpy (input, &SaveGameNames[which][0]);
+            strcpy (activeGameName, input);
 
             fwrite (input, 1, 32, file);
             fseek (file, 32, SEEK_SET);
@@ -2315,6 +2408,7 @@ CP_SaveGame (int quick)
             ShootSnd ();
 
             strcpy (input, &SaveGameNames[which][0]);
+            strcpy (activeGameName, input);
             name[7] = which + '0';
 
             fontnumber = 0;
@@ -2329,6 +2423,7 @@ CP_SaveGame (int quick)
             {
                 SaveGamesAvail[which] = 1;
                 strcpy (&SaveGameNames[which][0], input);
+                strcpy (activeGameName, input);
 
                 if(configdir[0])
                     snprintf(savepath, sizeof(savepath), "%s/%s", configdir, name);
@@ -4148,8 +4243,6 @@ SetupControlPanel (void)
 
     if (!ingame)
         CA_LoadAllSounds ();
-    else
-        MainMenu[savegame].active = 1;
 
     //
     // CENTER MOUSE
