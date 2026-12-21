@@ -38,13 +38,14 @@ Choose **Check for Updates** in the main menu. It looks for a newer release on G
 - 📺 Fullscreen view puts the status bar on the touch screen. It turns red when you die, and goes black in menus. Brightness is adjustable.
 - 🔴 In the menus the touch screen shows a red background with the Wolfenstein 3-DS logo and the version number in the lower right corner.
 - 🧹 Cleaner, centred menus, a simpler Sound menu, and save slots that name themselves.
-- 📂 **Game** menu: Load Game, New Game (Save Game when no game is running) and End Game on the left, the 10 save slots on the right. While a game runs, the game's name shows in yellow above the main menu, and Save Game sits in the main menu.
+- 📂 **Game** menu: Load Game, New Game (Save Game when no game is running) and End Game on the left, the 10 save slots on the right.
+- 🎮 While a game runs, the main menu shows the game's name in yellow, then a box with this game's rows (Back to Game, Hints, Save Game), then a separate box with everything else.
 - 🏆 High Scores comes after More Options, and new scores are named like save games.
 - 👆 In the first screens (intro, title) a tap on the touch screen counts as A.
-- ↩️ B goes back one menu everywhere, including the new game steps (hints, difficulty, episode).
+- ↩️ B goes back one menu everywhere, including the new game steps (episode, difficulty, hints).
 
 **💡 Notification LED**
-Each effect can be switched off in More Options.
+Each effect can be switched off in More Options. When something reaches 100% the flash is long, a short pause, then long again.
 
 | Event | Light |
 | :-- | :-- |
@@ -56,17 +57,21 @@ Each effect can be switched off in More Options.
 | Ammo pickup / ammo full | 🔵 Blue pulse / double flash |
 | Treasure / all treasure | ⚪ White pulse / double flash |
 
-**🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
-- Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
-- Hint presets, from easiest to hardest. You pick one right after the difficulty when you start a new game (B goes back), and you can change it during a game with the **Hints** entry of the main menu. Each has a face and a short description.
-  - **I'm a Moron:** picture hint + a ping from the direction of a secret in the general area (Wide Radius, about 15x15 tiles), once you are in the secret's room.
-  - **Just Listen:** no picture, a very faint sound, rarely, with no direction.
-  - **Look Closely, Listen Later** (the default): picture hint, plus ONE very faint ping with no direction, when you are in the general area, after a random 10 to 20 seconds. It never repeats.
-  - **Just Look:** picture hint only, silent.
-  - **OG:** no picture, no sounds.
-- The picture hint: when a secret wall starts to slide it switches between the alternative picture and the real one a few times, then stays on the real picture. Secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue).
+**🗺️ Touch Screen Map**
+- A self-revealing map on the touch screen (switch it on or off in More Options). It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
+
+**🕵️ Secret hints**
+You pick a hint preset right after the difficulty when you start a new game (B goes back). During a game you can change it with the yellow **Hints** entry of the main menu. Each preset has a face from the difficulty screen and a short description.
+- **I'm a Moron:** picture hint, plus a ping from the direction of a secret in the general area (about 15x15 tiles). It repeats, and it starts once you are in the secret's room.
+- **Look Closely, Listen Later** (the default): picture hint, plus ONE very faint ping with no direction, when you are in the general area (about 31x31 tiles), after a random 10 to 20 seconds. It never repeats.
+- **Just Listen:** no picture. A very faint ping with no direction in the general area (about 31x31 tiles), first after a random 6 to 9 seconds, then every 15 seconds.
+- **Just Look:** picture hint only, silent.
+- **OG:** no picture, no sounds.
+
+More about the hints:
+- The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue). When a secret wall starts to slide it switches between the alternative picture and the real one a few times, then stays on the real picture.
 - Every sound hint stays silent until you have entered the secret's room.
-- A custom hint mix (Picture Hint on/off + one sound type) is in the code but hidden from the menus.
+- A custom hint mix and a "Desperate Search" delay exist in the code but are hidden from the menus.
 
 <p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>
 
