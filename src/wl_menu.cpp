@@ -1217,7 +1217,7 @@ static void TopFace (int pic, const char *title)
         for (int x = 0; x < fw; x++)
         {
             byte c = ((const byte *) faceTmp->pixels)[y * faceTmp->pitch + x];
-            if (c == BORDCOLOR) c = 0;
+            if (c == BORDCOLOR || c == BKGDCOLOR) c = 0;
             for (int j = 0; j < scale; j++)
                 memset ((byte *) topSurf->pixels + (y0 + y * scale + j) * topSurf->pitch + x0 + x * scale, c, scale);
         }
@@ -2066,7 +2066,7 @@ RunOptMenu (const char *title, OptRow *rows, int n)
 // ---- the On / Off screen: a list of settings, each one row with an Off button on the left and an On button on the right
 #define TG_RH    22                         // row height
 #define TG_BY    40                         // top of the list box
-#define TG_BW    50                         // button width
+#define TG_BW    52                         // button width
 static bool TogGet (TogRow &r) { return r.flag ? *r.flag : r.get (); }
 static void TogSet (TogRow &r, bool v) { if (r.flag) *r.flag = v; else r.set (v); }
 
@@ -2098,16 +2098,16 @@ static void DrawToggleMenu (const char *title, TogRow *rows, int n, int cur)
         const bool on = TogGet (rows[i]);
         for (int v = 0; v < 2; v++)
         {
-            const int bx = v ? onX : offX, by = ry + 2, bh = TG_RH - 4;
+            // the original switch pictures: yellow = chosen, grey = not chosen, with Off / On beside them
+            const int bx = v ? onX : offX;
             const bool active = (on == (v == 1));
-            VWB_Bar (bx, by, TG_BW, bh, active ? TEXTCOLOR : BKGDCOLOR);
-            DrawOutline (bx, by, TG_BW, bh, TEXTCOLOR, TEXTCOLOR);
-            fontnumber = 1;
-            SETFONTCOLOR (active ? BKGDCOLOR : TEXTCOLOR, active ? TEXTCOLOR : BKGDCOLOR);
-            word w = 0, h = 0;
-            VW_MeasurePropString (v ? "On" : "Off", &w, &h);
-            PrintX = bx + (TG_BW - w) / 2;
-            PrintY = by + (bh - h) / 2;
+            const int pic = active ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
+            const int ph = pictable[pic - STARTPICS].height, pw = pictable[pic - STARTPICS].width;
+            VWB_DrawPic (bx, ry + (TG_RH - ph) / 2, pic);
+            fontnumber = 0;
+            SETFONTCOLOR (active ? HIGHLIGHT : TEXTCOLOR, BKGDCOLOR);
+            PrintX = bx + pw + 4;
+            PrintY = ry + 6;
             US_Print (v ? "On" : "Off");
         }
     }

@@ -120,8 +120,7 @@ void VW_MeasurePropString (const char *string, word *width, word *height)
 void VH_UpdateScreen()
 {
 	VL_PresentBuffer(screenBuffer);
-	SDL_Flip(screen);
-	MenuStereoFinish();
+	MenuFlip();
 }
 
 

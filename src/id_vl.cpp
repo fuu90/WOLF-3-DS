@@ -466,8 +466,7 @@ void VL_SetColor	(int color, int red, int green, int blue)
         presentFading = true;
         VL_PresentBuffer(curSurface);
         presentFading = false;
-        SDL_Flip(screen);
-        MenuStereoFinish();
+        MenuFlip();
     }
 }
 
@@ -513,8 +512,7 @@ void VL_SetPalette (SDL_Color *palette, bool forceupdate)
             presentFading = true;
             VL_PresentBuffer(curSurface);
             presentFading = false;
-            SDL_Flip(screen);
-            MenuStereoFinish();
+            MenuFlip();
         }
     }
 }

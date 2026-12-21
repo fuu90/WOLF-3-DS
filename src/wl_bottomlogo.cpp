@@ -354,19 +354,24 @@ void DrawBottomMapPreview (int style)       // which picture the top screen show
     menuTopScene = (style == 0 || style == 1) ? style : 2;
 }
 
-// Called right after the screen was updated (SDL_Flip). The screen update may show the same picture in both eyes, so with
-// the 3D logo we write both eyes ourselves and show them (the same way the 3D game view does).
-void MenuStereoFinish (void)
+// Shows the screen. With the 3D logo we do it exactly like the 3D game view does (write both eyes ourselves, swap, wait for
+// the screen): SDL's own flip would show the same picture in both eyes.
+void MenuFlip (void)
 {
-    if (!menuStereoLogoOn || !topRfb || !topLfb)
-        return;
-    gfxSet3D (true);
-    u8 *fl = gfxGetFramebuffer (GFX_TOP, GFX_LEFT, NULL, NULL);
-    u8 *fr = gfxGetFramebuffer (GFX_TOP, GFX_RIGHT, NULL, NULL);
-    if (!fl || !fr)
-        return;
-    memcpy (fl, topLfb, 240 * 400 * topRbpp);
-    memcpy (fr, topRfb, 240 * 400 * topRbpp);
-    gfxFlushBuffers ();
-    gfxSwapBuffers ();
+    if (menuStereoLogoOn && topRfb && topLfb)
+    {
+        gfxSet3D (true);
+        u8 *fl = gfxGetFramebuffer (GFX_TOP, GFX_LEFT, NULL, NULL);
+        u8 *fr = gfxGetFramebuffer (GFX_TOP, GFX_RIGHT, NULL, NULL);
+        if (fl && fr)
+        {
+            memcpy (fl, topLfb, 240 * 400 * topRbpp);
+            memcpy (fr, topRfb, 240 * 400 * topRbpp);
+            gfxFlushBuffers ();
+            gfxSwapBuffers ();
+            gspWaitForVBlank ();
+            return;
+        }
+    }
+    SDL_Flip (screen);
 }

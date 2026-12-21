@@ -1106,7 +1106,7 @@ extern int menuTopScene;             // 0 / 1 map pictures, 2 logo, 3 = the pict
 extern SDL_Surface *topSurf;
 extern bool menuViewOnTop;
 void MenuSplitPresent (SDL_Surface *src);
-void MenuStereoFinish (void);
+void MenuFlip (void);
 extern bool menuStereoLogoOn;
 void ClearBottomScreen (void);
 void    DrawBottomBar (void);              // fullscreen view: status bar on the touch screen
