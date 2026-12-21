@@ -70,6 +70,8 @@ You pick a hint preset right after the difficulty when you start a new game (B g
 
 More about the hints:
 - The picture hint: secret walls use an alternative picture (many are hand made, the rest are the normal picture with a shifted hue). When a secret wall starts to slide it switches between the alternative picture and the real one a few times, then stays on the real picture.
+- Pings get quieter with distance: full volume in your room, 60% one room away, 30% two rooms away. A secret very far away inside a huge room counts as one or two rooms further.
+- In the default preset every ping also lights up, on the Touch Screen Map, all the tiles the secret could be near (up to 2 rooms away) for a few seconds.
 - Every sound hint stays silent until you have entered the secret's room. A ping only comes from a secret that is at most 2 rooms away (rooms are closed by doors), never from one that is only close through walls.
 - A custom hint mix and a "Desperate Search" delay exist in the code but are hidden from the menus.
 

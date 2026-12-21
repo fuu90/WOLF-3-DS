@@ -30,6 +30,9 @@ static byte     seen[MAPSIZE][MAPSIZE];     // 1 = the player has seen this tile
 static byte     mark[MAPSIZE][MAPSIZE];     // 1 = wall the player tried to use, 2 = secret that was found
 static byte     hinted[MAPSIZE][MAPSIZE];   // how often the secret-wall sound played for this wall
 static byte     statSeen[MAXSTATS];         // 1 = the player has seen this item
+static byte     scanZone[MAPSIZE][MAPSIZE]; // tiles the last sound scan could reach (at most 2 rooms away)
+static byte     pingZone[MAPSIZE][MAPSIZE]; // the same, kept for the map while a ping is shown
+static unsigned pingZoneUntil = 0;          // time when the ping highlight on the map ends (0 = none)
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
 static unsigned lastHintTime = 0;
@@ -56,6 +59,9 @@ void AutoMapNewLevel (void)
                 secretTotal++;
     mapShown = false;
     lastHintTime = 0;
+    memset (pingZone, 0, sizeof (pingZone));
+    memset (scanZone, 0, sizeof (scanZone));
+    pingZoneUntil = 0;
     mapVersion++;
 }
 
@@ -293,7 +299,7 @@ static bool IsSecretWall (int x, int y)
 
 // The nearest secret wall that is at most 2 rooms away (rooms are closed by doors; walking through a door = one room further)
 // and inside the square of radius R around the player. Walls do not count: only places you can walk to.
-static bool FindNearbySecret (int px, int py, int R, int &bestX, int &bestY)
+static bool FindNearbySecret (int px, int py, int R, int &bestX, int &bestY, int &bestLevel)
 {
     static byte seenT[MAPSIZE][MAPSIZE];
     static short qa[MAPSIZE * MAPSIZE], qb[MAPSIZE * MAPSIZE];      // x,y packed: x * 256 + y
@@ -303,6 +309,7 @@ static bool FindNearbySecret (int px, int py, int R, int &bestX, int &bestY)
     cur[curN++] = (short) (px * 256 + py);
     seenT[px][py] = 1;
     bestX = bestY = -1;
+    bestLevel = 0;
     float bestDist = 1e9f;
     static const int dx4[4] = { 1, -1, 0, 0 }, dy4[4] = { 0, 0, 1, -1 };
     for (int level = 0; level <= 2; level++)
@@ -330,7 +337,7 @@ static bool FindNearbySecret (int px, int py, int R, int &bestX, int &bestY)
                     else if (IsSecretWall (nx, ny) && AudioOK (nx, ny) && !(sndOnce && hinted[nx][ny]))
                     {
                         const float d = (float) ((nx - px) * (nx - px) + (ny - py) * (ny - py));
-                        if (d < bestDist) { bestDist = d; bestX = nx; bestY = ny; }
+                        if (d < bestDist) { bestDist = d; bestX = nx; bestY = ny; bestLevel = level; }
                     }
                     continue;
                 }
@@ -345,6 +352,7 @@ static bool FindNearbySecret (int px, int py, int R, int &bestX, int &bestY)
         short *t = cur; cur = nxt; nxt = t;         // next room
         curN = nxtN; nxtN = 0;
     }
+    memcpy (scanZone, seenT, sizeof (scanZone));
     return bestX >= 0;
 }
 
@@ -369,11 +377,11 @@ static void SecretAudio (void)
         // The first ping comes after a random wait, then it repeats at a steady beat (or only once).
         const int R = audioWhen == 1 ? 7 : 15;
         static unsigned lastScan = 0;
-        static int cacheX = -1, cacheY = -1;
+        static int cacheX = -1, cacheY = -1, cacheLevel = 0;
         if (now - lastScan >= 300)
         {
             lastScan = now;
-            FindNearbySecret (px, py, R, cacheX, cacheY);
+            FindNearbySecret (px, py, R, cacheX, cacheY, cacheLevel);
         }
         int bestX = cacheX, bestY = cacheY;
         if (bestX >= 0 && (!IsSecretWall (bestX, bestY) || (sndOnce && hinted[bestX][bestY])))
@@ -392,7 +400,22 @@ static void SecretAudio (void)
             return;
         vagueNext = now + sndGap;
         hinted[bestX][bestY]++;
-        HintPing (bestX, bestY, sndVol);
+        // quieter with distance: 100% in your room, 60% one room away, 30% two rooms away.
+        // A secret very far away inside a huge room counts as one or two rooms further.
+        const float fdx = (float) (bestX - px), fdy = (float) (bestY - py);
+        const float fd = sqrtf (fdx * fdx + fdy * fdy);
+        int step = cacheLevel;
+        const int farStep = fd >= 16.0f ? 2 : fd >= 10.0f ? 1 : 0;
+        if (farStep > step) step = farStep;
+        static const int stepPct[3] = { 100, 60, 30 };
+        HintPing (bestX, bestY, sndVol * stepPct[step] / 100);
+        if (hintPreset == 7)        // default preset: show on the map every tile the secret could be near
+        {
+            memcpy (pingZone, scanZone, sizeof (pingZone));
+            pingZoneUntil = now + 8000;
+            if (!pingZoneUntil) pingZoneUntil = 1;
+            mapVersion++;
+        }
         return;
     }
 
@@ -517,6 +540,11 @@ static void UpdateExplored (void)
 
 void AutoMapFrame (void)
 {
+    if (pingZoneUntil && (int) (SDL_GetTicks () - pingZoneUntil) >= 0)
+    {
+        pingZoneUntil = 0;          // the ping highlight is over
+        mapVersion++;
+    }
     secretHitsShown = secretHitsNow;
     secretHitsNow = 0;
     if (!ingame || !player)
@@ -589,7 +617,7 @@ void AutoMapFrame (void)
 enum
 {
     M_BLACK, M_FLOOR, M_WALL, M_DOOR, M_GOLD, M_SILVER, M_ELEV, M_PLAYER, M_NOSE,
-    M_DEAD, M_AMMO, M_FOOD, M_TREASURE, M_GUN, M_SECRET, M_ONEUP, M_CHECK, M_COUNT
+    M_DEAD, M_AMMO, M_FOOD, M_TREASURE, M_GUN, M_SECRET, M_ONEUP, M_CHECK, M_ZONE, M_COUNT
 };
 
 static const u8 mapRgb[M_COUNT][3] =
@@ -611,6 +639,7 @@ static const u8 mapRgb[M_COUNT][3] =
     { 200,  90, 255 },      // secret that was found
     {  90, 200, 255 },      // extra life
     {  60, 225, 255 },      // wall that was checked
+    { 150, 100,  30 },      // ping: tiles the secret could be near
 };
 
 typedef const char *const Icon[5];
@@ -654,7 +683,7 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
     const int oct = ((player->angle + 22) / 45) & 7;
     unsigned sig = mapVersion * 2654435761u;
     sig += (unsigned) (player->tilex * MAPSIZE + player->tiley) * 40503u;
-    sig += (unsigned) oct * 7919u + (unsigned) TouchDimNow () * 131u + 1u;
+    sig += (unsigned) oct * 7919u + (unsigned) TouchDimNow () * 131u + (pingZoneUntil ? 977u : 0u) + 1u;
     if (!force && sig == lastSig)
         return;                                 // nothing new to show
     lastSig = sig;
@@ -679,6 +708,8 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
                 else
                     c = M_WALL;
             }
+            if (pingZoneUntil && pingZone[tx][my] && (c == M_FLOOR || c == M_BLACK) && !tilemap[tx][my])
+                c = M_ZONE;                 // ping: tiles the secret could be near
             FillCell (tx * 5, ty * 5, c);
 
             if (!seen[tx][my])
