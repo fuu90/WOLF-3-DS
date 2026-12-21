@@ -2134,9 +2134,9 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
 {
     const int boxX = SM_X - 8, boxW = SM_W;
     const int swPw = pictable[C_SELECTEDPIC - STARTPICS].width;
-    const int swX = boxX + boxW - swPw - 16 - 12;   // only the switch picture itself (a little margin) flips the setting
-    const int swX2 = boxX + boxW - 16 + 12;
-    int cur = 0, exit = 0, lastHit = -1, lastMx = 0;
+    const int swX = boxX + boxW - swPw - 16 - 24;   // only the switch picture itself (a little margin) flips the setting
+    const int swX2 = boxX + boxW - 16 + 24;
+    int cur = 0, exit = 0;
     int cur0 = 0; (void) cur0;
     ControlInfo ci;
 
@@ -2154,7 +2154,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
         ReadAnyControl (&ci);
         bool redraw = false;
 
-        // touch: the finger moves the highlight onto its row; lifting it on the switch end of a row flips that setting
+        // touch: a new touch on a row selects it; a new touch on that row's switch flips it right away
         hidScanInput ();
         const bool touching = (hidKeysHeld () & KEY_TOUCH) != 0;
         if (touching)
@@ -2169,20 +2169,20 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
                 if (my >= ry && my < ry + TG_RH && mx >= boxX && mx < boxX + boxW)
                     hit = i;
             }
-            lastHit = hit;
-            lastMx = mx;
-            if (hit >= 0 && hit != cur)         // touching a row selects it
+            if (hit >= 0)
             {
-                cur = hit;
-                redraw = true;
+                if (!touchWas && mx >= swX && mx < swX2)
+                {
+                    cur = hit;
+                    TogSet (rows[hit], !TogGet (rows[hit]));
+                    redraw = true;
+                }
+                else if (hit != cur)
+                {
+                    cur = hit;
+                    redraw = true;
+                }
             }
-        }
-        else if (touchWas && lastHit >= 0 && lastMx >= swX && lastMx < swX2)
-        {
-            cur = lastHit;                      // touching the switch itself flips it
-            TogSet (rows[lastHit], !TogGet (rows[lastHit]));
-            redraw = true;
-            lastHit = -1;
         }
         touchWas = touching;
 
@@ -2230,6 +2230,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
     while (!exit);
 
     IN_ClearKeysDown ();
+    WaitPadRelease ();                      // the B that closed this screen must not close the next one too
     if (fadeIn)
         MenuFadeOut ();
 }
@@ -3115,15 +3116,10 @@ static void DrawCtlTop (void)
 {
     ClearMScreen ();
     rowPadNow = CTL_PAD;
-    const int top = 24;                                     // a small title instead of the big picture: the list sits higher
+    const int top = 6 + pictable[C_CONTROLPIC - STARTPICS].height + 6;     // the real "Control" title picture, with room around it
     CtlItemsT.x = CTL_X;
     CtlItemsT.y = top + 5;
-    fontnumber = 0;
-    SETFONTCOLOR (READHCOLOR, BORDCOLOR);
-    WindowX = 0;
-    WindowW = screenWidth;
-    PrintY = 7;
-    US_CPrint ("Controls");
+    VWB_DrawPic (PicCenterX (C_CONTROLPIC), 6, C_CONTROLPIC);
     DrawMenuPrompts (CTL_X - 8, top, CTL_W, CTLT_H);
     DrawWindow (CTL_X - 8, top, CTL_W, CTLT_H, BKGDCOLOR);
 
@@ -5013,6 +5009,8 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
     timer = 8;
     exit = 0;
     lastBlinkTime = GetTimeCount ();
+    IN_ClearKeysDown ();
+    WaitPadRelease ();              // the button that opened or closed the last screen must not count again here
     IN_ClearKeysDown ();
     int tHit = -1;                  // the row the finger is on
     bool tWas = false;              // the finger was down on the last round

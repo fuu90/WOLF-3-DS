@@ -34,8 +34,8 @@
 #define YESBUTTONNAME "Y"
 #define NOBUTTONNAME  "B"
 #else
-#define YESBUTTONNAME "Y"
-#define NOBUTTONNAME  "N"
+#define YESBUTTONNAME "A"
+#define NOBUTTONNAME  "B"
 #endif
 
 #include "foreign.h"

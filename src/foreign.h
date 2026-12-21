@@ -3,15 +3,15 @@
 
 #define CURGAME	    "You are currently in\n"\
 		            "a game. Continuing will\n"\
-		            "erase old game. Ok?"
+		            "erase old game. Ok? (A or B)"
 
 #define GAMESVD	    "There's already a game\n"\
 		            "saved at this position.\n"\
-		            "      Overwrite?"
+		            "      Overwrite? (A or B)"
 
 #define ENDGAMESTR	"Are you sure you want\n"\
 					"to end the game you\n"\
-					"are playing? (Y or N):"
+					"are playing? (A or B)"
 
 #define STR_NG	"New Game"
 #define	STR_SD	"Sound"
