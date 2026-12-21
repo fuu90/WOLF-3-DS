@@ -2054,8 +2054,8 @@ DrawWallMenu (void)
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
             hintPreset == 0 ? "How helpful the hints are.\nObvious: easy to notice."
-          : hintPreset == 1 ? "How helpful the hints are.\nNormal: help and searching."
-          : hintPreset == 2 ? "How helpful the hints are.\nSubtle: pay close attention."
+          : hintPreset == 1 ? "How helpful the hints are.\nNormal: picture, faint sound."
+          : hintPreset == 2 ? "How helpful the hints are.\nSubtle: faint sound only."
                             : "How helpful the hints are.\nCustom: your own settings.",
             "Set the picture and sound hints\nyourself, one by one.",
             "Touch the bottom screen to see\nthe map of the level.",

@@ -161,37 +161,39 @@ byte HintPixel (byte col, int, int, int)
 //
 ////////////////////////////////////////////////////////////////////
 
-// audio part of a preset (Obvious / Normal / Subtle): always Same Room
+// audio part of a preset
 static void ApplyAudioPreset (int p)
 {
     audioOn = true;
-    audioWhen = 0;
-    if (p == 0)      { srVol = 2; srFreq = 2; srReach = 0; }   // Obvious: loud, often, whole room
-    else if (p == 1) { srVol = 1; srFreq = 1; srReach = 0; }   // Normal
-    else             { srVol = 0; srFreq = 0; srReach = 1; }   // Subtle: soft, rare, only when close
+    if (p == 0)         // Obvious: Same Room, loud, often, whole room
+    {
+        audioWhen = 0; srVol = 2; srFreq = 2; srReach = 0;
+    }
+    else                // Normal and Subtle: Very Vague
+    {
+        audioWhen = 2; srVol = 1; srFreq = 1; srReach = 0;
+    }
 }
 
 void ApplyHintPreset (int p)
 {
     hintPreset = p;
-    secretVisual = true;
+    secretVisual = (p != 2);        // Obvious and Normal: picture hint on; Subtle: sound only
     ApplyAudioPreset (p);
 }
 
 void ApplyHintFromOldAudio (int oldAudio)      // old config files: 0 off, 1 obvious, 2 subtle
 {
+    hintPreset = 3;
     if (oldAudio == 0)
     {
         audioOn = false;
-        hintPreset = 3;
+        return;
     }
-    else
-    {
-        const bool vis = secretVisual;
-        ApplyHintPreset (oldAudio == 1 ? 0 : 2);
-        secretVisual = vis;
-        hintPreset = 3;
-    }
+    audioOn = true;
+    audioWhen = 0;
+    if (oldAudio == 1) { srVol = 2; srFreq = 2; srReach = 0; }      // the old Obvious
+    else               { srVol = 0; srFreq = 0; srReach = 1; }      // the old Subtle
 }
 
 static byte roomSeen[MAPSIZE][MAPSIZE];
