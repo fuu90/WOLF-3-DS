@@ -240,7 +240,7 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1 && ct <= 2) cVol = ct;
                         if (read(file,&ct,1) == 1 && ct <= 2) cFreq = ct;
                         if (read(file,&ct,1) == 1 && ct <= 1) cReach = ct;
-                        if (read(file,&ct,1) == 1 && ct <= 3) hintDelay = ct;
+                        if (read(file,&ct,1) == 1 && ct <= 4) hintDelay = ct;
                     }
                 }
                 else if (oldAudio >= 0)

@@ -470,15 +470,15 @@ static void LedPulse (MCU_InfoLedPattern &p, int r, int g, int b)
     }
 }
 
-// two quick flashes
+// 100%: a long flash, a short pause, and a long flash again
 static void LedDouble (MCU_InfoLedPattern &p, int r, int g, int b)
 {
-    const int on[] = { 0, 1, 2, 3, 6, 7, 8, 9 };        // two flashes, each 200 ms long
-    for (int j = 0; j < 8; j++)
+    for (int j = 0; j < 26; j++)
     {
-        p.redPattern[on[j]] = r;
-        p.greenPattern[on[j]] = g;
-        p.bluePattern[on[j]] = b;
+        if (j == 12 || j == 13) continue;               // the short pause
+        p.redPattern[j] = r;
+        p.greenPattern[j] = g;
+        p.bluePattern[j] = b;
     }
 }
 
@@ -555,7 +555,7 @@ static void LedPlay (ledkind kind)
         case WLED_HEALTHFULL:
         case WLED_TREASUREFULL:
         case WLED_SECRETFULL:
-        case WLED_AMMOFULL:   ledOffAt = SDL_GetTicks () + 700; break;
+        case WLED_AMMOFULL:   ledOffAt = SDL_GetTicks () + 1400; break;
         default:              ledOffAt = 0; break;
     }
 }

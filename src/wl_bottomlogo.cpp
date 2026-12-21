@@ -33,6 +33,48 @@ void DrawBottomLogo (void)
     for (int bx = 0; bx < 320; bx++)
         for (int by = 0; by < 240; by++)
             memcpy (fb + bpp * (240 * bx + (239 - by)), pix[bottomLogoPix[by * 320 + bx]], bpp);
+    // version number, lower right corner (a tiny 5x7 font, drawn double size)
+    {
+        static const char *const glyph[12][7] = {
+            {"01110","10001","10011","10101","11001","10001","01110"},
+            {"00100","01100","00100","00100","00100","00100","01110"},
+            {"01110","10001","00001","00010","00100","01000","11111"},
+            {"11110","00001","00001","01110","00001","00001","11110"},
+            {"00010","00110","01010","10010","11111","00010","00010"},
+            {"11111","10000","11110","00001","00001","10001","01110"},
+            {"00110","01000","10000","11110","10001","10001","01110"},
+            {"11111","00001","00010","00100","01000","01000","01000"},
+            {"01110","10001","10001","01110","10001","10001","01110"},
+            {"01110","10001","10001","01111","00001","00010","01100"},
+            {"00000","00000","00000","00000","00000","00000","00100"},
+            {"00000","00000","10001","10001","01010","01010","00100"}
+        };
+        char ver[16];
+        snprintf (ver, sizeof (ver), "v%s", APP_VERSION);
+        const int n = (int) strlen (ver);
+        const int S = 2;
+        int x0 = 320 - 4 - n * 6 * S + S;
+        const int y0 = 240 - 4 - 7 * S;
+        const int c = 230 * dim / 100;
+        u8 col[4];
+        if (bpp == 4)      { col[0] = 255; col[1] = c; col[2] = c; col[3] = c; }
+        else if (bpp == 3) { col[0] = c; col[1] = c; col[2] = c; }
+        else { const u16 v = ((c >> 3) << 11) | ((c >> 2) << 5) | (c >> 3); col[0] = v & 255; col[1] = v >> 8; }
+        for (int i = 0; i < n; i++)
+        {
+            const int g = ver[i] == 'v' ? 11 : ver[i] == '.' ? 10 : ver[i] - '0';
+            if (g < 0 || g > 11) continue;
+            for (int gy = 0; gy < 7; gy++)
+                for (int gx = 0; gx < 5; gx++)
+                    if (glyph[g][gy][gx] == '1')
+                        for (int dy = 0; dy < S; dy++)
+                            for (int dx = 0; dx < S; dx++)
+                            {
+                                const int px = x0 + i * 6 * S + gx * S + dx, py = y0 + gy * S + dy;
+                                memcpy (fb + bpp * (240 * px + (239 - py)), col, bpp);
+                            }
+        }
+    }
     gfxFlushBuffers ();
     bottomDirty = false;            // the menus own the touch screen now (nothing to wipe behind them)
 }

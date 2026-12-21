@@ -248,6 +248,7 @@ CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
     {1, "Hint Preset", 0},
+    {1, "Desperate Search", 0},
     {1, "Touch Screen Map", 0},
     {1, "Change View", 0}
 };
@@ -738,26 +739,6 @@ DrawMainMenu (void)
         SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     }
 
-    // version number, bottom right
-    {
-        char ver[16];
-        word vw = 0, vh = 0;
-        const int oldFont = fontnumber;                 // the menu list must keep its own font
-        const byte oldFc = fontcolor, oldBc = backcolor;
-        const word oldX = PrintX, oldY = PrintY;
-        snprintf (ver, sizeof (ver), "v%s", APP_VERSION);
-        fontnumber = 0;
-        VW_MeasurePropString (ver, &vw, &vh);
-        SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
-        PrintX = (int) screenWidth - vw - 5;
-        PrintY = (int) screenHeight - vh - 3;
-        US_Print (ver);
-        fontnumber = oldFont;
-        fontcolor = oldFc;
-        backcolor = oldBc;
-        PrintX = oldX;
-        PrintY = oldY;
-    }
     VW_UpdateScreen ();
 }
 
@@ -1139,20 +1120,19 @@ static const char *const presetDesc[8] = {
     "The picture is your only clue.\nIt is silent.",
     "No picture. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
-    "Sound hints only wake up once you\nhave explored most of the level."
+    "Hints for a secret."
 };
 #define HP_BY   76
-#define HP_H    (13 * 8 + 15)
-static CP_iteminfo HPItems = { NM_X, HP_BY, 8, 0, 24 };
-static CP_itemtype HPMenu[8] = {
+#define HP_H    (13 * 7 + 15)
+static CP_iteminfo HPItems = { NM_X, HP_BY, 7, 0, 24 };
+static CP_itemtype HPMenu[7] = {
     {1, "I'm a Dumbass", 0},
     {1, "Obvious", 0},
     {1, "Just Listen", 0},
     {1, "Listen Closely", 0},
     {1, "Just Look", 0},
     {1, "OG", 0},
-    {1, "Custom", 0},
-    {1, "Desperate Search", 0}
+    {1, "Custom", 0}
 };
 
 static void HPRoutine (int w)
@@ -1202,16 +1182,11 @@ static void DrawHPScreen (void)
     PrintY = 22;
     US_CPrint ("You can change these anytime in More Options.");
 
-    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    PrintX = (NM_X) + 140;
-    PrintY = HP_BY + 7 * 13;
-    US_Print (hintDelay ? "On" : "Off");
-
     DrawMenuGun (&HPItems);
     VW_UpdateScreen ();
 }
 
-static void RunHintPresetMenu (void)
+static bool RunHintPresetMenu (void)       // true = a preset was chosen, false = backed out with B
 {
     int which;
 
@@ -1226,13 +1201,7 @@ static void RunHintPresetMenu (void)
         {
             ApplyHintPreset (which);
             WaitPadRelease ();
-            return;
-        }
-        else if (which == 7)            // Desperate Search on / off
-        {
-            hintDelay = !hintDelay;
-            DrawHPScreen ();
-            WaitPadRelease ();
+            return true;
         }
         else if (which == 6)            // Custom: a warning first
         {
@@ -1242,19 +1211,20 @@ static void RunHintPresetMenu (void)
                 RunCustomHints ();
                 ApplyHintPreset (6);
                 WaitPadRelease ();
-                return;
+                return true;
             }
             DrawHPScreen ();
             WaitPadRelease ();
         }
     }
     while (which >= 0);
+    return false;
 }
 
-static void
+static bool
 NewGameHintsMenu (void)
 {
-    RunHintPresetMenu ();
+    return RunHintPresetMenu ();
 }
 
 ////////////////////////////////////////////////////////////////////
@@ -1345,6 +1315,7 @@ CP_NewGame (int)
 
 #endif
 
+  secondpart:
     DrawNewGame ();
     which = HandleMenu (&NewItems, &NewMenu[0], DrawNewGameDiff);
     if (which < 0)
@@ -1360,7 +1331,11 @@ CP_NewGame (int)
     }
 
     ShootSnd ();
-    NewGameHintsMenu ();                    // choose the secret hints and the touch screen map
+    if (!NewGameHintsMenu ())               // choose the secret hints; B goes back to the difficulty
+    {
+        MenuFadeOut ();
+        goto secondpart;
+    }
     activeGameName[0] = 0;
     NewGame (which, episode);
     StartGame = 1;
@@ -2114,13 +2089,19 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 3)            // Touch Screen Map
+        else if (which == 3)            // Desperate Search: Off, 5 seconds, 1 minute, 2 minutes, Exit Elevator
+        {
+            hintDelay = (hintDelay + 1) % 5;
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
+        else if (which == 4)            // Touch Screen Map
         {
             autoMapOn = !autoMapOn;
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 4)            // Change View (its own screen, then back here)
+        else if (which == 5)            // Change View (its own screen, then back here)
         {
             WaitPadRelease ();
             CP_ChangeView (0);
@@ -2146,7 +2127,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 5 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 6 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2158,19 +2139,21 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[5] = {
+        const char *wd[6] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
             "Pick how the hints help you, from\neasiest to hardest.",
+            "When the sound hints wake up.\nOff: right away.",
             "Touch the bottom screen to see\nthe map of the level.",
             "Make the game screen bigger\nor smaller."
         };
-        SetDescs (wd, 5, SM_X - 8, box1 + 5 * 13 + 10, SM_W);
+        SetDescs (wd, 6, SM_X - 8, box1 + 6 * 13 + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    const char *vals[5] = { ">", ">", PresetName (), autoMapOn ? "On" : "Off", ">" };
-    for (int i = 0; i < 5; i++)
+    static const char *const delayN[5] = { "Off", "5 Seconds", "1 Minute", "2 Minutes", "Exit Elevator" };
+    const char *vals[6] = { ">", ">", PresetName (), delayN[hintDelay], autoMapOn ? "On" : "Off", ">" };
+    for (int i = 0; i < 6; i++)
     {
         PrintX = SM_X + 190;
         PrintY = WallItems.y + i * 13;
