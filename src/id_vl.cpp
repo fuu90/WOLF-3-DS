@@ -393,6 +393,18 @@ void VL_PresentBuffer (SDL_Surface *src)
         bottomDirty = false;
     }
 
+    // menus: keep the red logo on the touch screen (drawn again a few times a second)
+    if(menuStereo && !menuBottomPreview)
+    {
+        static unsigned lastLogo = 0;
+        const unsigned nowT = SDL_GetTicks();
+        if(nowT - lastLogo > 250)
+        {
+            lastLogo = nowT;
+            DrawBottomLogo();
+        }
+    }
+
     const bool menuBottomEnabled = false;
     if(menuBottomEnabled && menuStereo)
         MenuBottomScreen(src);

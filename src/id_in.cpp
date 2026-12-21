@@ -610,7 +610,7 @@ boolean IN_CheckAck (void)
 		return true;
 
 	// tap = A (only on the first screens, before a game is running)
-	if(!ingame)
+	if(!ingame && !menuStereo)
 	{
 		hidScanInput();
 		if(hidKeysHeld() & KEY_TOUCH)

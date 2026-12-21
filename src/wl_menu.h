@@ -195,6 +195,7 @@ int CP_NewGame(int);
 int CP_Sound(int);
 int CP_WallPress(int);
 int CP_GameMenu(int);
+void MakeSaveName(char *out);
 void DrawWallMenu(void);
 int  CP_LoadGame(int quick);
 int  CP_SaveGame(int quick);
@@ -219,12 +220,12 @@ enum {MOUSE,JOYSTICK,KEYBOARDBTNS,KEYBOARDMOVE};        // FOR INPUT TYPES
 enum menuitems
 {
         backtodemo,         // "Back to Game": only shown while a game is running
-        newgame,
-        gamemenu,           // "Game": Load Game, Save Game, End Game
-        viewscores,         // becomes "End Game" once a game has started
+        newgame,            // becomes "Save Game" while a game is running
+        gamemenu,           // "Game": Load Game, New Game (in a game) / Save Game, End Game
         soundmenu,
         control,
-        wallpress,          // "WallPressing"
+        wallpress,          // "More Options"
+        viewscores,         // "High Scores"
         updatemenu,         // "Check for Updates"
 
 #ifndef GOODTIMES

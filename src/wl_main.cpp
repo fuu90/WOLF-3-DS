@@ -228,6 +228,7 @@ void ReadConfig(void)
                     if (read(file,&ct,1) == 1 && ct <= 2) srVol = ct;
                     if (read(file,&ct,1) == 1 && ct <= 2) srFreq = ct;
                     if (read(file,&ct,1) == 1 && ct <= 1) srReach = ct;
+                    if (read(file,&ct,1) == 1) gyroStartOn = ct != 0;
                 }
                 else if (oldAudio >= 0)
                     ApplyHintFromOldAudio (oldAudio);
@@ -415,6 +416,8 @@ void WriteConfig(void)
         ct = srFreq;
         write(file,&ct,1);
         ct = srReach;
+        write(file,&ct,1);
+        ct = gyroStartOn;
         write(file,&ct,1);
 
         close(file);
@@ -1815,6 +1818,7 @@ static void DemoLoop()
 
         if (startgame || loadedgame)
         {
+            GyroGameStart ();
             GameLoop (); // true start game
             if(!param_nowait)
             {

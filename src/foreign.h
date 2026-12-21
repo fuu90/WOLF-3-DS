@@ -19,7 +19,7 @@
 #define	STR_LG	"Load Game"
 #define	STR_SG	"Save Game"
 #define	STR_CV	"Change View"
-#define	STR_VS	"View Scores"
+#define	STR_VS	"High Scores"
 #define STR_EG	"End Game"
 #define	STR_BD	"Back to Demo"
 #define STR_QT	"Quit"

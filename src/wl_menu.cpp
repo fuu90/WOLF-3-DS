@@ -67,10 +67,10 @@ CP_itemtype MainMenu[] = {
     {1, STR_BD, 0},
     {1, STR_NG, CP_NewGame},
     {1, "Game", CP_GameMenu},
-    {1, STR_VS, CP_ViewScores},
     {1, STR_SD, CP_Sound},
     {1, STR_CL, CP_Control},
     {1, "More Options", CP_WallPress},
+    {1, STR_VS, CP_ViewScores},
     {1, "Check for Updates", CP_Update},
 
 #ifndef GOODTIMES
@@ -248,7 +248,7 @@ CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
     {1, "Hint Preset", 0},
-    {1, "Customise Hints", 0},
+    {1, "    Customise Hints", 0},
     {1, "Touch Screen Map", 0},
     {1, "Change View", 0}
 };
@@ -664,6 +664,9 @@ DrawMainMenu (void)
     //
     // CHANGE "GAME" AND "DEMO"
     //
+    // in a running game the row next to "Back to Game" is "Save Game" (New Game moves into the Game menu)
+    strcpy (MainMenu[newgame].string, ingame ? STR_SG : STR_NG);
+    MainMenu[newgame].routine = ingame ? CP_SaveGame : CP_NewGame;
     if (ingame)
     {
 #ifndef JAPAN
@@ -1791,10 +1794,10 @@ static CP_iteminfo CustItems = { SM_X, 50, 6, 0, 52 };
 static CP_itemtype CustMenu[6] = {
     {1, "Visual Difference", 0},
     {1, "Audio Hint", 0},
-    {1, "Audio Plays When", 0},
-    {1, "Volume", 0},
-    {1, "How Often", 0},
-    {1, "Reach", 0}
+    {1, "    Audio Plays When", 0},
+    {1, "        Volume", 0},
+    {1, "        How Often", 0},
+    {1, "        Reach", 0}
 };
 
 static void DrawCust (void)
@@ -1897,44 +1900,119 @@ static void RunCustomHints (void)
     while (which >= 0);
 }
 
-// ---- main menu: Game (Load Game, Save Game, End Game)
-static CP_iteminfo GameItems = { SM_X, 50, 3, 0, 52 };
+// ---- main menu: Game. Left: Load Game, New Game (Save Game when no game), End Game. Right: the save slots.
+#define GLX     8
+#define GLW     118
+#define GRX     130
+#define GRW     262
+#define GBOX    50
+#define SLOT_X  (GRX + 28)
+#define SLOT_Y  (GBOX + 5)
+
+static CP_iteminfo GameItems = { GLX + 2, GBOX + 3, 3, 0, 24 };
+static CP_iteminfo SlotItems = { GRX + 4, SLOT_Y, 10, 0, 24 };
 static CP_itemtype GameMenuRows[3] = {
     {1, "Load Game", 0},
-    {1, "Save Game", 0},
+    {1, "New Game", 0},
     {1, "End Game", 0}
 };
+static int slotLast = 0;
 
-static void DrawGameMenu (void)
+static void PrintSlot (int w, int color)
+{
+    SETFONTCOLOR (color, BKGDCOLOR);
+    DrawOutline (SLOT_X, SLOT_Y + w * 13, GRW - 28 - 8, 11, color, color);
+    PrintX = SLOT_X + 2;
+    PrintY = SLOT_Y + w * 13 + 1;
+    fontnumber = 0;
+    if (SaveGamesAvail[w])
+        US_Print (SaveGameNames[w]);
+    else
+        US_Print ("      - " STR_EMPTY " -");
+}
+
+static void TrackSlot (int w)
+{
+    PrintSlot (slotLast, TEXTCOLOR);
+    PrintSlot (w, HIGHLIGHT);
+    slotLast = w;
+}
+
+// slotMode 0: the left list is in use and the slots are greyed; 1: the slots are active
+static void DrawGameMenu (int slotMode)
 {
     ClearMScreen ();
 
-    const int box = 50;
-    GameItems.x = SM_X - 6;
-    GameItems.indent = 28;
-    GameItems.y = box + 3;
-    GameMenuRows[1].active = ingame ? 1 : 0;        // only while a game is running
+    // in a running game: New Game is here (Save Game is on the main menu); otherwise this row is the greyed Save Game
+    strcpy (GameMenuRows[1].string, ingame ? "New Game" : "Save Game");
+    GameMenuRows[1].active = ingame ? 1 : 0;
     GameMenuRows[2].active = ingame ? 1 : 0;
 
-    DrawWindow (SM_X - 8, box, SM_W, 3 * 13 + 6, BKGDCOLOR);
+    DrawWindow (GLX, GBOX, GLW, 3 * 13 + 6, BKGDCOLOR);
+    DrawWindow (GRX, GBOX, GRW, 10 * 13 + 10, BKGDCOLOR);
+
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
     WindowW = screenWidth;
-    PrintY = box - 14;
+    PrintY = GBOX - 14;
     US_CPrint ("Game");
 
     DrawMenu (&GameItems, GameMenuRows);
 
-    static const char *const gd[3] = {
-        "Continue a saved game.",
-        "Save the game you are playing.",
-        "Stop this game and go back\nto the main menu."
-    };
-    SetDescs (gd, 3, SM_X - 8, box + 3 * 13 + 10, SM_W);
+    for (int i = 0; i < 10; i++)
+        PrintSlot (i, slotMode ? TEXTCOLOR : DEACTIVE);
+    if (slotMode)
+        PrintSlot (SlotItems.curpos, HIGHLIGHT);
+    slotLast = SlotItems.curpos;
+    fontnumber = 0;
 
-    DrawMenuGun (&GameItems);
+    DrawMenuGun (slotMode ? &SlotItems : &GameItems);
     VW_UpdateScreen ();
+}
+
+void DrawLSAction (int which);
+// pick a slot to load; returns 1 when a game was loaded
+static int RunLoadSlots (void)
+{
+    FILE *file;
+    char name[13];
+    char loadpath[300];
+    int which;
+
+    DrawGameMenu (1);
+    do
+    {
+        which = HandleMenu (&SlotItems, &LSMenu[0], TrackSlot);
+        if (which >= 0 && SaveGamesAvail[which])
+        {
+            ShootSnd ();
+            strcpy (name, SaveName);
+            name[7] = which + '0';
+            if (configdir[0])
+                snprintf (loadpath, sizeof (loadpath), "%s/%s", configdir, name);
+            else
+                strcpy (loadpath, name);
+
+            file = fopen (loadpath, "rb");
+            if (!file)
+                continue;
+            fseek (file, 32, SEEK_SET);
+
+            DrawLSAction (0);
+            loadedgame = true;
+            strcpy (activeGameName, SaveGameNames[which]);
+            LoadTheGame (file, 96 + 8, 80 + 5);
+            fclose (file);
+
+            StartGame = 1;
+            ShootSnd ();
+            MenuFadeOut ();
+            return 1;
+        }
+    }
+    while (which >= 0);
+    return 0;
 }
 
 int
@@ -1943,25 +2021,35 @@ CP_GameMenu (int)
     int which;
 
     GameItems.curpos = 0;
-    DrawGameMenu ();
+    SlotItems.curpos = 0;
+    DrawGameMenu (0);
     MenuFadeIn ();
     WaitKeyUp ();
     do
     {
-        which = HandleMenu (&GameItems, GameMenuRows, DescRoutine);
+        which = HandleMenu (&GameItems, GameMenuRows, NULL);
         if (which >= 0 && GameMenuRows[which].active)
         {
             if (which == 0)
-                CP_LoadGame (0);
-            else if (which == 1)
-                CP_SaveGame (0);
-            else if (CP_EndGame (0))
-                StartGame = 1;
-            if (StartGame)
-                return 0;               // a game was loaded or ended: leave the menus
-            DrawGameMenu ();
-            MenuFadeIn ();
-            WaitPadRelease ();
+            {
+                WaitPadRelease ();
+                if (RunLoadSlots ())
+                    return 0;           // a game was loaded: leave the menus
+                DrawGameMenu (0);
+                WaitPadRelease ();
+            }
+            else
+            {
+                if (which == 1)
+                    CP_NewGame (0);
+                else if (CP_EndGame (0))
+                    StartGame = 1;
+                if (StartGame)
+                    return 0;           // a game was started or ended: leave the menus
+                DrawGameMenu (0);
+                MenuFadeIn ();
+                WaitPadRelease ();
+            }
         }
     }
     while (which >= 0);
@@ -2194,7 +2282,7 @@ CP_LoadGame (int quick)
             loadedgame = true;
             strcpy (activeGameName, SaveGameNames[which]);
 
-            LoadTheGame (file, LSA_X + 8, LSA_Y + 5);
+            LoadTheGame (file, 96 + 8, 80 + 5);
             fclose (file);
 
             StartGame = 1;
@@ -2244,7 +2332,7 @@ TrackWhichGame (int w)
 
 
 // Name for a new save slot: the 3DS owner's name, then the date and time
-static void MakeSaveName (char *out)
+void MakeSaveName (char *out)
 {
     static char owner[16] = "";
     static bool tried = false;
@@ -2516,10 +2604,11 @@ CP_itemtype CtlMenuT[] = {
     {1, "Strafe Speed", 0},
     {1, "Turn Speed", 0},
     {1, "L/R Double-tap 180", 0},
-    {1, "Gyro Only When Still", 0}
+    {1, "Gyro Only When Still", 0},
+    {1, "Gyro On At Start", 0}
 };
-CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 8, 0, 24 };
-#define CTLT_H      (8 * 13 + 10)
+CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 9, 0, 24 };
+#define CTLT_H      (9 * 13 + 10)
 
 #define CTL2_VALX   (CTL_X + 150)
 #define CTL2_H      (7 * 13 + 10)
@@ -2618,7 +2707,7 @@ static void DrawCtlTop (void)
     fontnumber = 0;
     DrawMenu (&CtlItemsT, &CtlMenuT[0]);
 
-    static const char *const td[8] = {
+    static const char *const td[9] = {
         "Choose the button for each action.",
         "How strongly the gyro turns you.",
         "How fast the C-Stick turns you.",
@@ -2626,13 +2715,14 @@ static void DrawCtlTop (void)
         "How fast you slide sideways.",
         "How fast you turn.",
         "Double-tap L or R to turn around\ninstantly.",
-        "Gyro only works while you are\nstanding still."
+        "Gyro only works while you are\nstanding still.",
+        "Gyro is already on when a game\nstarts. Your gyro button still toggles it."
     };
-    SetDescs (td, 8, CTL_X - 8, top + CTLT_H + 4, CTL_W);
+    SetDescs (td, 9, CTL_X - 8, top + CTLT_H + 4, CTL_W);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     char sp[16];
-    const char *vals[8];
+    const char *vals[9];
     snprintf (sp, sizeof (sp), "%d%%", gyroPct[gyroSensIdx]);
     char v1[16], v2[16], v4[16], v5[16];
     snprintf (v1, sizeof (v1), "%s", sp);
@@ -2647,7 +2737,8 @@ static void DrawCtlTop (void)
     vals[5] = v5;
     vals[6] = turn180 ? "On" : "Off";
     vals[7] = gyroStill ? "On" : "Off";
-    for (int i = 0; i < 8; i++)
+    vals[8] = gyroStartOn ? "On" : "Off";
+    for (int i = 0; i < 9; i++)
     {
         PrintX = CTL2_VALX;
         PrintY = CtlItemsT.y + i * 13;
@@ -2832,12 +2923,14 @@ CP_Control (int)
             WaitPadRelease ();
             DrawCtlTop ();
         }
-        else if (which == 6 || which == 7)
+        else if (which == 6 || which == 7 || which == 8)
         {
             if (which == 6)
                 turn180 = !turn180;
-            else
+            else if (which == 7)
                 gyroStill = !gyroStill;
+            else
+                gyroStartOn = !gyroStartOn;
             WaitPadRelease ();
             DrawCtlTop ();
         }

@@ -1219,11 +1219,13 @@ CheckHighScore (int32_t score, word other)
 #else
     StartCPMusic (ROSTER_MUS);
 #endif
+    if (n != -1)
+        MakeSaveName (Scores[n].name);      // no keyboard: named like a save game (3DS owner, date, time)
     DrawHighScores ();
 
     VW_FadeIn ();
 
-    if (n != -1)
+    if (false)
     {
         //
         // got a high score
