@@ -249,7 +249,6 @@ CP_itemtype CusMenu[] = {
 CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
-    {1, "Other Toggles", 0},
     {1, "Secret Hint: Visual", 0},
     {1, "Secret Hint: Audio", 0},
     {1, "Touch Screen Map", 0}
@@ -657,8 +656,8 @@ DrawMainMenu (void)
     int boxTop = BoxTopUnder (C_OPTIONSPIC);
     {
         const int mh = MENU_H - 13 * MainMenuFirst;         // keep the whole box on the screen
-        if (boxTop + mh > (int) screenHeight - 2)
-            boxTop = (int) screenHeight - 2 - mh;
+        if (boxTop + mh > (int) screenHeight - 14)
+            boxTop = (int) screenHeight - 14 - mh;
     }
     MainItems.y = boxTop + 3;
     DrawMenuPrompts ((MENU_X) - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst);
@@ -1607,17 +1606,45 @@ DrawSoundMenu (void)
 static void WaitPadRelease (void);
 
 // One row of a "More Options" sub menu: On/Off (kind 0), Touch Screen Dimming percent (kind 1), Dim Only After (kind 2)
-struct OptRow { const char *label; bool *flag; int kind; };
+struct OptRow { const char *label; bool *flag; int kind; const char *desc; };
+
+// the little description box under a menu list: shows the text of the highlighted row
+static const char *descList[16];
+static int descX = 0, descY = 0, descW = 0;
+static void SetDescs (const char *const *list, int n, int x, int y, int w)
+{
+    for (int i = 0; i < n && i < 16; i++)
+        descList[i] = list[i];
+    descX = x;
+    descY = y;
+    descW = w;
+}
+static void DescRoutine (int w)
+{
+    if (w < 0 || w >= 16 || !descList[w])
+        return;
+    DrawWindow (descX, descY, descW, 32, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    WindowX = descX + 6;
+    WindowW = descW - 12;
+    PrintX = WindowX;
+    PrintY = descY + 5;
+    US_Print (descList[w]);
+    VW_UpdateScreen ();
+}
 
 static OptRow ledRows[6] = {
-    { "Hit LED", &hitLed, 0 }, { "Secret LED", &secretLed, 0 }, { "Shooting LED", &shootLed, 0 },
-    { "Health LED", &healthLed, 0 }, { "Ammo LED", &ammoLed, 0 }, { "Treasure LED", &treasureLed, 0 }
+    { "Hit LED", &hitLed, 0, "Red light when you are hit." },
+    { "Secret LED", &secretLed, 0, "Purple pulse when a secret wall opens." },
+    { "Shooting LED", &shootLed, 0, "Yellow flash when you fire." },
+    { "Health LED", &healthLed, 0, "Green light for health pickups\nand full health." },
+    { "Ammo LED", &ammoLed, 0, "Blue light for ammo pickups\nand full ammo." },
+    { "Treasure LED", &treasureLed, 0, "White light for treasure\nand all treasure found." }
 };
 static OptRow dimRows[2] = {
-    { "Touch Screen Dimming", NULL, 1 }, { "Dim Only After", NULL, 2 }
-};
-static OptRow toggleRows[2] = {
-    { "L/R Double-tap 180", &turn180, 0 }, { "Gyro Only When Still", &gyroStill, 0 }
+    { "Touch Screen Dimming", NULL, 1, "How dim the touch screen is.\nPress A to step through the levels." },
+    { "Dim Only After", NULL, 2, "Dim only from this hour until 9 AM\n(3DS clock). Off = always dim." }
 };
 
 static void
@@ -1639,6 +1666,13 @@ DrawOptMenu (const char *title, OptRow *rows, int n, CP_iteminfo &it, CP_itemtyp
     US_CPrint (title);
 
     DrawMenu (&it, items);
+
+    {
+        const char *dl[8];
+        for (int i = 0; i < n; i++)
+            dl[i] = rows[i].desc;
+        SetDescs (dl, n, SM_X - 8, box + n * 13 + 10, SM_W);
+    }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     for (int i = 0; i < n; i++)
@@ -1681,7 +1715,7 @@ RunOptMenu (const char *title, OptRow *rows, int n)
     WaitKeyUp ();
     do
     {
-        which = HandleMenu (&it, items, NULL);
+        which = HandleMenu (&it, items, DescRoutine);
         if (which >= 0 && which < n)
         {
             if (rows[which].kind == 1)
@@ -1711,7 +1745,7 @@ CP_WallPress (int)
 
     do
     {
-        which = HandleMenu (&WallItems, &WallMenu[0], NULL);
+        which = HandleMenu (&WallItems, &WallMenu[0], DescRoutine);
         if (which == 0)
         {
             RunOptMenu ("LED Options", ledRows, 6);
@@ -1724,17 +1758,11 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 2)
+        else if (which >= 2 && which <= 4)      // secret hints (picture, sound) and the touch screen map
         {
-            RunOptMenu ("Other Toggles", toggleRows, 2);
-            DrawWallMenu ();
-            WaitPadRelease ();
-        }
-        else if (which >= 3 && which <= 5)      // secret hints (picture, sound) and the touch screen map
-        {
-            if (which == 3)
+            if (which == 2)
                 secretVisual = !secretVisual;
-            else if (which == 4)                // the sound hint steps through Off, Obvious, Subtle
+            else if (which == 3)                // the sound hint steps through Off, Obvious, Subtle
                 secretAudio = (secretAudio + 1) % 3;
             else
                 autoMapOn = !autoMapOn;
@@ -1759,13 +1787,13 @@ DrawWallMenu (void)
 {
     ClearMScreen ();
 
-    // one box: three sub menus (LED Options, Touch Screen Dimming, Other Toggles), then the hints and the map
+    // one box: two sub menus (LED Options, Touch Screen Dimming), then the hints and the map
     const int box1 = 50;
     WallItems.x = SM_X - 6;
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 6 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 5 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1776,10 +1804,21 @@ DrawWallMenu (void)
 
     DrawMenu (&WallItems, &WallMenu[0]);
 
+    {
+        static const char *const wd[5] = {
+            "Choose which events light the\nnotification LED.",
+            "Dim the touch screen, and choose\nwhen the dimming starts.",
+            "Secret walls show a slightly different\npicture. SELECT here: preview.",
+            "A ping plays near secret walls.\nOff, Obvious or Subtle.",
+            "Touch the bottom screen to see\nthe map of the level."
+        };
+        SetDescs (wd, 5, SM_X - 8, box1 + 5 * 13 + 10, SM_W);
+    }
+
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    const char *vals[6] = { ">", ">", ">", secretVisual ? "On" : "Off",
+    const char *vals[5] = { ">", ">", secretVisual ? "On" : "Off",
                             secretAudio == 1 ? "Obvious" : (secretAudio == 2 ? "Subtle" : "Off"), autoMapOn ? "On" : "Off" };
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < 5; i++)
     {
         PrintX = SM_X + 190;
         PrintY = WallItems.y + i * 13;
@@ -2211,17 +2250,26 @@ CP_itemtype CtlMenu2[] = {
     {1, "Strafe", 0},
     {1, "Turn", 0},
     {1, "Gyro (Hold)", 0},
-    {1, "Gyro (On/Off)", 0},
+    {1, "Gyro (On/Off)", 0}
+};
+CP_iteminfo CtlItems2 = { CTL_X, CTL_Y, 7, 0, 24 };
+
+// top Controls list: Bindings sub menu, the sensitivities and speeds, and the two toggles
+CP_itemtype CtlMenuT[] = {
+    {1, "Bindings", 0},
     {1, "Gyro Sensitivity", 0},
     {1, "C-Stick Sensitivity", 0},
     {1, "Circle Pad", 0},
     {1, "Strafe Speed", 0},
-    {1, "Turn Speed", 0}
+    {1, "Turn Speed", 0},
+    {1, "L/R Double-tap 180", 0},
+    {1, "Gyro Only When Still", 0}
 };
-CP_iteminfo CtlItems2 = { CTL_X, CTL_Y, 12, 0, 24 };
+CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 8, 0, 24 };
+#define CTLT_H      (8 * 13 + 10)
 
 #define CTL2_VALX   (CTL_X + 150)
-#define CTL2_H      (12 * 13 + 10)
+#define CTL2_H      (7 * 13 + 10)
 
 static const struct { unsigned int key; const char *name; } padKeys[] = {
     { KEY_A, "A" }, { KEY_B, "B" }, { KEY_X, "X" }, { KEY_Y, "Y" },
@@ -2267,8 +2315,8 @@ static void DrawCtl2 (void)
 {
     ClearMScreen ();
     int top = BoxTopUnder (C_CONTROLPIC);
-    if (top + CTL2_H > (int) screenHeight - 2)      // 12 rows: keep the whole box on the screen
-        top = (int) screenHeight - 2 - CTL2_H;
+    if (top + CTL2_H + 36 > (int) screenHeight - 2)
+        top = (int) screenHeight - 2 - CTL2_H - 36;
     CtlItems2.x = CTL_X;
     CtlItems2.y = top + 5;
     DrawStripes (10);
@@ -2276,8 +2324,19 @@ static void DrawCtl2 (void)
     DrawMenuPrompts (CTL_X - 8, top, CTL_W, CTL2_H);
     DrawWindow (CTL_X - 8, top, CTL_W, CTL2_H, BKGDCOLOR);
 
-    fontnumber = 0;             // same font for the list now and when it is redrawn (was drawn twice, big and small)
+    fontnumber = 0;
     DrawMenu (&CtlItems2, &CtlMenu2[0]);
+
+    static const char *const bd[7] = {
+        "Put every button back to its default.",
+        "Opens doors and pushes walls.",
+        "Fires your weapon.",
+        "Slides you left and right.",
+        "Turns you left and right.",
+        "Gyro aiming works while this is held.",
+        "Press to switch gyro aiming on or off."
+    };
+    SetDescs (bd, 7, CTL_X - 8, top + CTL2_H + 4, CTL_W);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     for (int act = 0; act < 6; act++)
@@ -2286,27 +2345,62 @@ static void DrawCtl2 (void)
         PrintY = CtlItems2.y + (act + 1) * 13;
         US_Print (BindingName (bindings[act][0], bindings[act][1]));
     }
-    char sp[16];
-    PrintX = CTL2_VALX;
-    PrintY = CtlItems2.y + 7 * 13;
-    snprintf (sp, sizeof (sp), "%d%%", gyroPct[gyroSensIdx]);
-    US_Print (sp);
-    PrintX = CTL2_VALX;
-    PrintY = CtlItems2.y + 8 * 13;
-    snprintf (sp, sizeof (sp), "%d%%", speedPct[cstickIdx]);
-    US_Print (sp);
-    PrintX = CTL2_VALX;
-    PrintY = CtlItems2.y + 9 * 13;
-    US_Print (circleTurn ? "Move + Turn" : "Move + Strafe");
-    PrintX = CTL2_VALX;
-    PrintY = CtlItems2.y + 10 * 13;
-    snprintf (sp, sizeof (sp), "%d%%", speedPct[strafeSpeedIdx]);
-    US_Print (sp);
-    PrintX = CTL2_VALX;
-    PrintY = CtlItems2.y + 11 * 13;
-    snprintf (sp, sizeof (sp), "%d%%", speedPct[turnSpeedIdx]);
-    US_Print (sp);
     DrawMenuGun (&CtlItems2);
+    VW_UpdateScreen ();
+}
+
+static void DrawCtlTop (void)
+{
+    ClearMScreen ();
+    int top = BoxTopUnder (C_CONTROLPIC);
+    if (top + CTLT_H + 36 > (int) screenHeight - 2)
+        top = (int) screenHeight - 2 - CTLT_H - 36;
+    CtlItemsT.x = CTL_X;
+    CtlItemsT.y = top + 5;
+    DrawStripes (10);
+    VWB_DrawPic (PicCenterX (C_CONTROLPIC), 0, C_CONTROLPIC);
+    DrawMenuPrompts (CTL_X - 8, top, CTL_W, CTLT_H);
+    DrawWindow (CTL_X - 8, top, CTL_W, CTLT_H, BKGDCOLOR);
+
+    fontnumber = 0;
+    DrawMenu (&CtlItemsT, &CtlMenuT[0]);
+
+    static const char *const td[8] = {
+        "Choose the button for each action.",
+        "How strongly the gyro turns you.",
+        "How fast the C-Stick turns you.",
+        "Circle pad left / right turns you\nor slides you sideways.",
+        "How fast you slide sideways.",
+        "How fast you turn.",
+        "Double-tap L or R to turn around\ninstantly.",
+        "Gyro only works while you are\nstanding still."
+    };
+    SetDescs (td, 8, CTL_X - 8, top + CTLT_H + 4, CTL_W);
+
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    char sp[16];
+    const char *vals[8];
+    snprintf (sp, sizeof (sp), "%d%%", gyroPct[gyroSensIdx]);
+    char v1[16], v2[16], v4[16], v5[16];
+    snprintf (v1, sizeof (v1), "%s", sp);
+    snprintf (v2, sizeof (v2), "%d%%", speedPct[cstickIdx]);
+    snprintf (v4, sizeof (v4), "%d%%", speedPct[strafeSpeedIdx]);
+    snprintf (v5, sizeof (v5), "%d%%", speedPct[turnSpeedIdx]);
+    vals[0] = ">";
+    vals[1] = v1;
+    vals[2] = v2;
+    vals[3] = circleTurn ? "Move + Turn" : "Move + Strafe";
+    vals[4] = v4;
+    vals[5] = v5;
+    vals[6] = turn180 ? "On" : "Off";
+    vals[7] = gyroStill ? "On" : "Off";
+    for (int i = 0; i < 8; i++)
+    {
+        PrintX = CTL2_VALX;
+        PrintY = CtlItemsT.y + i * 13;
+        US_Print (vals[i]);
+    }
+    DrawMenuGun (&CtlItemsT);
     VW_UpdateScreen ();
 }
 
@@ -2431,17 +2525,16 @@ static void RebindInner (int act)
 }
 
 int
-CP_Control (int)
+CP_Bindings (int)
 {
     int which;
 
     DrawCtl2 ();
-    MenuFadeIn ();
     WaitKeyUp ();
 
     do
     {
-        which = HandleMenu (&CtlItems2, &CtlMenu2[0], NULL);
+        which = HandleMenu (&CtlItems2, &CtlMenu2[0], DescRoutine);
         if (which == 0)
         {
             WaitPadRelease ();
@@ -2455,18 +2548,52 @@ CP_Control (int)
             Rebind (which - 1);
             DrawCtl2 ();
         }
-        else if (which == 9)
+    }
+    while (which >= 0);
+
+    return 0;
+}
+
+int
+CP_Control (int)
+{
+    int which;
+
+    DrawCtlTop ();
+    MenuFadeIn ();
+    WaitKeyUp ();
+
+    do
+    {
+        which = HandleMenu (&CtlItemsT, &CtlMenuT[0], DescRoutine);
+        if (which == 0)
+        {
+            WaitPadRelease ();
+            CP_Bindings (0);
+            WaitPadRelease ();
+            DrawCtlTop ();
+        }
+        else if (which == 3)
         {
             circleTurn = !circleTurn;
             WaitPadRelease ();
-            DrawCtl2 ();
+            DrawCtlTop ();
         }
-        else if (which == 7 || which == 8 || which == 10 || which == 11)      // A steps through the speeds
+        else if (which == 6 || which == 7)
         {
-            int &idx = which == 7 ? gyroSensIdx : which == 8 ? cstickIdx : which == 10 ? strafeSpeedIdx : turnSpeedIdx;
-            idx = (idx + 1) % (which == 7 ? NUMGYRO : NUMSPEEDS);
+            if (which == 6)
+                turn180 = !turn180;
+            else
+                gyroStill = !gyroStill;
             WaitPadRelease ();
-            DrawCtl2 ();
+            DrawCtlTop ();
+        }
+        else if (which == 1 || which == 2 || which == 4 || which == 5)      // A steps through the speeds
+        {
+            int &idx = which == 1 ? gyroSensIdx : which == 2 ? cstickIdx : which == 4 ? strafeSpeedIdx : turnSpeedIdx;
+            idx = (idx + 1) % (which == 1 ? NUMGYRO : NUMSPEEDS);
+            WaitPadRelease ();
+            DrawCtlTop ();
         }
     }
     while (which >= 0);
@@ -4140,7 +4267,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
             exit = 2;
 
         // More Options: SELECT on "Secret Hint: Visual" opens the wall picture preview
-        if (item_i == &WallItems && which == 3 && (hidKeysHeld () & KEY_SELECT))
+        if (item_i == &WallItems && which == 2 && (hidKeysHeld () & KEY_SELECT))
             exit = 3;
 
     }
