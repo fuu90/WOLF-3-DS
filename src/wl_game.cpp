@@ -1061,7 +1061,7 @@ void DrawBottomBar (void)
         SIGADD (gamestate.mapon); SIGADD (gamestate.score); SIGADD (gamestate.lives);
         SIGADD (gamestate.health); SIGADD (gamestate.ammo); SIGADD (gamestate.keys);
         SIGADD (gamestate.bestweapon); SIGADD (gamestate.weapon); SIGADD (gamestate.faceframe);
-        SIGADD (touchDimIdx); SIGADD (bpp); SIGADD (viewsize);
+        SIGADD (touchDimIdx); SIGADD (bpp); SIGADD (viewsize); SIGADD (autoMapOn);
         for (int i = 0; i < 256; i += 3)            // the colours change in a flash / fade
             SIGADD (sp[i].r + sp[i].g * 3 + sp[i].b * 7);
         #undef SIGADD
@@ -1163,6 +1163,41 @@ void DrawBottomBar (void)
         memset (dst + (4 * 48 + 1 + yy) * dp + 242, bg, 76);
     BLIT (x0 + 216, y0 + 16, 16, 16, 262, 4 * 48 + 8, 36, 36)      // ammo digits, enlarged, with space around them
     #undef BLIT
+
+    // Touch Screen Map is on: a faint hint at the bottom of the touch screen
+    if (autoMapOn && ingame)
+    {
+        const SDL_Color &bc = pal[bg], &wc = pal[whiteIdx];
+        int hintIdx = bg, bestD = 1 << 30;
+        const int tr = bc.r + (wc.r - bc.r) * 35 / 100, tg = bc.g + (wc.g - bc.g) * 35 / 100, tb = bc.b + (wc.b - bc.b) * 35 / 100;
+        for (int i = 0; i < 256; i++)
+        {
+            const int dr = pal[i].r - tr, dg = pal[i].g - tg, db = pal[i].b - tb;
+            const int d = dr * dr + dg * dg + db * db;
+            if (d < bestD) { bestD = d; hintIdx = i; }
+        }
+        SDL_Surface *hs = curSurface;
+        const int hp = curPitch;
+        curSurface = botSurf;
+        curPitch = botSurf->pitch;
+        const int hf = fontnumber;
+        const byte hfc = fontcolor, hbc = backcolor;
+        const word hx = PrintX, hy = PrintY;
+        fontnumber = 0;
+        SETFONTCOLOR (hintIdx, bg);
+        word tw = 0, th = 0;
+        VW_MeasurePropString ("Touch for map", &tw, &th);
+        PrintX = (240 - tw) / 2;
+        PrintY = 240 - th - 4;
+        VWB_DrawPropString ("Touch for map");
+        fontnumber = hf;
+        fontcolor = hfc;
+        backcolor = hbc;
+        PrintX = hx;
+        PrintY = hy;
+        curSurface = hs;
+        curPitch = hp;
+    }
 
     // every teal colour on the touch screen becomes the same blue as the rest of the bar
     SDL_Color tpal[256];

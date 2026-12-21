@@ -52,10 +52,12 @@ Each effect can be switched off in More Options.
 
 **🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
 - Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
-- Secret Hint: Visual: secret walls have a slightly different hue. In More Options, press SELECT on this option to preview all wall pictures and their alt.
+- Secret Hint: Visual: secret walls use an alternative picture. Many are hand made; the rest are the normal picture with a shifted hue. In More Options, press SELECT on this option to preview all wall pictures and their alt.
 - Secret Hint: Audio: a very faint tick when you look at a secret wall nearby.
 
 <p align="center"><img src="screenshots/secret-tile.webp" width="260" alt="Hand made edits for alternative secret tiles"><br><em>Hand made edits for alternative secret tiles</em></p>
+
+<p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Original secret wall on the left, hand made alternative on the right"><br><em>Left: the normal wall. Right: its hand made alternative, used on the secret wall.</em></p>
 
 **⚙️ More Options** also has Auto Wallpress, Touch Screen Brightness and "Gyro Only When Still".
 

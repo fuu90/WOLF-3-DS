@@ -1054,6 +1054,7 @@ void    AutoMapSecretFound (int x, int y);  // a secret wall was pushed
 void    AutoMapDraw (u8 *fb, int bpp, bool force);
 int     SecretWallAt (int x, int y);        // 0 = not a secret wall (or hint off), else a number for this wall
 byte    HintPixel (byte col, int code, int tcol, int trow);
+const byte *AltWallPage (int page);   // hand made alt picture of a wall picture page (64x64, column by column), or NULL
 void    TintGallery (void);                 // test screen: every wall picture normal / warmer / cooler
 extern  int             secretTotal, secretHitsShown;   // test numbers shown on screen while Secret Hint: Visual is on
 boolean TouchingWall (void);

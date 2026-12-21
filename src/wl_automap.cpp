@@ -539,6 +539,7 @@ void TintGallery (void)
             for (int r = 0; r < rows && first + r < pages; r++)
             {
                 const byte *tex = PM_GetTexture (list[first + r]);
+                const byte *altTex = AltWallPage (list[first + r]);
                 const int y0 = 16 + r * (T + 6);
                 for (int v = 0; v < 2; v++)
                 {
@@ -548,7 +549,7 @@ void TintGallery (void)
                         {
                             byte col = tex[x * T + y];
                             if (v > 0)
-                                col = HintPixel (col, 1, x, y);
+                                col = altTex ? altTex[x * T + y] : HintPixel (col, 1, x, y);
                             buf[(y0 + y) * bufferPitch + ox + x] = col;
                         }
                 }

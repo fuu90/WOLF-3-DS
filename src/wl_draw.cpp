@@ -276,6 +276,7 @@ byte *postsource;
 int postx;
 int postwidth;
 static int posthint = 0;            // the pending wall post belongs to a secret wall: 0 no, 1 warmer tint, 2 cooler tint (optional hint)
+static int posthintpage = 0;        // wall picture page of the pending secret wall post (for the hand made alt)
 
 void ScalePost()
 {
@@ -283,6 +284,7 @@ void ScalePost()
     byte col;
     // secret wall hint (optional): a small patch of the wall picture gets a slightly different hue
     const int hint = posthint;
+    const byte *altPage = hint ? AltWallPage (posthintpage) : NULL;      // hand made alt picture (or NULL: automatic alt)
 
 #ifdef USE_SHADING
     byte *curshades = shadetable[GetShade(wallheight[postx])];
@@ -315,7 +317,7 @@ void ScalePost()
 #else
     col = postsource[yw];
 #endif
-    if (hint) col = HintPixel (col, hint, lasttexture, yw);
+    if (hint) col = altPage ? altPage[lasttexture + yw] : HintPixel (col, hint, lasttexture, yw);
     yendoffs = yendoffs * vbufPitch + postx;
     while(yoffs <= yendoffs)
     {
@@ -335,7 +337,7 @@ void ScalePost()
 #else
             col = postsource[yw];
 #endif
-            if (hint) col = HintPixel (col, hint, lasttexture, yw);
+            if (hint) col = altPage ? altPage[lasttexture + yw] : HintPixel (col, hint, lasttexture, yw);
         }
         yendoffs -= vbufPitch;
     }
@@ -413,6 +415,7 @@ void HitVertWall (void)
     else
         wallpic = vertwall[tilehit];
 
+    posthintpage = wallpic;
     postsource = PM_GetTexture(wallpic) + texture;
 }
 
@@ -481,6 +484,7 @@ void HitHorizWall (void)
     else
         wallpic = horizwall[tilehit];
 
+    posthintpage = wallpic;
     postsource = PM_GetTexture(wallpic) + texture;
 }
 
@@ -1625,6 +1629,8 @@ static void StereoPresent (float s)
     }
 
     static byte stat[64 * 400];     // the status bar rows for the current eye
+    const int vx0 = viewscreenx, vx1 = viewscreenx + viewwidth, vy0 = viewscreeny, vy1 = viewscreeny + viewheight;
+    const bool hasBorder = viewsize < 20 && viewwidth < W;       // bordered view: a frame around it
     const int statRows = H - statusY;
 
     for (int eye = 0; eye < 2; eye++)
@@ -1660,6 +1666,14 @@ static void StereoPresent (float s)
                 for (int x = xb; x < xe; x++)
                 {
                     int idx = brow[x];
+                    if (hasBorder && y < statusY && !(x >= vx0 && x < vx1 && y >= vy0 && y < vy1))
+                    {
+                        // the teal frame around the view is in the same layer as the status bar: it moves the same way
+                        int sx = x - sign * dteal;
+                        if (sx < 0) sx = 0;
+                        if (sx >= W) sx = W - 1;
+                        idx = (sx >= vx0 && sx < vx1 && y >= vy0 && y < vy1) ? bordercol : brow[sx];
+                    }
                     const int gx = x - sign * dg;
                     if (gx >= 0 && gx < W)
                     {
