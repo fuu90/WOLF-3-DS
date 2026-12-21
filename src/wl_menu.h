@@ -86,7 +86,7 @@ extern int lsmY;            // top row of the Load/Save list (set when the scree
 #define LP_PAD  8                       // extra space between the rows of the list screens (difficulty, hints, map)
 #define LP_PITCH (13 + LP_PAD)
 #define NM_X    (CENTERX - 135)
-#define NM_Y    62
+#define NM_Y    36
 #define NM_W    280
 #define NM_H    (LP_PITCH*4+15)
 

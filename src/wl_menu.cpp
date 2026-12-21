@@ -1255,7 +1255,7 @@ static void TopFace (int pic, const char *title, bool big = false)
 }
 
 #define HP_BY   36                          // (the hints list sits in the middle of the touch screen)
-#define MC_BY   62
+#define MC_BY   36
 #define HPX     60                          // the hints box on the touch screen: wide, centred
 #define HPW     280
 static int hpLast = -1;                     // the row whose face and description are shown now
@@ -1322,6 +1322,12 @@ static void DrawHPScreen (void)
     hpLast = -1;
     rowPadNow = LP_PAD;
     rowFontNow = 1;
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = HP_BY - 24;
+    US_CPrint ("Hints");
     fontnumber = 1;
     DrawMenuPrompts (HPX, HP_BY - 10, HPW, HP_H);
 
@@ -1447,14 +1453,25 @@ static void MapChoiceRoutine (int w)       // the description under the list, an
     if (w < 0 || w > 2 || w == mcLast)
         return;                                 // (the menu calls this on every blink: draw only when the row changes)
     mcLast = w;
-    DrawWindow ((NM_X) - 5, MC_BY - 10 + MC_H + 3, NM_W, 46, BKGDCOLOR);
+    DrawWindow ((NM_X) - 5, MC_BY - 10 + MC_H + 4, NM_W, 50, BKGDCOLOR);
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     WindowX = NM_X + 7;
     WindowW = NM_W - 24;
     PrintX = NM_X + 7;
-    PrintY = MC_BY - 10 + MC_H + 8;
+    PrintY = MC_BY - 10 + MC_H + 9;
     US_Print (desc[w]);
+    {
+        static int faint2 = -1;
+        if (faint2 < 0)
+            faint2 = NearPal ((gamepal[TEXTCOLOR].r * 4 + gamepal[BKGDCOLOR].r * 6) / 10,
+                              (gamepal[TEXTCOLOR].g * 4 + gamepal[BKGDCOLOR].g * 6) / 10,
+                              (gamepal[TEXTCOLOR].b * 4 + gamepal[BKGDCOLOR].b * 6) / 10);
+        SETFONTCOLOR (faint2, BKGDCOLOR);
+        PrintX = NM_X + 7;
+        PrintY = MC_BY - 10 + MC_H + 4 + 50 - 13;
+        US_Print ("You can change this anytime in the Map menu.");
+    }
     DrawBottomMapPreview (w);
     VW_UpdateScreen ();
 }
@@ -1467,29 +1484,16 @@ static void DrawMapChoiceScreen (void)
     DrawMenuPrompts ((NM_X) - 5, MC_BY - 10, NM_W, MC_H);
 
     fontnumber = 0;
-    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
-    PrintX = NM_X + 7;
-    PrintY = MC_BY - 32;
-    US_Print ("Do you want a map?");
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = MC_BY - 24;
+    US_CPrint ("Map");
 
     DrawWindow ((NM_X) - 5, MC_BY - 10, NM_W, MC_H, BKGDCOLOR);
     MapChoiceItems.x = NM_X + 7;
     MapChoiceItems.y = MC_BY;
     DrawMenu (&MapChoiceItems, MapChoiceMenu);
-
-    {
-        static int faint = -1;
-        if (faint < 0)
-            faint = NearPal ((gamepal[TEXTCOLOR].r * 3 + gamepal[BORDCOLOR].r * 7) / 10,
-                             (gamepal[TEXTCOLOR].g * 3 + gamepal[BORDCOLOR].g * 7) / 10,
-                             (gamepal[TEXTCOLOR].b * 3 + gamepal[BORDCOLOR].b * 7) / 10);
-        fontnumber = 0;
-        SETFONTCOLOR (faint, BORDCOLOR);
-        WindowX = 0;
-        WindowW = screenWidth;
-        PrintY = MC_BY - 10 + MC_H + 3 + 46 + 5;
-        US_CPrint ("You can change this anytime in the Map menu.");
-    }
 
     mcLast = -1;
     MapChoiceRoutine (MapChoiceItems.curpos);       // description and top screen picture
@@ -1730,6 +1734,12 @@ DrawNewGame (void)
     ClearMScreen ();
     rowPadNow = LP_PAD;
     rowFontNow = 1;
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = NM_Y - 24;
+    US_CPrint ("Difficulty");
     fontnumber = 1;
     ngLast = -1;
     DrawMenuPrompts ((NM_X) - 5, NM_Y - 10, NM_W, NM_H);
@@ -2236,8 +2246,9 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
     }
     while (!exit);
 
-    IN_ClearKeysDown ();
     WaitPadRelease ();                      // the B that closed this screen must not close the next one too
+    IN_ProcessEvents ();
+    IN_ClearKeysDown ();
     if (fadeIn)
         MenuFadeOut ();
 }
@@ -5019,6 +5030,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
     IN_ClearKeysDown ();
     SD_StopSound ();                // a sound from the screen before must not run on into this one
     WaitPadRelease ();              // the button that opened or closed the last screen must not count again here
+    IN_ProcessEvents ();            // (START also arrives as an Escape key press: read it now, then forget it)
     IN_ClearKeysDown ();
     int tHit = -1;                  // the row the finger is on
     bool tWas = false;              // the finger was down on the last round
