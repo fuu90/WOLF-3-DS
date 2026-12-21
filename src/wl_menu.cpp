@@ -1236,6 +1236,7 @@ static void DrawHPScreen (void)
     VW_UpdateScreen ();
 }
 
+static bool hpFadeIn = false;               // opened from the main menu: the screen is faded out, fade it in
 static bool RunHintPresetMenu (void)       // true = a preset was chosen, false = backed out with B
 {
     int which;
@@ -1247,6 +1248,11 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
     WaitKeyUp ();
     WaitPadRelease ();
     DrawHPScreen ();
+    if (hpFadeIn)
+    {
+        MenuFadeIn ();
+        hpFadeIn = false;
+    }
     do
     {
         which = HandleMenu (&HPItems, HPMenu, HPRoutine);
@@ -1284,7 +1290,9 @@ NewGameHintsMenu (void)
 int
 CP_Hints (int)
 {
+    hpFadeIn = true;
     RunHintPresetMenu ();
+    MenuFadeOut ();
     return 0;
 }
 
