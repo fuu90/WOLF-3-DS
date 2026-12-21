@@ -1185,3 +1185,46 @@ void CA_CannotOpen(const char *string)
     strcat(str,"!\n");
     Quit (str);
 }
+
+//
+// Which wall pictures can be a secret wall? Looks at every level in the game (without touching the
+// level that is loaded now): a push wall is a spot with 98 in plane 1, and the wall in plane 0 is
+// the picture it uses. used[page] is set for both pictures (dark and light side) of such a wall.
+//
+void CA_SecretWallPages (bool *used, int pages)
+{
+    word *saved[MAPPLANES], *temp[MAPPLANES];
+    const int savedMapon = mapon;
+
+    for (int p = 0; p < MAPPLANES; p++)
+    {
+        saved[p] = mapsegs[p];
+        temp[p] = (word *) malloc(maparea * 2);
+        mapsegs[p] = temp[p];
+    }
+
+    for (int m = 0; m < NUMMAPS; m++)
+    {
+        if (!mapheaderseg[m])
+            continue;
+        CA_CacheMap (m);
+        for (int i = 0; i < (int) maparea; i++)
+        {
+            const word wall = mapsegs[0][i];
+            if (mapsegs[1][i] != 98 || wall < 1 || wall > 63)
+                continue;
+            const int a = (wall - 1) * 2;
+            if (a < pages)
+                used[a] = true;
+            if (a + 1 < pages)
+                used[a + 1] = true;
+        }
+    }
+
+    for (int p = 0; p < MAPPLANES; p++)
+    {
+        mapsegs[p] = saved[p];
+        free (temp[p]);
+    }
+    mapon = savedMapon;
+}

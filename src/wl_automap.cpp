@@ -474,7 +474,17 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
 void TintGallery (void)
 {
     const int T = TEXTURESIZE;
-    const int pages = PMSpriteStart;                    // the wall pictures come first
+    static int list[512], count = -1;                   // the wall pictures that can be a secret wall
+    if (count < 0)
+    {
+        static bool used[512];
+        CA_SecretWallPages (used, PMSpriteStart < 512 ? PMSpriteStart : 512);
+        count = 0;
+        for (int i = 0; i < 512; i++)
+            if (used[i])
+                list[count++] = i;
+    }
+    const int pages = count;
     const int rows = ((int) screenHeight - 24) / (T + 6);
     const unsigned int closeKeys = KEY_A | KEY_B | KEY_START | KEY_SELECT;
     const unsigned int watch = closeKeys | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN;
@@ -498,7 +508,7 @@ void TintGallery (void)
             const int x0 = ((int) screenWidth - (2 * T + gap)) / 2;
             for (int r = 0; r < rows && first + r < pages; r++)
             {
-                const byte *tex = PM_GetTexture (first + r);
+                const byte *tex = PM_GetTexture (list[first + r]);
                 const int y0 = 16 + r * (T + 6);
                 for (int v = 0; v < 2; v++)
                 {
@@ -508,7 +518,7 @@ void TintGallery (void)
                         {
                             byte col = tex[x * T + y];
                             if (v > 0)
-                                col = HintPixel (col, 1 + (first + r) * 977 + v * 5000, x, y);
+                                col = HintPixel (col, 1, x, y);
                             buf[(y0 + y) * bufferPitch + ox + x] = col;
                         }
                 }
@@ -522,7 +532,7 @@ void TintGallery (void)
                 if (sum > best) { best = sum; white = i; }
             }
             char line[96];
-            snprintf (line, sizeof (line), "Walls %d-%d of %d: normal, then the alt   (D-Pad: page, A: close)",
+            snprintf (line, sizeof (line), "Secret-capable walls %d-%d of %d: normal, alt   (D-Pad: page, A: close)",
                       first + 1, first + rows < pages ? first + rows : pages, pages);
             const byte ofc = fontcolor, obc = backcolor;
             const int ofont = fontnumber;
