@@ -253,9 +253,10 @@ CP_itemtype WallMenu[] = {
 };
 
 int mainGapIdx = 999, mainGapPx = 0;       // main menu in a game: a gap between "this game" rows and the rest
+int rowPadNow = 0, rowFontNow = 0;          // list screens with big, padded rows: extra space per row, and the font
 static int RowGap (CP_iteminfo *it, int i)
 {
-    return (it == &MainItems && i >= mainGapIdx) ? mainGapPx : 0;
+    return ((it == &MainItems && i >= mainGapIdx) ? mainGapPx : 0) + i * rowPadNow;
 }
 int MainMenuFirst = 3;     // first menu row shown: 0 = "Back to Game" is visible (game running), 3 = the three game rows are hidden
 static CP_itemtype MainShown[16];    // the rows that are shown right now (a copy of MainMenu without the hidden rows)
@@ -306,7 +307,7 @@ CP_iteminfo MainItems = { MENU_X, MENU_Y, lengthof(MainMenu), STARTITEM, 24 },
 #ifndef SPEAR
             NewEitems = { NE_X, NE_Y, lengthof(NewEmenu), 0, 88 },
 #endif
-            NewItems  = { NM_X, NM_Y, lengthof(NewMenu), 2, 24 };
+            NewItems  = { NM_X + 7, NM_Y, lengthof(NewMenu), 2, 30 };
 
 int color_hlite[] = {
     DEACTIVE,
@@ -665,7 +666,7 @@ DrawMainMenu (void)
 
     int boxTop = BoxTopUnder (C_OPTIONSPIC);
     // in a game: the game's name (yellow), then a box with this game's rows (Back to Game, Hints, Save Game), a gap, then the box with the rest
-    const int NAMEH = 12, GAP = 5, GAMEROWS = 4;
+    const int NAMEH = 18, GAP = 10, GAMEROWS = 4;
     const int extra = ingame ? NAMEH : 0;
     BuildMainList ();                                       // (also sets how many rows there are)
     int totalH = 13 * MainItems.amount + 6 + extra;
@@ -1245,12 +1246,12 @@ static void TopFace (int pic, const char *title, bool big = false)
 }
 
 #define HP_BY   62
-#define HPX     50                          // the hints box on the touch screen: wide, centred
-#define HPW     300
+#define HPX     60                          // the hints box on the touch screen: wide, centred
+#define HPW     280
 static int hpLast = -1;                     // the row whose face and description are shown now
 static int hpRows = 5;                      // 5 presets; 6 in a game (the sixth row is the Touch Screen Map switch)
-#define HP_H    (13 * hpRows + 15)
-static CP_iteminfo HPItems = { HPX + 5, HP_BY, 5, 0, 24 };
+#define HP_H    (LP_PITCH * hpRows + 15)
+static CP_iteminfo HPItems = { HPX + 12, HP_BY, 5, 0, 30 };
 static CP_itemtype HPMenu[6] = {                // Custom is kept in the code but hidden from the list
     {1, "I'm a Moron", 0},
     {1, "Look Closely, Listen Later", 0},
@@ -1273,9 +1274,9 @@ static void HPRoutine (int w)
     DrawWindow (HPX, HP_BY - 10 + HP_H + 4, HPW, 34, BKGDCOLOR);        // description (under the list)
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    WindowX = HPX + 5;
-    WindowW = HPW - 12;
-    PrintX = HPX + 5;
+    WindowX = HPX + 12;
+    WindowW = HPW - 24;
+    PrintX = HPX + 12;
     PrintY = HP_BY - 10 + HP_H + 9;
     if (mapRow)
         US_Print (!autoMapOn ? "No map, like the original game.\nPress A to change." :
@@ -1290,10 +1291,13 @@ static void DrawHPScreen (void)
 {
     ClearMScreen ();
     hpLast = -1;
+    rowPadNow = LP_PAD;
+    rowFontNow = 1;
+    fontnumber = 1;
     DrawMenuPrompts (HPX, HP_BY - 10, HPW, HP_H);
 
     DrawWindow (HPX, HP_BY - 10, HPW, HP_H, BKGDCOLOR);
-    HPItems.x = HPX + 5;
+    HPItems.x = HPX + 12;
     HPItems.y = HP_BY;
     HPItems.amount = hpRows;
     DrawMenu (&HPItems, HPMenu);
@@ -1302,14 +1306,14 @@ static void DrawHPScreen (void)
     if (hpRows == 6)                        // the map switch
     {
         PrintX = HPX + HPW - 50;
-        PrintY = HP_BY + 5 * 13;
+        PrintY = HP_BY + 5 * LP_PITCH;
         US_Print (autoMapOn ? (mapZoom ? "Zoomed" : "Full") : "Off");
     }
     for (int i = 0; i < 5; i++)             // a star marks the preset that is on now
         if (presetOrder[i] == hintPreset)
         {
             PrintX = HPX + HPW - 30;
-            PrintY = HP_BY + i * 13;
+            PrintY = HP_BY + i * LP_PITCH;
             US_Print ("*");
         }
 
@@ -1328,6 +1332,7 @@ static void DrawHPScreen (void)
                 if (d < bestF) { bestF = d; faint = i; }
             }
         }
+        fontnumber = 0;
         SETFONTCOLOR (faint, BORDCOLOR);
         WindowX = 0;
         WindowW = screenWidth;
@@ -1417,8 +1422,8 @@ static int NearPal (int r, int g, int b)
     return best;
 }
 
-#define MC_H (13 * 3 + 15)
-static CP_iteminfo MapChoiceItems = { NM_X, HP_BY, 3, 0, 24 };
+#define MC_H (LP_PITCH * 3 + 15)
+static CP_iteminfo MapChoiceItems = { NM_X + 7, HP_BY, 3, 0, 30 };
 static CP_itemtype MapChoiceMenu[3] = {
     {1, "Full Map", 0},
     {1, "Zoomed In Map", 0},
@@ -1439,9 +1444,9 @@ static void MapChoiceRoutine (int w)       // the description under the list, an
     DrawWindow ((NM_X) - 5, HP_BY - 10 + MC_H + 3, NM_W, 46, BKGDCOLOR);
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    WindowX = (NM_X);
-    WindowW = NM_W - 12;
-    PrintX = (NM_X);
+    WindowX = NM_X + 7;
+    WindowW = NM_W - 24;
+    PrintX = NM_X + 7;
     PrintY = HP_BY - 10 + MC_H + 8;
     US_Print (desc[w]);
     DrawBottomMapPreview (w);
@@ -1451,16 +1456,18 @@ static void MapChoiceRoutine (int w)       // the description under the list, an
 static void DrawMapChoiceScreen (void)
 {
     ClearMScreen ();
+    rowPadNow = LP_PAD;
+    rowFontNow = 1;
     DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, MC_H);
 
     fontnumber = 0;
     SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
-    PrintX = (NM_X) + 4;
+    PrintX = NM_X + 7;
     PrintY = HP_BY - 32;
     US_Print ("Do you want a map?");
 
     DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, MC_H, BKGDCOLOR);
-    MapChoiceItems.x = NM_X;
+    MapChoiceItems.x = NM_X + 7;
     MapChoiceItems.y = HP_BY;
     DrawMenu (&MapChoiceItems, MapChoiceMenu);
 
@@ -1470,6 +1477,7 @@ static void DrawMapChoiceScreen (void)
             faint = NearPal ((gamepal[TEXTCOLOR].r * 3 + gamepal[BORDCOLOR].r * 7) / 10,
                              (gamepal[TEXTCOLOR].g * 3 + gamepal[BORDCOLOR].g * 7) / 10,
                              (gamepal[TEXTCOLOR].b * 3 + gamepal[BORDCOLOR].b * 7) / 10);
+        fontnumber = 0;
         SETFONTCOLOR (faint, BORDCOLOR);
         WindowX = 0;
         WindowW = screenWidth;
@@ -1714,6 +1722,9 @@ DrawNewGame (void)
     CA_CacheScreen (S_SKILLPIC);
 #else
     ClearMScreen ();
+    rowPadNow = LP_PAD;
+    rowFontNow = 1;
+    fontnumber = 1;
     ngLast = -1;
     DrawMenuPrompts ((NM_X) - 5, NM_Y - 10, NM_W, NM_H);
 
@@ -4591,6 +4602,9 @@ IntroScreen (void)
 void
 ClearMScreen (void)
 {
+    if (rowFontNow)
+        fontnumber = 0;
+    rowPadNow = rowFontNow = 0;     // (the list screens switch their big, padded rows on again after this)
     menuTopScene = 2;               // a new menu screen: the top screen shows the logo again
     menuDepthForce = 0;             // stereo: the whole background is the back layer
 #ifndef SPEAR
@@ -4854,6 +4868,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
     if (redrawitem)
     {
         PrintX = item_i->x + item_i->indent;
+        if (rowFontNow) fontnumber = rowFontNow;
         PrintY = item_i->y + which * 13 + RowGap (item_i, which);
         US_Print ((items + which)->string);
     }
@@ -5034,7 +5049,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
                 for (i = 0; i < item_i->amount; i++)
                 {
                     const int ry = basey + i * 13 + RowGap (item_i, i);
-                    if (my >= ry && my < ry + 13)
+                    if (my >= ry && my < ry + 13 + rowPadNow)
                         hit = i;
                 }
                 if (hit >= 0 && !(items + hit)->active)
@@ -5075,6 +5090,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
     {
         VWB_Bar (x - 1, y, 25, 16, BKGDCOLOR);
         PrintX = item_i->x + item_i->indent;
+        if (rowFontNow) fontnumber = rowFontNow;
         PrintY = item_i->y + which * 13 + RowGap (item_i, which);
         US_Print ((items + which)->string);
         redrawitem = 1;
@@ -5125,7 +5141,8 @@ EraseGun (CP_iteminfo * item_i, CP_itemtype * items, int x, int y, int which)
     SetTextColor (items + which, 0);
 
     PrintX = item_i->x + item_i->indent;
-    PrintY = item_i->y + which * 13 + RowGap (item_i, which);
+    if (rowFontNow) fontnumber = rowFontNow;
+        PrintY = item_i->y + which * 13 + RowGap (item_i, which);
     US_Print ((items + which)->string);
     VW_UpdateScreen ();
 }
@@ -5157,7 +5174,8 @@ DrawGun (CP_iteminfo * item_i, CP_itemtype * items, int x, int *y, int which, in
     SetTextColor (items + which, 1);
 
     PrintX = item_i->x + item_i->indent;
-    PrintY = item_i->y + which * 13 + RowGap (item_i, which);
+    if (rowFontNow) fontnumber = rowFontNow;
+        PrintY = item_i->y + which * 13 + RowGap (item_i, which);
     US_Print ((items + which)->string);
 
     //
@@ -5209,6 +5227,7 @@ DrawMenu (CP_iteminfo * item_i, CP_itemtype * items)
     {
         SetTextColor (items + i, which == i);
 
+        if (rowFontNow) fontnumber = rowFontNow;
         PrintY = item_i->y + i * 13 + RowGap (item_i, i);
         if ((items + i)->active)
             US_Print ((items + i)->string);
@@ -5232,6 +5251,17 @@ DrawMenu (CP_iteminfo * item_i, CP_itemtype * items)
 void
 SetTextColor (CP_itemtype * items, int hlight)
 {
+    // in a game the top rows of the main menu (Back to Game, Hints, Map, Save Game) are tinted yellow, full yellow when highlighted
+    if (ingame && items >= MainShown && items < MainShown + 4 && items->active)
+    {
+        static int tint = -1;
+        if (tint < 0)
+            tint = NearPal ((gamepal[TEXTCOLOR].r + gamepal[READHCOLOR].r * 2) / 3,
+                            (gamepal[TEXTCOLOR].g + gamepal[READHCOLOR].g * 2) / 3,
+                            (gamepal[TEXTCOLOR].b + gamepal[READHCOLOR].b * 2) / 3);
+        SETFONTCOLOR (hlight ? READHCOLOR : tint, BKGDCOLOR);
+        return;
+    }
     if (hlight)
     {
         SETFONTCOLOR (color_hlite[items->active], BKGDCOLOR);
