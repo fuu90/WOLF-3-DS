@@ -1125,9 +1125,11 @@ static void PresetPress (void)
     WaitPadRelease ();
 }
 
-static CP_iteminfo HintItems = { SM_X, 70, 3, 0, 52 };
+static CP_iteminfo HintItems = { SM_X, 70, 5, 0, 52 };
 static CP_itemtype HintMenu[] = {
     {1, "Hint Preset", 0},
+    {1, "Visual Hint", 0},
+    {1, "Audio Hint", 0},
     {1, "Touch Screen Map", 0},
     {1, "Continue", 0}
 };
@@ -1141,7 +1143,7 @@ DrawHintMenu (void)
     HintItems.x = SM_X - 6;
     HintItems.indent = 28;
     HintItems.y = box + 3;
-    DrawWindow (SM_X - 8, box, SM_W, 3 * 13 + 6 + 28, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box, SM_W, 5 * 13 + 6 + 28, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -1158,13 +1160,19 @@ DrawHintMenu (void)
     US_Print (PresetName ());
     PrintX = SM_X + 190;
     PrintY = HintItems.y + 13;
+    US_Print (secretVisual ? "On" : "Off");
+    PrintX = SM_X + 190;
+    PrintY = HintItems.y + 26;
+    US_Print (audioOn ? "On" : "Off");
+    PrintX = SM_X + 190;
+    PrintY = HintItems.y + 39;
     US_Print (autoMapOn ? "On" : "Off");
 
     PrintX = SM_X + 4;
-    PrintY = HintItems.y + 3 * 13 + 4;
+    PrintY = HintItems.y + 5 * 13 + 4;
     US_Print ("You can change these anytime");
     PrintX = SM_X + 4;
-    PrintY = HintItems.y + 3 * 13 + 15;
+    PrintY = HintItems.y + 5 * 13 + 15;
     US_Print ("in More Options.");
 
     DrawMenuGun (&HintItems);
@@ -1184,6 +1192,16 @@ NewGameHintsMenu (void)
         if (which == 0)
             PresetPress ();
         else if (which == 1)
+        {
+            secretVisual = !secretVisual;
+            hintPreset = 3;             // changed by hand = Custom
+        }
+        else if (which == 2)
+        {
+            audioOn = !audioOn;
+            hintPreset = 3;
+        }
+        else if (which == 3)
             autoMapOn = !autoMapOn;
         else
             break;
