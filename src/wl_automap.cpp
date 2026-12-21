@@ -33,7 +33,9 @@ static byte     statSeen[MAXSTATS];         // 1 = the player has seen this item
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
 static unsigned lastHintTime = 0;
-int hintDelay = 0;                              // "Only after a while": 0 off, 1 30 s, 2 1 min, 3 2 min
+int hintDelay = 0;                              // "Desperate Search": 1 = hints wake up once most of the level is explored
+static bool desperate = false;                  // most of the level has been explored
+static int openTotal = 0;
 static unsigned nearT[MAPSIZE][MAPSIZE];        // when the player first came near this secret (0 = not yet)
 static bool sndDir = true;                      // sound comes from the direction of the wall
 int secretTotal = 0, secretHitsShown = 0;
@@ -45,6 +47,12 @@ void AutoMapNewLevel (void)
     memset (mark, 0, sizeof (mark));
     memset (hinted, 0, sizeof (hinted));
     memset (nearT, 0, sizeof (nearT));
+    desperate = false;
+    openTotal = 0;
+    for (int y = 0; y < MAPSIZE; y++)
+        for (int x = 0; x < MAPSIZE; x++)
+            if (!tilemap[x][y] && x > 0 && y > 0 && x < MAPSIZE - 1 && y < MAPSIZE - 1)
+                openTotal++;
     memset (statSeen, 0, sizeof (statSeen));
     secretTotal = 0;
     for (int y = 0; y < MAPSIZE; y++)
@@ -87,10 +95,7 @@ void AutoMapSecretFound (int x, int y)
 // nearT = when the player first stood in the same room as this secret
 static bool DelayOK (int x, int y)
 {
-    if (hintDelay == 0)
-        return true;
-    static const unsigned ms[4] = { 0, 30000, 60000, 120000 };
-    return nearT[x][y] && SDL_GetTicks () - nearT[x][y] >= ms[hintDelay];
+    return hintDelay == 0 || desperate;
 }
 
 // sound: the harder presets (not I'm a Dumbass / Obvious) stay silent until the player has entered the secret's room
@@ -107,8 +112,7 @@ int SecretWallAt (int x, int y)
         return 0;
     if (MAPSPOT (x, y, 1) != PUSHABLETILE || tilemap[x][y] == 0)
         return 0;
-    if (!DelayOK (x, y))
-        return 0;
+
     secretHitsNow++;
     unsigned h = (unsigned) (x * 73856093) ^ (unsigned) (y * 19349663);
     h ^= h >> 13;
@@ -440,9 +444,25 @@ void AutoMapFrame (void)
     secretHitsNow = 0;
     if (!ingame || !player)
         return;
-    if (autoMapOn)
+    if (autoMapOn || (hintDelay && !desperate))
         UpdateExplored ();
-    if ((hintDelay || hintPreset >= 2) && (secretVisual || audioOn))    // note when the player first enters a secret's room
+    if (hintDelay && !desperate && openTotal > 0)           // Desperate Search: 75% of the level explored
+    {
+        static unsigned lastCount = 0;
+        const unsigned t = SDL_GetTicks ();
+        if (t - lastCount > 1000)
+        {
+            lastCount = t;
+            int n = 0;
+            for (int y = 1; y < MAPSIZE - 1; y++)
+                for (int x = 1; x < MAPSIZE - 1; x++)
+                    if (seen[x][y] && !tilemap[x][y])
+                        n++;
+            if (n * 4 >= openTotal * 3)
+                desperate = true;
+        }
+    }
+    if ((hintPreset >= 2) && (secretVisual || audioOn))    // note when the player first enters a secret's room
     {
         static unsigned lastRoomCheck = 0;
         const unsigned t = SDL_GetTicks () | 1;

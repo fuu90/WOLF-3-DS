@@ -1139,19 +1139,20 @@ static const char *const presetDesc[8] = {
     "The picture is your only clue.\nIt is silent.",
     "No picture. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
-    "Touch the bottom screen to see\nthe map of the level."
+    "Sound hints only wake up once you\nhave explored most of the level."
 };
 #define HP_BY   76
-#define HP_H    (13 * 7 + 15)
-static CP_iteminfo HPItems = { NM_X, HP_BY, 7, 0, 24 };
-static CP_itemtype HPMenu[7] = {
+#define HP_H    (13 * 8 + 15)
+static CP_iteminfo HPItems = { NM_X, HP_BY, 8, 0, 24 };
+static CP_itemtype HPMenu[8] = {
     {1, "I'm a Dumbass", 0},
     {1, "Obvious", 0},
     {1, "Just Listen", 0},
     {1, "Listen Closely", 0},
     {1, "Just Look", 0},
     {1, "OG", 0},
-    {1, "Custom", 0}
+    {1, "Custom", 0},
+    {1, "Desperate Search", 0}
 };
 
 static void HPRoutine (int w)
@@ -1201,58 +1202,13 @@ static void DrawHPScreen (void)
     PrintY = 22;
     US_CPrint ("You can change these anytime in More Options.");
 
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    PrintX = (NM_X) + 140;
+    PrintY = HP_BY + 7 * 13;
+    US_Print (hintDelay ? "On" : "Off");
+
     DrawMenuGun (&HPItems);
     VW_UpdateScreen ();
-}
-
-static const char *const delayDesc[4] = {
-    "Hints work as soon as you\nare near a secret.",
-    "Hints wake up 30 seconds after\nyou first pass near a secret.",
-    "Hints wake up 1 minute after\nyou first pass near a secret.",
-    "Hints wake up 2 minutes after\nyou first pass near a secret."
-};
-static CP_iteminfo DlItems = { NM_X, 76, 4, 0, 24 };
-static CP_itemtype DlMenu[4] = {
-    {1, "Off", 0},
-    {1, "After 30 seconds", 0},
-    {1, "After 1 minute", 0},
-    {1, "After 2 minutes", 0}
-};
-
-static void DlRoutine (int w)
-{
-    DrawWindow ((NM_X) - 5, 76 + 13 * 4 + 8, NM_W, 34, BKGDCOLOR);
-    fontnumber = 0;
-    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    WindowX = (NM_X);
-    WindowW = NM_W - 12;
-    PrintX = (NM_X);
-    PrintY = 76 + 13 * 4 + 13;
-    US_Print (delayDesc[w >= 0 && w < 4 ? w : 0]);
-    VW_UpdateScreen ();
-}
-
-// "Only after a while": the hints wake up some time after the player first passes near a secret
-static void RunDelayMenu (void)
-{
-    WaitKeyUp ();
-    WaitPadRelease ();
-    ClearMScreen ();
-    DrawMenuPrompts ((NM_X) - 5, 66, NM_W, 13 * 4 + 12);
-    fontnumber = 0;
-    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
-    PrintX = (NM_X) + 4;
-    PrintY = 44;
-    US_Print ("Only after a while?");
-    DrawWindow ((NM_X) - 5, 66, NM_W, 13 * 4 + 12, BKGDCOLOR);
-    DlItems.curpos = hintDelay;
-    DrawMenu (&DlItems, DlMenu);
-    DrawMenuGun (&DlItems);
-    VW_UpdateScreen ();
-    const int which = HandleMenu (&DlItems, DlMenu, DlRoutine);
-    if (which >= 0)
-        hintDelay = which;
-    WaitPadRelease ();
 }
 
 static void RunHintPresetMenu (void)
@@ -1270,11 +1226,13 @@ static void RunHintPresetMenu (void)
         {
             ApplyHintPreset (which);
             WaitPadRelease ();
-            if (secretVisual || audioOn)
-                RunDelayMenu ();
-            else
-                hintDelay = 0;
             return;
+        }
+        else if (which == 7)            // Desperate Search on / off
+        {
+            hintDelay = !hintDelay;
+            DrawHPScreen ();
+            WaitPadRelease ();
         }
         else if (which == 6)            // Custom: a warning first
         {
@@ -1284,10 +1242,6 @@ static void RunHintPresetMenu (void)
                 RunCustomHints ();
                 ApplyHintPreset (6);
                 WaitPadRelease ();
-                if (secretVisual || audioOn)
-                    RunDelayMenu ();
-                else
-                    hintDelay = 0;
                 return;
             }
             DrawHPScreen ();
