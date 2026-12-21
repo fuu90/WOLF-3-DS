@@ -52,7 +52,7 @@ void DrawMenuPrompts (int wx, int wy, int ww, int wh);
 #ifndef GOODTIMES
 #define MENU_H  13*12+6
 #else
-#define MENU_H  13*9+6       // Load/Save/End Game are in the Game menu, Change View in More Options
+#define MENU_H  13*10+6      // Load/Save/End Game are in the Game menu, Change View in More Options
 #endif
 #else
 #define MENU_H  13*10+6
@@ -195,6 +195,7 @@ int CP_NewGame(int);
 int CP_Sound(int);
 int CP_WallPress(int);
 int CP_GameMenu(int);
+int CP_Hints(int);
 void MakeSaveName(char *out);
 void DrawWallMenu(void);
 int  CP_LoadGame(int quick);
@@ -220,6 +221,7 @@ enum {MOUSE,JOYSTICK,KEYBOARDBTNS,KEYBOARDMOVE};        // FOR INPUT TYPES
 enum menuitems
 {
         backtodemo,         // "Back to Game": only shown while a game is running
+        hintsmenu,          // "Hints" (yellow): only shown while a game is running
         newgame,            // becomes "Save Game" while a game is running
         gamemenu,           // "Game": Load Game, New Game (in a game) / Save Game, End Game
         soundmenu,
@@ -237,7 +239,7 @@ enum menuitems
         quit
 };
 
-extern int MainMenuFirst;   // 0 while a game is running (Back to Game is shown), otherwise 1
+extern int MainMenuFirst;   // 0 while a game is running (Back to Game and Hints are shown), otherwise 2
 
 //
 // WL_INTER

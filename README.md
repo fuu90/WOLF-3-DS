@@ -58,7 +58,7 @@ Each effect can be switched off in More Options.
 
 **🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
 - Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
-- Hint presets, from easiest to hardest. You pick one when you start a new game, and you can change it anytime in More Options. Each has a face and a short description.
+- Hint presets, from easiest to hardest. Pick one in the yellow **Hints** entry of the main menu (it only shows while a game is running; a new game starts with the last chosen preset). Each has a face and a short description.
   - **I'm a Moron:** picture hint + a ping from the direction of a secret in the general area (Wide Radius, about 15x15 tiles), once you are in the secret's room.
   - **Just Listen:** no picture, a very faint sound, rarely, with no direction.
   - **Look Closely, Listen Later** (the default): picture hint, plus ONE very faint ping with no direction, when you are in the general area, after a random 10 to 20 seconds. It never repeats.
@@ -72,7 +72,7 @@ Each effect can be switched off in More Options.
 
 <p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Original secret wall on the left, hand made alternative on the right"><br><em>Left: the normal wall. Right: its hand made alternative, used on the secret wall.</em></p>
 
-**⚙️ More Options** has LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock), Hint Preset, Touch Screen Map and Change View. Each row shows a short description of what it does.
+**⚙️ More Options** has LED Options, Touch Screen Dimming (dimming level and "Dim Only After": from the chosen hour, 5 PM to 12 AM, until 9 AM, by the 3DS clock), Touch Screen Map and Change View. Each row shows a short description of what it does.
 
 The LED flash for "all found" (100%) is long, a short pause, then long again.
 

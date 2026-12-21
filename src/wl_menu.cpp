@@ -65,6 +65,7 @@ CP_itemtype MainMenu[] = {
 #else
 
     {1, STR_BD, 0},
+    {3, "Hints", CP_Hints},
     {1, STR_NG, CP_NewGame},
     {1, "Game", CP_GameMenu},
     {1, STR_SD, CP_Sound},
@@ -247,12 +248,11 @@ CP_itemtype CusMenu[] = {
 CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
-    {1, "Hint Preset", 0},
     {1, "Touch Screen Map", 0},
     {1, "Change View", 0}
 };
 
-int MainMenuFirst = 1;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
+int MainMenuFirst = 2;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
 int lsmY = 55;              // top row of the Load/Save list
 static unsigned int menuEnterTime = 0;   // when the control panel was last opened
 
@@ -449,7 +449,7 @@ US_ControlPanel (ScanCode scancode)
     menuStereo = true;              // menus use the 3D slider (layers pop out / push in)
 
     // "Back to Game" is the first row while a game is running; otherwise that row is hidden
-    MainMenuFirst = ingame ? 0 : 1;
+    MainMenuFirst = ingame ? 0 : 2;
     MainItems.amount = lengthof(MainMenu) - MainMenuFirst;
     MainItems.curpos = ingame ? 0 : newgame - MainMenuFirst;
 
@@ -706,6 +706,21 @@ DrawMainMenu (void)
     }
 
     fontnumber = 0;                     // the main list is always the small font
+    {
+        static int yel = -1;                            // active code 3 = yellow ("Hints")
+        if (yel < 0)
+        {
+            int bestY = 1 << 30;
+            for (int i = 0; i < 256; i++)
+            {
+                const int dr = gamepal[i].r - 255, dg = gamepal[i].g - 235, db = gamepal[i].b - 70;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < bestY) { bestY = d; yel = i; }
+            }
+            color_hlite[3] = yel;
+            color_norml[3] = yel;
+        }
+    }
     DrawMenu (&MainItems, &MainMenu[MainMenuFirst]);
 
     // the running game's name, in yellow, above the list
@@ -1180,11 +1195,27 @@ static void DrawHPScreen (void)
             US_Print ("*");
         }
 
-    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
-    WindowX = 0;
-    WindowW = screenWidth;
-    PrintY = 22;
-    US_CPrint ("You can change these anytime in More Options.");
+    {
+        // a faint note below the boxes (a colour only 30% of the way from the border to the text colour)
+        static int faint = -1;
+        if (faint < 0)
+        {
+            int bestF = 1 << 30;
+            for (int i = 0; i < 256; i++)
+            {
+                const int dr = (gamepal[TEXTCOLOR].r * 3 + gamepal[BORDCOLOR].r * 7) / 10 - gamepal[i].r;
+                const int dg = (gamepal[TEXTCOLOR].g * 3 + gamepal[BORDCOLOR].g * 7) / 10 - gamepal[i].g;
+                const int db = (gamepal[TEXTCOLOR].b * 3 + gamepal[BORDCOLOR].b * 7) / 10 - gamepal[i].b;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < bestF) { bestF = d; faint = i; }
+            }
+        }
+        SETFONTCOLOR (faint, BORDCOLOR);
+        WindowX = 0;
+        WindowW = screenWidth;
+        PrintY = HP_BY - 10 + HP_H + 4 + 34 + 6;
+        US_CPrint ("You can change these anytime in the Hints menu.");
+    }
 
     DrawMenuGun (&HPItems);
     VW_UpdateScreen ();
@@ -1228,10 +1259,18 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
     return false;
 }
 
-static bool
+static bool __attribute__((unused))
 NewGameHintsMenu (void)
 {
     return RunHintPresetMenu ();
+}
+
+// main menu "Hints" (only while a game is running)
+int
+CP_Hints (int)
+{
+    RunHintPresetMenu ();
+    return 0;
 }
 
 ////////////////////////////////////////////////////////////////////
@@ -1338,11 +1377,6 @@ CP_NewGame (int)
     }
 
     ShootSnd ();
-    if (!NewGameHintsMenu ())               // choose the secret hints; B goes back to the difficulty
-    {
-        MenuFadeOut ();
-        goto secondpart;
-    }
     activeGameName[0] = 0;
     NewGame (which, episode);
     StartGame = 1;
@@ -2099,19 +2133,13 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 2)            // Hint Preset
-        {
-            RunHintPresetMenu ();
-            DrawWallMenu ();
-            WaitPadRelease ();
-        }
-        else if (which == 3)            // Touch Screen Map
+        else if (which == 2)            // Touch Screen Map
         {
             autoMapOn = !autoMapOn;
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 4)            // Change View (its own screen, then back here)
+        else if (which == 3)            // Change View (its own screen, then back here)
         {
             WaitPadRelease ();
             CP_ChangeView (0);
@@ -2137,7 +2165,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 5 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 4 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2149,21 +2177,20 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[5] = {
+        const char *wd[4] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
-            "Pick how the hints help you, from\neasiest to hardest.",
             "Touch the bottom screen to see\nthe map of the level.",
             "Make the game screen bigger\nor smaller."
         };
-        SetDescs (wd, 5, SM_X - 8, box1 + 5 * 13 + 10, SM_W);
+        SetDescs (wd, 4, SM_X - 8, box1 + 4 * 13 + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     static const char *const delayN[5] = { "Off", "5 secs", "1 min", "2 mins", "Exit" };
     (void) delayN;
-    const char *vals[5] = { ">", ">", PresetName (), autoMapOn ? "On" : "Off", ">" };
-    for (int i = 0; i < 5; i++)
+    const char *vals[4] = { ">", ">", autoMapOn ? "On" : "Off", ">" };
+    for (int i = 0; i < 4; i++)
     {
         PrintRight (vals[i], WallItems.y + i * 13);
     }
