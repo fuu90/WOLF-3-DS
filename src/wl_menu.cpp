@@ -1203,7 +1203,16 @@ static void TopFace (int pic, const char *title, bool big = false)
         curPitch = faceTmp->pitch;
         SDL_FillRect (faceTmp, NULL, BORDCOLOR);
         VWB_DrawPic (0, 0, pic);
-        picBg = ((const byte *) faceTmp->pixels)[0];       // the picture's own background colour (its corner)
+        {                                                  // the picture's own background colour: the most common colour along its edge
+            int cnt[256] = { 0 };
+            const byte *px = (const byte *) faceTmp->pixels;
+            for (int x = 0; x < fw; x++) { cnt[px[x]]++; cnt[px[(fh - 1) * faceTmp->pitch + x]]++; }
+            for (int y = 0; y < fh; y++) { cnt[px[y * faceTmp->pitch]]++; cnt[px[y * faceTmp->pitch + fw - 1]]++; }
+            int best = 0;
+            for (int i = 1; i < 256; i++)
+                if (cnt[i] > cnt[best]) best = i;
+            picBg = (byte) best;
+        }
     }
     curSurface = topSurf;
     curPitch = topSurf->pitch;
@@ -1245,7 +1254,8 @@ static void TopFace (int pic, const char *title, bool big = false)
     menuTopScene = 3;
 }
 
-#define HP_BY   62
+#define HP_BY   36                          // (the hints list sits in the middle of the touch screen)
+#define MC_BY   62
 #define HPX     60                          // the hints box on the touch screen: wide, centred
 #define HPW     280
 static int hpLast = -1;                     // the row whose face and description are shown now
@@ -1264,14 +1274,14 @@ static CP_itemtype HPMenu[6] = {                // Custom is kept in the code bu
 static void HPRoutine (int w)
 {
     const bool mapRow = (hpRows == 6 && w == 5);
-    static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, FACE1APIC, FACE1CPIC, C_HARDPIC, C_NORMALPIC, C_NORMALPIC };     // only the faces of the difficulty screen
+    static const int faces[8] = { C_BABYMODEPIC, C_BABYMODEPIC, C_NORMALPIC, C_NORMALPIC, FACE1CPIC, C_HARDPIC, C_NORMALPIC, FACE1APIC };     // only the faces of the difficulty screen
     if (w >= 0 && w < 5)
         w = presetOrder[w];                 // row -> preset
     if ((mapRow ? 100 : w) == hpLast)
         return;                             // (the menu calls this on every blink: draw only when the row changes)
     hpLast = mapRow ? 100 : w;
     TopFace (!mapRow && w >= 0 && w < 8 ? faces[w] : -1, mapRow ? "Map" : presetNames[w >= 0 && w < 8 ? w : 6], true);     // the face and the title: top screen
-    DrawWindow (HPX, HP_BY - 10 + HP_H + 4, HPW, 34, BKGDCOLOR);        // description (under the list)
+    DrawWindow (HPX, HP_BY - 10 + HP_H + 4, HPW, 50, BKGDCOLOR);        // description (under the list), with a faint note at its bottom
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     WindowX = HPX + 12;
@@ -1284,6 +1294,25 @@ static void HPRoutine (int w)
                             "The whole level, as you explore.\nPress A to change.");
     else
         US_Print (presetDesc[w >= 0 && w < 8 ? w : 0]);
+    {
+        static int faint = -1;
+        if (faint < 0)
+        {
+            int bestF = 1 << 30;
+            for (int i = 0; i < 256; i++)
+            {
+                const int dr = (gamepal[TEXTCOLOR].r * 4 + gamepal[BKGDCOLOR].r * 6) / 10 - gamepal[i].r;
+                const int dg = (gamepal[TEXTCOLOR].g * 4 + gamepal[BKGDCOLOR].g * 6) / 10 - gamepal[i].g;
+                const int db = (gamepal[TEXTCOLOR].b * 4 + gamepal[BKGDCOLOR].b * 6) / 10 - gamepal[i].b;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < bestF) { bestF = d; faint = i; }
+            }
+        }
+        SETFONTCOLOR (faint, BKGDCOLOR);
+        PrintX = HPX + 12;
+        PrintY = HP_BY - 10 + HP_H + 4 + 50 - 13;
+        US_Print ("You can change these anytime in the Hints menu.");
+    }
     VW_UpdateScreen ();
 }
 
@@ -1316,29 +1345,6 @@ static void DrawHPScreen (void)
             PrintY = HP_BY + i * LP_PITCH;
             US_Print ("*");
         }
-
-    {
-        // a faint note below the boxes (a colour only 30% of the way from the border to the text colour)
-        static int faint = -1;
-        if (faint < 0)
-        {
-            int bestF = 1 << 30;
-            for (int i = 0; i < 256; i++)
-            {
-                const int dr = (gamepal[TEXTCOLOR].r * 3 + gamepal[BORDCOLOR].r * 7) / 10 - gamepal[i].r;
-                const int dg = (gamepal[TEXTCOLOR].g * 3 + gamepal[BORDCOLOR].g * 7) / 10 - gamepal[i].g;
-                const int db = (gamepal[TEXTCOLOR].b * 3 + gamepal[BORDCOLOR].b * 7) / 10 - gamepal[i].b;
-                const int d = dr * dr + dg * dg + db * db;
-                if (d < bestF) { bestF = d; faint = i; }
-            }
-        }
-        fontnumber = 0;
-        SETFONTCOLOR (faint, BORDCOLOR);
-        WindowX = 0;
-        WindowW = screenWidth;
-        PrintY = HP_BY - 10 + HP_H + 4 + 34 + 6;
-        US_CPrint ("You can change these anytime in the Hints menu.");
-    }
 
     HPRoutine (HPItems.curpos);             // the face and the description for the row the cursor is on
     DrawMenuGun (&HPItems);
@@ -1423,7 +1429,7 @@ static int NearPal (int r, int g, int b)
 }
 
 #define MC_H (LP_PITCH * 3 + 15)
-static CP_iteminfo MapChoiceItems = { NM_X + 7, HP_BY, 3, 0, 30 };
+static CP_iteminfo MapChoiceItems = { NM_X + 7, MC_BY, 3, 0, 30 };
 static CP_itemtype MapChoiceMenu[3] = {
     {1, "Full Map", 0},
     {1, "Zoomed In Map", 0},
@@ -1441,13 +1447,13 @@ static void MapChoiceRoutine (int w)       // the description under the list, an
     if (w < 0 || w > 2 || w == mcLast)
         return;                                 // (the menu calls this on every blink: draw only when the row changes)
     mcLast = w;
-    DrawWindow ((NM_X) - 5, HP_BY - 10 + MC_H + 3, NM_W, 46, BKGDCOLOR);
+    DrawWindow ((NM_X) - 5, MC_BY - 10 + MC_H + 3, NM_W, 46, BKGDCOLOR);
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     WindowX = NM_X + 7;
     WindowW = NM_W - 24;
     PrintX = NM_X + 7;
-    PrintY = HP_BY - 10 + MC_H + 8;
+    PrintY = MC_BY - 10 + MC_H + 8;
     US_Print (desc[w]);
     DrawBottomMapPreview (w);
     VW_UpdateScreen ();
@@ -1458,17 +1464,17 @@ static void DrawMapChoiceScreen (void)
     ClearMScreen ();
     rowPadNow = LP_PAD;
     rowFontNow = 1;
-    DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, MC_H);
+    DrawMenuPrompts ((NM_X) - 5, MC_BY - 10, NM_W, MC_H);
 
     fontnumber = 0;
     SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
     PrintX = NM_X + 7;
-    PrintY = HP_BY - 32;
+    PrintY = MC_BY - 32;
     US_Print ("Do you want a map?");
 
-    DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, MC_H, BKGDCOLOR);
+    DrawWindow ((NM_X) - 5, MC_BY - 10, NM_W, MC_H, BKGDCOLOR);
     MapChoiceItems.x = NM_X + 7;
-    MapChoiceItems.y = HP_BY;
+    MapChoiceItems.y = MC_BY;
     DrawMenu (&MapChoiceItems, MapChoiceMenu);
 
     {
@@ -1481,7 +1487,7 @@ static void DrawMapChoiceScreen (void)
         SETFONTCOLOR (faint, BORDCOLOR);
         WindowX = 0;
         WindowW = screenWidth;
-        PrintY = HP_BY - 10 + MC_H + 3 + 46 + 5;
+        PrintY = MC_BY - 10 + MC_H + 3 + 46 + 5;
         US_CPrint ("You can change this anytime in the Map menu.");
     }
 
@@ -2140,6 +2146,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
     int cur0 = 0; (void) cur0;
     ControlInfo ci;
 
+    SD_StopSound ();
     DrawToggleMenu (title, rows, n, cur);
     if (fadeIn)
         MenuFadeIn ();
@@ -5010,6 +5017,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
     exit = 0;
     lastBlinkTime = GetTimeCount ();
     IN_ClearKeysDown ();
+    SD_StopSound ();                // a sound from the screen before must not run on into this one
     WaitPadRelease ();              // the button that opened or closed the last screen must not count again here
     IN_ClearKeysDown ();
     int tHit = -1;                  // the row the finger is on
@@ -5492,7 +5500,18 @@ ReadAnyControl (ControlInfo * ci)
     }
 
     hidScanInput();
-    
+
+    // a touch on the screen can also show up as a mouse click = the A button. That "blind A" chose rows and flipped
+    // switches a second time, so a click that comes from a touch is ignored (the menus read the touch themselves).
+    {
+        static unsigned int lastTouchMs = 0;
+        const unsigned int tnow = SDL_GetTicks();
+        if (hidKeysHeld () & KEY_TOUCH)
+            lastTouchMs = tnow ? tnow : 1;
+        if (lastTouchMs && tnow - lastTouchMs < 300)
+            ci->button0 = false;
+    }
+
     u32 kDown = keysDown();
     u32 kHeld = keysHeld();
     if((kHeld & KEY_DOWN) || (kDown & KEY_DOWN))
