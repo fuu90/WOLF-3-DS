@@ -24,7 +24,7 @@ int  srVol        = 1;           // Same Room: volume 0 low, 1 medium, 2 high
 int  srFreq       = 1;           // Same Room: how often 0 slow, 1 normal, 2 fast
 int  srReach      = 0;           // Same Room: 0 whole room, 1 within 5 tiles
 bool autoMapOn    = true; 
-bool mapZoom      = false;                  // Touch Screen Map: only the area around the player, always facing up
+bool mapZoom      = true;                   // Touch Screen Map: only the area around the player, always facing up
 bool mapShown     = false;
 
 static byte     seen[MAPSIZE][MAPSIZE];     // 1 = the player has seen this tile

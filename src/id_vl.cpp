@@ -377,6 +377,7 @@ static void MenuBottomScreen (SDL_Surface *src)
 
 void VL_PresentBuffer (SDL_Surface *src)
 {
+    menuStereoLogoOn = false;
     // menus: the menu itself is on the touch screen, the top screen shows the logo (or a map picture)
     if(menuStereo && !menuBottomPreview && !menuViewOnTop && screen->format->BytesPerPixel == 4)
     {
@@ -466,6 +467,7 @@ void VL_SetColor	(int color, int red, int green, int blue)
         VL_PresentBuffer(curSurface);
         presentFading = false;
         SDL_Flip(screen);
+        MenuStereoFinish();
     }
 }
 
@@ -512,6 +514,7 @@ void VL_SetPalette (SDL_Color *palette, bool forceupdate)
             VL_PresentBuffer(curSurface);
             presentFading = false;
             SDL_Flip(screen);
+            MenuStereoFinish();
         }
     }
 }

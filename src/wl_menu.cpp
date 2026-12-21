@@ -1204,7 +1204,7 @@ static void TopFace (int pic, const char *title)
     }
     curSurface = topSurf;
     curPitch = topSurf->pitch;
-    SDL_FillRect (topSurf, NULL, BORDCOLOR);
+    SDL_FillRect (topSurf, NULL, 0);                  // black behind the face
 
     int scale = fh ? 120 / fh : 1;                  // the face is enlarged
     if (scale < 1) scale = 1;
@@ -1216,13 +1216,14 @@ static void TopFace (int pic, const char *title)
     for (int y = 0; y < fh; y++)
         for (int x = 0; x < fw; x++)
         {
-            const byte c = ((const byte *) faceTmp->pixels)[y * faceTmp->pitch + x];
+            byte c = ((const byte *) faceTmp->pixels)[y * faceTmp->pitch + x];
+            if (c == BORDCOLOR) c = 0;
             for (int j = 0; j < scale; j++)
                 memset ((byte *) topSurf->pixels + (y0 + y * scale + j) * topSurf->pitch + x0 + x * scale, c, scale);
         }
 
     fontnumber = 0;
-    SETFONTCOLOR (READHCOLOR, BORDCOLOR);
+    SETFONTCOLOR (READHCOLOR, 0);
     WindowX = 0;
     WindowW = 400;
     PrintY = y0 + fh * scale + gap;
@@ -1742,96 +1743,58 @@ DrawNewGameDiff (int w)
 
 ////////////////////////////////////////////////////////////////////
 //
-// HANDLE SOUND MENU
+// ON / OFF SCREENS: one row per setting, with big Off and On buttons side by side (touch or buttons)
 //
 ////////////////////////////////////////////////////////////////////
+struct TogRow { const char *label; bool *flag; bool (*get) (void); void (*set) (bool); const char *desc; };
+static void RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn);
+
+static bool SfxGet (void) { return SoundMode != sdm_Off || DigiMode != sds_Off; }
+static void SfxSet (bool v)
+{
+    if (v)
+    {
+        if (SoundMode == sdm_Off || DigiMode == sds_Off)
+        {
+            SD_WaitSoundDone ();
+            SD_SetSoundMode (sdm_AdLib);                // best quality: AdLib effects + digitised sound
+            SD_SetDigiDevice (sds_SoundBlaster);
+            CA_LoadAllSounds ();
+            ShootSnd ();
+        }
+    }
+    else if (SoundMode != sdm_Off || DigiMode != sds_Off)
+    {
+        SD_WaitSoundDone ();
+        SD_SetSoundMode (sdm_Off);                      // this also turns the digitised voices off
+        SD_SetDigiDevice (sds_Off);
+    }
+}
+static bool MusicGet (void) { return MusicMode == smm_AdLib; }
+static void MusicSet (bool v)
+{
+    if (v && MusicMode != smm_AdLib)
+    {
+        SD_SetMusicMode (smm_AdLib);
+        ShootSnd ();
+        StartCPMusic (MENUSONG);
+    }
+    else if (!v && MusicMode != smm_Off)
+    {
+        SD_SetMusicMode (smm_Off);
+        ShootSnd ();
+    }
+}
+static TogRow soundTog[3] = {
+    { "Sound Effects", NULL, SfxGet, SfxSet, "Sound effects and voices." },
+    { "Music", NULL, MusicGet, MusicSet, "The music in the menus and the game." },
+    { "Wallpressing Sound", &wallSound, NULL, NULL, "A sound when you press on a wall." }
+};
+
 int
 CP_Sound (int)
 {
-    int which;
-
-
-#ifdef SPEAR
-    UnCacheLump (OPTIONS_LUMP_START, OPTIONS_LUMP_END);
-    CacheLump (SOUND_LUMP_START, SOUND_LUMP_END);
-#endif
-
-    DrawSoundMenu ();
-    MenuFadeIn ();
-    WaitKeyUp ();
-
-    do
-    {
-        which = HandleMenu (&SndItems, &SndMenu[0], NULL);
-        //
-        // HANDLE MENU CHOICES
-        //
-        switch (which)
-        {
-                //
-                // SOUND EFFECTS
-                //
-            case 0:     // sound effects OFF (this also turns the digitised voices off)
-                if (SoundMode != sdm_Off || DigiMode != sds_Off)
-                {
-                    SD_WaitSoundDone ();
-                    SD_SetSoundMode (sdm_Off);
-                    SD_SetDigiDevice (sds_Off);
-                    DrawSoundMenu ();
-                }
-                break;
-            case 1:     // sound effects ON (best quality: AdLib effects + digitised sound)
-                if (SoundMode == sdm_Off || DigiMode == sds_Off)
-                {
-                    SD_WaitSoundDone ();
-                    SD_SetSoundMode (sdm_AdLib);
-                    SD_SetDigiDevice (sds_SoundBlaster);
-                    CA_LoadAllSounds ();
-                    DrawSoundMenu ();
-                    ShootSnd ();
-                }
-                break;
-
-                //
-                // MUSIC
-                //
-            case 6:     // music OFF
-                if (MusicMode != smm_Off)
-                {
-                    SD_SetMusicMode (smm_Off);
-                    DrawSoundMenu ();
-                    ShootSnd ();
-                }
-                break;
-            case 7:     // music ON
-                if (MusicMode != smm_AdLib)
-                {
-                    SD_SetMusicMode (smm_AdLib);
-                    DrawSoundMenu ();
-                    ShootSnd ();
-                    StartCPMusic (MENUSONG);
-                }
-                break;
-
-                //
-                // WALLPRESSING SOUND
-                //
-            case 10:
-                if (wallSound) { wallSound = false; DrawSoundMenu (); }
-                break;
-            case 11:
-                if (!wallSound) { wallSound = true; DrawSoundMenu (); ShootSnd (); }
-                break;
-        }
-    }
-    while (which >= 0);
-
-    MenuFadeOut ();
-
-#ifdef SPEAR
-    UnCacheLump (SOUND_LUMP_START, SOUND_LUMP_END);
-    CacheLump (OPTIONS_LUMP_START, OPTIONS_LUMP_END);
-#endif
+    RunToggleMenu ("Sound", soundTog, 3, true);
     return 0;
 }
 
@@ -1991,6 +1954,14 @@ static OptRow ledRows[6] = {
     { "Ammo LED", &ammoLed, 0, "Blue light for ammo pickups\nand full ammo." },
     { "Treasure LED", &treasureLed, 0, "White light for treasure\nand all treasure found." }
 };
+static TogRow ledTog[6] = {
+    { "Hit LED", &hitLed, NULL, NULL, "Red light when you are hit." },
+    { "Secret LED", &secretLed, NULL, NULL, "Purple pulse when a secret wall opens." },
+    { "Shooting LED", &shootLed, NULL, NULL, "Yellow flash when you fire." },
+    { "Health LED", &healthLed, NULL, NULL, "Green light for health pickups\nand full health." },
+    { "Ammo LED", &ammoLed, NULL, NULL, "Blue light for ammo pickups\nand full ammo." },
+    { "Treasure LED", &treasureLed, NULL, NULL, "White light for treasure\nand all treasure found." }
+};
 static OptRow dimRows[2] = {
     { "Touch Screen Dimming", NULL, 1, "How dim the touch screen is.\nPress A to step through the levels." },
     { "Dim Only After", NULL, 2, "Dim only from this hour until 9 AM\n(3DS clock). Off = always dim." }
@@ -2090,6 +2061,177 @@ RunOptMenu (const char *title, OptRow *rows, int n)
         }
     }
     while (which >= 0);
+}
+
+// ---- the On / Off screen: a list of settings, each one row with an Off button on the left and an On button on the right
+#define TG_RH    22                         // row height
+#define TG_BY    40                         // top of the list box
+#define TG_BW    50                         // button width
+static bool TogGet (TogRow &r) { return r.flag ? *r.flag : r.get (); }
+static void TogSet (TogRow &r, bool v) { if (r.flag) *r.flag = v; else r.set (v); }
+
+static void DrawToggleMenu (const char *title, TogRow *rows, int n, int cur)
+{
+    ClearMScreen ();
+    const int boxX = SM_X - 8, boxW = SM_W;
+    const int offX = boxX + boxW - 2 * TG_BW - 14, onX = offX + TG_BW + 6;
+
+    DrawWindow (boxX, TG_BY, boxW, n * TG_RH + 6, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = TG_BY - 14;
+    US_CPrint (title);
+
+    for (int i = 0; i < n; i++)
+    {
+        const int ry = TG_BY + 3 + i * TG_RH;
+        if (i == cur)
+            VWB_DrawPic (boxX + 2, ry + 3, C_CURSOR1PIC);
+        fontnumber = 0;
+        SETFONTCOLOR (i == cur ? HIGHLIGHT : TEXTCOLOR, BKGDCOLOR);
+        PrintX = boxX + 30;
+        PrintY = ry + 6;
+        US_Print (rows[i].label);
+
+        const bool on = TogGet (rows[i]);
+        for (int v = 0; v < 2; v++)
+        {
+            const int bx = v ? onX : offX, by = ry + 2, bh = TG_RH - 4;
+            const bool active = (on == (v == 1));
+            VWB_Bar (bx, by, TG_BW, bh, active ? TEXTCOLOR : BKGDCOLOR);
+            DrawOutline (bx, by, TG_BW, bh, TEXTCOLOR, TEXTCOLOR);
+            fontnumber = 1;
+            SETFONTCOLOR (active ? BKGDCOLOR : TEXTCOLOR, active ? TEXTCOLOR : BKGDCOLOR);
+            word w = 0, h = 0;
+            VW_MeasurePropString (v ? "On" : "Off", &w, &h);
+            PrintX = bx + (TG_BW - w) / 2;
+            PrintY = by + (bh - h) / 2;
+            US_Print (v ? "On" : "Off");
+        }
+    }
+
+    // the description of the row the cursor is on
+    DrawWindow (boxX, TG_BY + n * TG_RH + 10, boxW, 32, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    WindowX = boxX + 6;
+    WindowW = boxW - 12;
+    PrintX = WindowX;
+    PrintY = TG_BY + n * TG_RH + 15;
+    if (rows[cur].desc)
+        US_Print (rows[cur].desc);
+    VW_UpdateScreen ();
+}
+
+static void
+RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
+{
+    const int boxX = SM_X - 8, boxW = SM_W;
+    const int offX = boxX + boxW - 2 * TG_BW - 14, onX = offX + TG_BW + 6;
+    int cur = 0, exit = 0;
+    ControlInfo ci;
+
+    DrawToggleMenu (title, rows, n, cur);
+    if (fadeIn)
+        MenuFadeIn ();
+    WaitKeyUp ();
+    hidScanInput ();
+    bool touchWas = (hidKeysHeld () & KEY_TOUCH) != 0;     // a finger already down does not press anything
+
+    do
+    {
+        SDL_Delay (5);
+        CheckPause ();
+        ReadAnyControl (&ci);
+        bool redraw = false;
+
+        // touch: the finger moves the highlight onto its row; a new touch on Off or On sets that value
+        hidScanInput ();
+        const bool touching = (hidKeysHeld () & KEY_TOUCH) != 0;
+        if (touching)
+        {
+            touchPosition tp;
+            hidTouchRead (&tp);
+            const int mx = (int) tp.px + 40, my = (int) tp.py - 14;      // (the menu is drawn 14 pixels lower on the touch screen)
+            int hit = -1;
+            for (int i = 0; i < n; i++)
+            {
+                const int ry = TG_BY + 3 + i * TG_RH;
+                if (my >= ry && my < ry + TG_RH && mx >= boxX && mx < boxX + boxW)
+                    hit = i;
+            }
+            if (hit >= 0)
+            {
+                if (hit != cur)
+                {
+                    cur = hit;
+                    redraw = true;
+                }
+                if (!touchWas)
+                {
+                    if (mx >= offX && mx < offX + TG_BW)
+                    {
+                        TogSet (rows[hit], false);
+                        redraw = true;
+                    }
+                    else if (mx >= onX && mx < onX + TG_BW)
+                    {
+                        TogSet (rows[hit], true);
+                        redraw = true;
+                    }
+                }
+            }
+        }
+        touchWas = touching;
+
+        switch (ci.dir)
+        {
+            case dir_North:
+                cur = (cur + n - 1) % n;
+                redraw = true;
+                TicDelay (20);
+                break;
+            case dir_South:
+                cur = (cur + 1) % n;
+                redraw = true;
+                TicDelay (20);
+                break;
+            case dir_West:
+                TogSet (rows[cur], false);
+                redraw = true;
+                TicDelay (20);
+                break;
+            case dir_East:
+                TogSet (rows[cur], true);
+                redraw = true;
+                TicDelay (20);
+                break;
+            default:
+                break;
+        }
+
+        if (ci.button0 || Keyboard[sc_Space] || Keyboard[sc_Enter])
+        {
+            TogSet (rows[cur], !TogGet (rows[cur]));
+            redraw = true;
+            WaitPadRelease ();                  // one press = one click, even if the button is held
+        }
+        if ((ci.button1 && !Keyboard[sc_Alt]) || Keyboard[sc_Escape])
+        {
+            SD_PlaySound (ESCPRESSEDSND);
+            exit = 1;
+        }
+
+        if (redraw)
+            DrawToggleMenu (title, rows, n, cur);
+    }
+    while (!exit);
+
+    IN_ClearKeysDown ();
+    if (fadeIn)
+        MenuFadeOut ();
 }
 
 // ---- Customise Hints: Picture Hint (On/Off) and Sound Hint (Off / Same Room / Vague / Very Vague)
@@ -2374,7 +2516,7 @@ CP_WallPress (int)
         which = HandleMenu (&WallItems, &WallMenu[0], DescRoutine);
         if (which == 0)
         {
-            RunOptMenu ("LED Options", ledRows, 6);
+            RunToggleMenu ("LED Options", ledTog, 6, false);
             DrawWallMenu ();
             WaitPadRelease ();
         }
@@ -3011,8 +3153,8 @@ static void DrawCtlTop (void)
     vals[3] = circleTurn ? "Move + Turn" : "Move + Strafe";
     vals[4] = v4;
     vals[5] = v5;
-    vals[6] = turn180 ? "On" : "Off";
-    vals[7] = gyroStill ? "On" : "Off";
+    vals[6] = ">";
+    vals[7] = ">";
     for (int i = 0; i < 8; i++)
     {
         PrintX = CTL2_VALX;
@@ -3200,10 +3342,12 @@ CP_Control (int)
         }
         else if (which == 6 || which == 7)
         {
-            if (which == 6)
-                turn180 = !turn180;
-            else
-                gyroStill = !gyroStill;
+            static TogRow ctlTog[2] = {
+                { "L/R Double-tap 180", &turn180, NULL, NULL, "Tap L or R twice to turn around." },
+                { "Gyro Only When Still", &gyroStill, NULL, NULL, "Gyro aiming only works while\nthe Circle Pad is not used." }
+            };
+            WaitPadRelease ();
+            RunToggleMenu ("Controls: On / Off", ctlTog, 2, false);
             WaitPadRelease ();
             DrawCtlTop ();
         }
@@ -4880,6 +5024,33 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
                 //
                 TicDelay (20);
                 break;
+        }
+
+        //
+        // TOUCH SCREEN: the menu is on the touch screen, so touching a row moves the highlight onto it (like hovering)
+        //
+        if (menuStereo && !menuBottomPreview && !menuViewOnTop)
+        {
+            hidScanInput ();
+            if (hidKeysHeld () & KEY_TOUCH)
+            {
+                touchPosition tp;
+                hidTouchRead (&tp);
+                const int my = (int) tp.py - 14;            // (the menu is drawn 14 pixels lower on the touch screen)
+                int hit = -1;
+                for (i = 0; i < item_i->amount; i++)
+                {
+                    const int ry = basey + i * 13 + RowGap (item_i, i);
+                    if (my >= ry && my < ry + 13)
+                        hit = i;
+                }
+                if (hit >= 0 && hit != which && (items + hit)->active)
+                {
+                    EraseGun (item_i, items, x, y, which);
+                    which = hit;
+                    DrawGun (item_i, items, x, &y, which, basey, routine);
+                }
+            }
         }
 
         if (ci.button0 || Keyboard[sc_Space] || Keyboard[sc_Enter])

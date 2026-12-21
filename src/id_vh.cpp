@@ -121,6 +121,7 @@ void VH_UpdateScreen()
 {
 	VL_PresentBuffer(screenBuffer);
 	SDL_Flip(screen);
+	MenuStereoFinish();
 }
 
 

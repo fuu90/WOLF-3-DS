@@ -114,6 +114,8 @@ static u8 sceneL[240][400][3];      // the top screen picture for the left eye
 static u8 sceneR[240][400][3];      // ... and for the right eye
 static u32 topL32[240 * 400];       // the left eye, in the screen's own pixel format
 static u8 *topRfb = NULL;           // the right eye, already in the 3DS picture layout
+static u8 *topLfb = NULL;           // the left eye in the same layout (to write both eyes ourselves after the screen update)
+bool menuStereoLogoOn = false;      // the last menu picture was the logo with a 3D shift
 static int topRbpp = 0;
 static int topBuiltKey = -1;
 
@@ -219,22 +221,28 @@ static void BuildTopScene (int scene, int shift)
     {
         const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_TOP);
         const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
-        if (!topRfb || topRbpp != bpp)
+        if (!topRfb || !topLfb || topRbpp != bpp)
         {
             free (topRfb);
+            free (topLfb);
             topRfb = (u8 *) malloc (240 * 400 * bpp);
+            topLfb = (u8 *) malloc (240 * 400 * bpp);
             topRbpp = bpp;
         }
-        if (topRfb)
+        for (int eye = 0; eye < 2; eye++)
+        {
+            u8 *dst = eye ? topRfb : topLfb;
+            if (!dst) continue;
             for (int y = 0; y < 240; y++)
                 for (int x = 0; x < 400; x++)
                 {
-                    const u8 *c = sceneR[y][x];
-                    u8 *p = topRfb + bpp * (240 * x + (239 - y));
+                    const u8 *c = eye ? sceneR[y][x] : sceneL[y][x];
+                    u8 *p = dst + bpp * (240 * x + (239 - y));
                     if (bpp == 4)      { const u32 v = ((u32) c[0] << 24) | ((u32) c[1] << 16) | ((u32) c[2] << 8) | 255; memcpy (p, &v, 4); }
                     else if (bpp == 3) { p[0] = c[2]; p[1] = c[1]; p[2] = c[0]; }
                     else               { const u16 v = ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3); memcpy (p, &v, 2); }
                 }
+        }
     }
 }
 
@@ -264,9 +272,19 @@ void MenuSplitPresent (SDL_Surface *src)
         }
         int sx0 = ((int) src->w - 320) / 2;
         if (sx0 < 0) sx0 = 0;
-        for (int by = 0; by < 240 && by < src->h; by++)
+        const int topPad = 14;                  // some room between the top edge of the touch screen and the menu title
+        for (int by = 0; by < 240; by++)
         {
-            const u8 *row = (const u8 *) src->pixels + by * src->pitch + sx0;
+            const int sy = by - topPad;
+            if (sy >= src->h)
+                break;
+            if (sy < 0)
+            {
+                for (int bx = 0; bx < 320; bx++)
+                    memcpy (fb + bpp * (240 * bx + (239 - by)), pix[0x29], bpp);       // the menu's background colour
+                continue;
+            }
+            const u8 *row = (const u8 *) src->pixels + sy * src->pitch + sx0;
             for (int bx = 0; bx < 320; bx++)
                 memcpy (fb + bpp * (240 * bx + (239 - by)), pix[row[bx]], bpp);
         }
@@ -316,6 +334,7 @@ void MenuSplitPresent (SDL_Surface *src)
         topBuiltKey = key;
     }
     gfxSet3D (shift > 0);
+    menuStereoLogoOn = (shift > 0 && topRfb && topLfb);
     if (SDL_MUSTLOCK (screen)) SDL_LockSurface (screen);
     for (int y = 0; y < 240 && y < screen->h; y++)
         memcpy ((u8 *) screen->pixels + y * screen->pitch, &topL32[y * 400], 400 * 4);
@@ -333,4 +352,21 @@ bool menuViewOnTop = false;         // the Change View screen shows the game pic
 void DrawBottomMapPreview (int style)       // which picture the top screen shows in menus: 0 full map, 1 zoomed in map, 2 the logo
 {
     menuTopScene = (style == 0 || style == 1) ? style : 2;
+}
+
+// Called right after the screen was updated (SDL_Flip). The screen update may show the same picture in both eyes, so with
+// the 3D logo we write both eyes ourselves and show them (the same way the 3D game view does).
+void MenuStereoFinish (void)
+{
+    if (!menuStereoLogoOn || !topRfb || !topLfb)
+        return;
+    gfxSet3D (true);
+    u8 *fl = gfxGetFramebuffer (GFX_TOP, GFX_LEFT, NULL, NULL);
+    u8 *fr = gfxGetFramebuffer (GFX_TOP, GFX_RIGHT, NULL, NULL);
+    if (!fl || !fr)
+        return;
+    memcpy (fl, topLfb, 240 * 400 * topRbpp);
+    memcpy (fr, topRfb, 240 * 400 * topRbpp);
+    gfxFlushBuffers ();
+    gfxSwapBuffers ();
 }
