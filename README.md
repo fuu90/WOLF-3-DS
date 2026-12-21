@@ -58,7 +58,7 @@ Each effect can be switched off in More Options.
 
 **🗺️ Touch Screen Map and secret hints** (all optional, in More Options)
 - Touch Screen Map: a self-revealing map on the touch screen. It shows what you have explored, doors and locked doors, the elevator, and items you have seen (ammo, food, treasure, keys, weapons, dead enemies). Walls you tried to use and secrets you found are marked. In fullscreen view, tap the face to swap between the status bar and the map.
-- Hint presets, from easiest to hardest. Pick one in the yellow **Hints** entry of the main menu (it only shows while a game is running; a new game starts with the last chosen preset). Each has a face and a short description.
+- Hint presets, from easiest to hardest. You pick one right after the difficulty when you start a new game (B goes back), and you can change it during a game with the **Hints** entry of the main menu. Each has a face and a short description.
   - **I'm a Moron:** picture hint + a ping from the direction of a secret in the general area (Wide Radius, about 15x15 tiles), once you are in the secret's room.
   - **Just Listen:** no picture, a very faint sound, rarely, with no direction.
   - **Look Closely, Listen Later** (the default): picture hint, plus ONE very faint ping with no direction, when you are in the general area, after a random 10 to 20 seconds. It never repeats.

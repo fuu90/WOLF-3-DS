@@ -65,7 +65,7 @@ CP_itemtype MainMenu[] = {
 #else
 
     {1, STR_BD, 0},
-    {3, "Hints", CP_Hints},
+    {1, "Hints", CP_Hints},
     {1, STR_NG, CP_NewGame},
     {1, "Game", CP_GameMenu},
     {1, STR_SD, CP_Sound},
@@ -252,6 +252,11 @@ CP_itemtype WallMenu[] = {
     {1, "Change View", 0}
 };
 
+int mainGapIdx = 999, mainGapPx = 0;       // main menu in a game: a gap between "this game" rows and the rest
+static int RowGap (CP_iteminfo *it, int i)
+{
+    return (it == &MainItems && i >= mainGapIdx) ? mainGapPx : 0;
+}
 int MainMenuFirst = 2;     // first menu row shown: 0 = "Back to Game" is visible (game running), 1 = hidden
 int lsmY = 55;              // top row of the Load/Save list
 static unsigned int menuEnterTime = 0;   // when the control panel was last opened
@@ -642,21 +647,31 @@ DrawMainMenu (void)
     ClearMScreen ();
 
     int boxTop = BoxTopUnder (C_OPTIONSPIC);
-    const int extra = ingame ? 13 : 0;                      // a game is running: its name is shown above the list
-    {
-        const int mh = MENU_H - 13 * MainMenuFirst + extra;         // keep the whole box on the screen
-        if (boxTop + mh > (int) screenHeight - 14)
-            boxTop = (int) screenHeight - 14 - mh;
-    }
+    // in a game: the game's name (yellow), then a box with this game's rows (Back to Game, Hints, Save Game), a gap, then the box with the rest
+    const int NAMEH = 14, GAP = 14, GAMEROWS = 3;
+    const int extra = ingame ? NAMEH : 0;
+    int totalH = MENU_H - 13 * MainMenuFirst + extra;
+    if (ingame)
+        totalH += GAP - 6;                                  // the extra gap and the second box's own border
+    if (boxTop + totalH > (int) screenHeight - 14)          // keep everything on the screen
+        boxTop = (int) screenHeight - 14 - totalH;
     MainItems.y = boxTop + 3 + extra;
-    DrawMenuPrompts ((MENU_X) - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst + extra);
+    mainGapIdx = ingame ? GAMEROWS : 999;
+    mainGapPx = ingame ? GAP : 0;
+    DrawMenuPrompts ((MENU_X) - 8, boxTop, MENU_W, totalH);
     DrawStripes (10);
     VWB_DrawPic (PicCenterX (C_OPTIONSPIC), 0, C_OPTIONSPIC);
 
 #ifdef SPANISH
     DrawWindow (MENU_X - 8, boxTop, MENU_W + 8, MENU_H, BKGDCOLOR);
 #else
-    DrawWindow (MENU_X - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst + extra, BKGDCOLOR);
+    if (ingame)
+    {
+        DrawWindow (MENU_X - 8, boxTop + extra, MENU_W, GAMEROWS * 13 + 6, BKGDCOLOR);
+        DrawWindow (MENU_X - 8, MainItems.y + GAMEROWS * 13 + GAP - 3, MENU_W, (MainItems.amount - GAMEROWS) * 13 + 6, BKGDCOLOR);
+    }
+    else
+        DrawWindow (MENU_X - 8, boxTop, MENU_W, MENU_H - 13 * MainMenuFirst, BKGDCOLOR);
 #endif
 #endif
 
@@ -684,7 +699,7 @@ DrawMainMenu (void)
         VWB_DrawPic (12 * 8, 18 * 8, C_MENDGAMEPIC);
         UNCACHEGRCHUNK (C_MENDGAMEPIC);
 #endif
-        MainMenu[backtodemo].active = 2;
+        MainMenu[backtodemo].active = 1;
     }
     else
     {
@@ -746,9 +761,9 @@ DrawMainMenu (void)
             gn[strlen (gn) - 1] = 0;
             VW_MeasurePropString (gn, &gw, &gh);
         }
-        SETFONTCOLOR (yellow, BKGDCOLOR);
+        SETFONTCOLOR (yellow, BORDCOLOR);
         PrintX = MENU_X - 8 + (MENU_W - gw) / 2;
-        PrintY = boxTop + 4;
+        PrintY = boxTop + 1;
         US_Print (gn);
         SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     }
@@ -1259,7 +1274,7 @@ static bool RunHintPresetMenu (void)       // true = a preset was chosen, false 
     return false;
 }
 
-static bool __attribute__((unused))
+static bool
 NewGameHintsMenu (void)
 {
     return RunHintPresetMenu ();
@@ -1377,6 +1392,11 @@ CP_NewGame (int)
     }
 
     ShootSnd ();
+    if (!NewGameHintsMenu ())               // choose the secret hints; B goes back to the difficulty
+    {
+        MenuFadeOut ();
+        goto secondpart;
+    }
     activeGameName[0] = 0;
     NewGame (which, episode);
     StartGame = 1;
@@ -4470,14 +4490,14 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
     which = item_i->curpos;
     x = item_i->x & -8;
     basey = item_i->y - 2;
-    y = basey + which * 13;
+    y = basey + which * 13 + RowGap (item_i, which);
 
     VWB_DrawPic (x, y, C_CURSOR1PIC);
     SetTextColor (items + which, 1);
     if (redrawitem)
     {
         PrintX = item_i->x + item_i->indent;
-        PrintY = item_i->y + which * 13;
+        PrintY = item_i->y + which * 13 + RowGap (item_i, which);
         US_Print ((items + which)->string);
     }
     //
@@ -4659,7 +4679,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
     {
         VWB_Bar (x - 1, y, 25, 16, BKGDCOLOR);
         PrintX = item_i->x + item_i->indent;
-        PrintY = item_i->y + which * 13;
+        PrintY = item_i->y + which * 13 + RowGap (item_i, which);
         US_Print ((items + which)->string);
         redrawitem = 1;
     }
@@ -4709,7 +4729,7 @@ EraseGun (CP_iteminfo * item_i, CP_itemtype * items, int x, int y, int which)
     SetTextColor (items + which, 0);
 
     PrintX = item_i->x + item_i->indent;
-    PrintY = item_i->y + which * 13;
+    PrintY = item_i->y + which * 13 + RowGap (item_i, which);
     US_Print ((items + which)->string);
     VW_UpdateScreen ();
 }
@@ -4736,12 +4756,12 @@ DrawGun (CP_iteminfo * item_i, CP_itemtype * items, int x, int *y, int which, in
          void (*routine) (int w))
 {
     VWB_Bar (x - 1, *y, 25, 16, BKGDCOLOR);
-    *y = basey + which * 13;
+    *y = basey + which * 13 + RowGap (item_i, which);
     VWB_DrawPic (x, *y, C_CURSOR1PIC);
     SetTextColor (items + which, 1);
 
     PrintX = item_i->x + item_i->indent;
-    PrintY = item_i->y + which * 13;
+    PrintY = item_i->y + which * 13 + RowGap (item_i, which);
     US_Print ((items + which)->string);
 
     //
@@ -4793,7 +4813,7 @@ DrawMenu (CP_iteminfo * item_i, CP_itemtype * items)
     {
         SetTextColor (items + i, which == i);
 
-        PrintY = item_i->y + i * 13;
+        PrintY = item_i->y + i * 13 + RowGap (item_i, i);
         if ((items + i)->active)
             US_Print ((items + i)->string);
         else
@@ -5241,7 +5261,7 @@ DrawMenuGun (CP_iteminfo * iteminfo)
 
 
     x = iteminfo->x;
-    y = iteminfo->y + iteminfo->curpos * 13 - 2;
+    y = iteminfo->y + iteminfo->curpos * 13 - 2 + RowGap (iteminfo, iteminfo->curpos);
     menuDepth = 3;                  // stereo: the gun pops out the most
     VWB_DrawPic (x, y, C_CURSOR1PIC);
     menuDepth = 2;
