@@ -1047,6 +1047,7 @@ extern  int             hintVolume;         // 0..128
 
 // secret wall hints and the self-revealing map (wl_automap.cpp)
 extern  bool            secretVisual;       // More Options: faint warmer / cooler tint on secret walls
+extern  int             hintDelay;          // 0 off, 1 30 s, 2 1 min, 3 2 min
 extern  int             hintPreset;         // 0..5 presets, 6 Custom
 extern  bool            cVisual, cOn, customInit;
 extern  int             cWhen, cVol, cFreq, cReach;

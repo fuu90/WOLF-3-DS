@@ -1133,9 +1133,9 @@ static void RunCustomHints (void);
 
 static const char *const presetDesc[8] = {
     "You see it and you hear it.\nBarely a challenge.",
-    "The picture is clear, but the\nsounds are harder to read.",
-    "No picture to help you.\nOnly the sounds guide you.",
-    "No picture, and the sounds are\nvery hard to read.",
+    "The picture is clear. The sounds\ncome from the secret's direction.",
+    "No picture. A faint sound from\nall around, with no direction.",
+    "No picture. A very faint sound,\nrarely, with no direction.",
     "The picture is your only clue.\nIt is silent.",
     "No picture. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
@@ -1205,6 +1205,56 @@ static void DrawHPScreen (void)
     VW_UpdateScreen ();
 }
 
+static const char *const delayDesc[4] = {
+    "Hints work as soon as you\nare near a secret.",
+    "Hints wake up 30 seconds after\nyou first pass near a secret.",
+    "Hints wake up 1 minute after\nyou first pass near a secret.",
+    "Hints wake up 2 minutes after\nyou first pass near a secret."
+};
+static CP_iteminfo DlItems = { NM_X, 76, 4, 0, 24 };
+static CP_itemtype DlMenu[4] = {
+    {1, "Off", 0},
+    {1, "After 30 seconds", 0},
+    {1, "After 1 minute", 0},
+    {1, "After 2 minutes", 0}
+};
+
+static void DlRoutine (int w)
+{
+    DrawWindow ((NM_X) - 5, 76 + 13 * 4 + 8, NM_W, 34, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    WindowX = (NM_X);
+    WindowW = NM_W - 12;
+    PrintX = (NM_X);
+    PrintY = 76 + 13 * 4 + 13;
+    US_Print (delayDesc[w >= 0 && w < 4 ? w : 0]);
+    VW_UpdateScreen ();
+}
+
+// "Only after a while": the hints wake up some time after the player first passes near a secret
+static void RunDelayMenu (void)
+{
+    WaitKeyUp ();
+    WaitPadRelease ();
+    ClearMScreen ();
+    DrawMenuPrompts ((NM_X) - 5, 66, NM_W, 13 * 4 + 12);
+    fontnumber = 0;
+    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
+    PrintX = (NM_X) + 4;
+    PrintY = 44;
+    US_Print ("Only after a while?");
+    DrawWindow ((NM_X) - 5, 66, NM_W, 13 * 4 + 12, BKGDCOLOR);
+    DlItems.curpos = hintDelay;
+    DrawMenu (&DlItems, DlMenu);
+    DrawMenuGun (&DlItems);
+    VW_UpdateScreen ();
+    const int which = HandleMenu (&DlItems, DlMenu, DlRoutine);
+    if (which >= 0)
+        hintDelay = which;
+    WaitPadRelease ();
+}
+
 static void RunHintPresetMenu (void)
 {
     int which;
@@ -1220,6 +1270,10 @@ static void RunHintPresetMenu (void)
         {
             ApplyHintPreset (which);
             WaitPadRelease ();
+            if (secretVisual || audioOn)
+                RunDelayMenu ();
+            else
+                hintDelay = 0;
             return;
         }
         else if (which == 6)            // Custom: a warning first
@@ -1230,6 +1284,10 @@ static void RunHintPresetMenu (void)
                 RunCustomHints ();
                 ApplyHintPreset (6);
                 WaitPadRelease ();
+                if (secretVisual || audioOn)
+                    RunDelayMenu ();
+                else
+                    hintDelay = 0;
                 return;
             }
             DrawHPScreen ();
@@ -1846,7 +1904,7 @@ static void DrawCust (void)
     dl[1] = sd[CustSound ()];
     SetDescs (dl, 2, SM_X - 8, box + 2 * 13 + 10, SM_W);
 
-    static const char *const soundN[4] = { "Off", "Same Room", "Vague", "Very Vague" };
+    static const char *const soundN[4] = { "Off", "Same Room", "Vague Surroundings", "Very Vague Surroundings" };
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     PrintX = SM_X + 170;
     PrintY = CustItems.y;

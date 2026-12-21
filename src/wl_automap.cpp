@@ -33,6 +33,9 @@ static byte     statSeen[MAXSTATS];         // 1 = the player has seen this item
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
 static unsigned lastHintTime = 0;
+int hintDelay = 0;                              // "Only after a while": 0 off, 1 30 s, 2 1 min, 3 2 min
+static unsigned nearT[MAPSIZE][MAPSIZE];        // when the player first came near this secret (0 = not yet)
+static bool sndDir = true;                      // sound comes from the direction of the wall
 int secretTotal = 0, secretHitsShown = 0;
 static int secretHitsNow = 0;
 
@@ -41,6 +44,7 @@ void AutoMapNewLevel (void)
     memset (seen, 0, sizeof (seen));
     memset (mark, 0, sizeof (mark));
     memset (hinted, 0, sizeof (hinted));
+    memset (nearT, 0, sizeof (nearT));
     memset (statSeen, 0, sizeof (statSeen));
     secretTotal = 0;
     for (int y = 0; y < MAPSIZE; y++)
@@ -80,11 +84,30 @@ void AutoMapSecretFound (int x, int y)
 
 // 0 = not a secret wall (or the hint is off); otherwise a number that is the same every time for this wall.
 // It decides which hue the small patch gets, and where on the wall picture the patch sits.
+// nearT = when the player first stood in the same room as this secret
+static bool DelayOK (int x, int y)
+{
+    if (hintDelay == 0)
+        return true;
+    static const unsigned ms[4] = { 0, 30000, 60000, 120000 };
+    return nearT[x][y] && SDL_GetTicks () - nearT[x][y] >= ms[hintDelay];
+}
+
+// sound: the harder presets (not I'm a Dumbass / Obvious) stay silent until the player has entered the secret's room
+static bool AudioOK (int x, int y)
+{
+    if (hintPreset >= 2 && !nearT[x][y])
+        return false;
+    return DelayOK (x, y);
+}
+
 int SecretWallAt (int x, int y)
 {
     if (!secretVisual || x < 0 || y < 0 || x >= MAPSIZE || y >= MAPSIZE)
         return 0;
     if (MAPSPOT (x, y, 1) != PUSHABLETILE || tilemap[x][y] == 0)
+        return 0;
+    if (!DelayOK (x, y))
         return 0;
     secretHitsNow++;
     unsigned h = (unsigned) (x * 73856093) ^ (unsigned) (y * 19349663);
@@ -171,11 +194,12 @@ byte HintPixel (byte col, int, int, int)
 //   2 Just Listen:   no picture + Same Room (volume 90, every 5 s, 10 pings per wall)
 //   3 Listen Closely:no picture + Very Vague (volume 70, first ping after 5-9 s, then every 8 s)
 //   4 Just Look:     picture only, silent        5 OG: nothing        6 Custom: Picture On/Off + one of the sounds
-int sndVol = 100, sndCap = 12;
+int sndVol = 100, sndCap = 12, sndRadius = 7;
 unsigned sndGap = 4500, sndFirstMin = 2000, sndFirstMax = 5000;
 
 static void SetSound (int mode, int vol, unsigned gap, unsigned f1, unsigned f2, int cap)
 {
+    sndDir = mode <= 1 && !(mode == 1 && vol < 80);     // only Same Room and Obvious have direction
     audioOn = mode >= 0;
     audioWhen = mode < 0 ? 0 : mode;
     sndVol = vol; sndGap = gap; sndFirstMin = f1; sndFirstMax = f2; sndCap = cap;
@@ -188,8 +212,8 @@ void ApplyHintPreset (int p)
     {
         case 0: secretVisual = true;  SetSound (0, 100, 4500, 0, 0, 12); break;
         case 1: secretVisual = true;  SetSound (1, 80, 5000, 2000, 5000, 12); break;
-        case 2: secretVisual = false; SetSound (0, 90, 5000, 0, 0, 10); break;
-        case 3: secretVisual = false; SetSound (2, 70, 8000, 5000, 9000, 12); break;
+        case 2: secretVisual = false; SetSound (2, 50, 8000, 3000, 6000, 12); sndDir = false; break;
+        case 3: secretVisual = false; SetSound (2, 20, 15000, 6000, 9000, 12); sndDir = false; break;
         case 4: secretVisual = true;  SetSound (-1, 100, 4500, 0, 0, 12); break;
         case 5: secretVisual = false; SetSound (-1, 100, 4500, 0, 0, 12); break;
         default:                        // Custom: Picture On/Off and one sound (the Dumbass / Obvious / Listen Closely sounds)
@@ -198,7 +222,7 @@ void ApplyHintPreset (int p)
             if (!cOn)            SetSound (-1, 100, 4500, 0, 0, 12);
             else if (cWhen == 0) SetSound (0, 100, 4500, 0, 0, 12);
             else if (cWhen == 1) SetSound (1, 80, 5000, 2000, 5000, 12);
-            else                 SetSound (2, 70, 8000, 5000, 9000, 12);
+            else               { SetSound (2, 20, 15000, 6000, 9000, 12); sndDir = false; }
             break;
     }
 }
@@ -229,7 +253,13 @@ static void HintPing (int tx, int ty, int vol)
     hintVolume = vol;
     // the ping comes from the direction of the wall (left / right volume like the game's own sounds)
     SetSoundLoc (((fixed) tx << TILESHIFT) + (TILEGLOBAL / 2), ((fixed) ty << TILESHIFT) + (TILEGLOBAL / 2));
-    SD_PlayHintTone (leftchannel, rightchannel, hintVolume);
+    if (sndDir)
+        SD_PlayHintTone (leftchannel, rightchannel, hintVolume);
+    else
+    {
+        const int mid = (leftchannel + rightchannel) / 2;      // centred: no direction
+        SD_PlayHintTone (mid, mid, hintVolume);
+    }
 }
 
 // a wall tile that is still a secret (pushwall not yet pushed)
@@ -257,13 +287,13 @@ static void SecretAudio (void)
     {
         // VAGUE / VERY VAGUE: any secret wall inside a square around the player, no rooms.
         // The first ping comes after a random wait, then it repeats at a steady beat.
-        const int R = audioWhen == 1 ? 3 : 7;
+        const int R = audioWhen == 1 ? 7 : 15;
         int bestX = -1, bestY = -1;
         float bestDist = 1e9f;
         for (int y = py - R; y <= py + R; y++)
             for (int x = px - R; x <= px + R; x++)
             {
-                if (x < 1 || y < 1 || x >= MAPSIZE - 1 || y >= MAPSIZE - 1 || !IsSecretWall (x, y))
+                if (x < 1 || y < 1 || x >= MAPSIZE - 1 || y >= MAPSIZE - 1 || !IsSecretWall (x, y) || !AudioOK (x, y))
                     continue;
                 const float d = (float) ((x - px) * (x - px) + (y - py) * (y - py));
                 if (d < bestDist) { bestDist = d; bestX = x; bestY = y; }
@@ -312,7 +342,7 @@ static void SecretAudio (void)
                 continue;
             if (tilemap[nx][ny])
             {
-                if (IsSecretWall (nx, ny) && hinted[nx][ny] < cap)
+                if (IsSecretWall (nx, ny) && hinted[nx][ny] < cap && AudioOK (nx, ny))
                 {
                     const float ddx = (float) (nx - px), ddy = (float) (ny - py);
                     const float d = sqrtf (ddx * ddx + ddy * ddy);
@@ -412,6 +442,43 @@ void AutoMapFrame (void)
         return;
     if (autoMapOn)
         UpdateExplored ();
+    if ((hintDelay || hintPreset >= 2) && (secretVisual || audioOn))    // note when the player first enters a secret's room
+    {
+        static unsigned lastRoomCheck = 0;
+        const unsigned t = SDL_GetTicks () | 1;
+        const int px = player->tilex, py = player->tiley;
+        if (t - lastRoomCheck > 400 && px >= 1 && py >= 1 && px < MAPSIZE - 1 && py < MAPSIZE - 1 && !tilemap[px][py])
+        {
+            lastRoomCheck = t;
+            static short qx[MAPSIZE * MAPSIZE], qy[MAPSIZE * MAPSIZE];
+            memset (roomSeen, 0, sizeof (roomSeen));
+            int head = 0, tail = 0;
+            qx[tail] = (short) px; qy[tail++] = (short) py;
+            roomSeen[px][py] = 1;
+            while (head < tail && tail < 700)
+            {
+                const int x = qx[head], y = qy[head++];
+                static const int dx4[4] = { 1, -1, 0, 0 }, dy4[4] = { 0, 0, 1, -1 };
+                for (int k = 0; k < 4; k++)
+                {
+                    const int nx = x + dx4[k], ny = y + dy4[k];
+                    if (nx < 1 || ny < 1 || nx >= MAPSIZE - 1 || ny >= MAPSIZE - 1)
+                        continue;
+                    if (tilemap[nx][ny])
+                    {
+                        if (!nearT[nx][ny] && IsSecretWall (nx, ny))
+                            nearT[nx][ny] = t;
+                        continue;
+                    }
+                    if (!roomSeen[nx][ny])
+                    {
+                        roomSeen[nx][ny] = 1;
+                        qx[tail] = (short) nx; qy[tail++] = (short) ny;
+                    }
+                }
+            }
+        }
+    }
     if (audioOn)
         SecretAudio ();
 }
