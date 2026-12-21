@@ -1647,33 +1647,37 @@ static void StereoPresent (float s)
             }
         }
 
-        for (int x = 0; x < W; x++)
+        // 16 columns at a time: the pictures are stored row by row, so reading a row piece of 16
+        // pixels stays in the cache, instead of jumping a whole row for every single pixel
+        for (int xb = 0; xb < W; xb += 16)
         {
-            u8 *col = fb + x * 240 * bpp;
-            const int gx = x - sign * dg;
+            const int xe = xb + 16 < W ? xb + 16 : W;
             for (int y = 0; y < H; y++)
             {
-                int idx;
-                if (y >= statusY)
-                    idx = stat[(y - statusY) * W + x];
-                else
-                    idx = base[y * bp + x];
-                if (gx >= 0 && gx < W)
+                const byte *brow = y >= statusY ? stat + (y - statusY) * W : base + y * bp;
+                const byte *garow = ga + y * gp, *gbrow = gb + y * gp;
+                u8 *prow = fb + (239 - y) * bpp;
+                for (int x = xb; x < xe; x++)
                 {
-                    const byte a = ga[y * gp + gx];
-                    if (a == gb[y * gp + gx]) idx = a;
+                    int idx = brow[x];
+                    const int gx = x - sign * dg;
+                    if (gx >= 0 && gx < W)
+                    {
+                        const byte a = garow[gx];
+                        if (a == gbrow[gx]) idx = a;
+                    }
+                    if (ovSurf)         // the pause picture floats above everything, even the gun
+                    {
+                        const int ox = x - sign * dov - ovX, oy = y - ovY;
+                        if (ox >= 0 && oy >= 0 && ox < ovSurf->w && oy < ovSurf->h)
+                            idx = ((const byte *) ovSurf->pixels)[oy * ovSurf->pitch + ox];
+                    }
+                    u8 *p = prow + x * 240 * bpp;
+                    const u32 v = map[idx];
+                    if (bpp == 4)      *(u32 *) p = v;
+                    else if (bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
+                    else               *(u16 *) p = (u16) v;
                 }
-                if (ovSurf)         // the pause picture floats above everything, even the gun
-                {
-                    const int ox = x - sign * dov - ovX, oy = y - ovY;
-                    if (ox >= 0 && oy >= 0 && ox < ovSurf->w && oy < ovSurf->h)
-                        idx = ((const byte *) ovSurf->pixels)[oy * ovSurf->pitch + ox];
-                }
-                u8 *p = col + (239 - y) * bpp;
-                const u32 v = map[idx];
-                if (bpp == 4)      *(u32 *) p = v;
-                else if (bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
-                else               *(u16 *) p = (u16) v;
             }
         }
     }

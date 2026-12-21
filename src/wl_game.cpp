@@ -1051,6 +1051,25 @@ void DrawBottomBar (void)
         }
     }
 
+    // nothing on the status bar changed since the last time: leave the touch screen as it is
+    // (rebuilding and converting the whole touch screen every frame costs a lot of speed)
+    {
+        static unsigned lastBarSig = 0;
+        const SDL_Color *sp = screenBuffer->format->palette->colors;
+        unsigned sig = 2166136261u;
+        #define SIGADD(v) sig = (sig ^ (unsigned) (v)) * 16777619u
+        SIGADD (gamestate.mapon); SIGADD (gamestate.score); SIGADD (gamestate.lives);
+        SIGADD (gamestate.health); SIGADD (gamestate.ammo); SIGADD (gamestate.keys);
+        SIGADD (gamestate.bestweapon); SIGADD (gamestate.weapon); SIGADD (gamestate.faceframe);
+        SIGADD (touchDimIdx); SIGADD (bpp); SIGADD (viewsize);
+        for (int i = 0; i < 256; i += 3)            // the colours change in a flash / fade
+            SIGADD (sp[i].r + sp[i].g * 3 + sp[i].b * 7);
+        #undef SIGADD
+        if (!freshScreen && sig == lastBarSig)
+            return;
+        lastBarSig = sig;
+    }
+
     SDL_Surface *oldSurf = curSurface;
     int oldPitch = curPitch;
     curSurface = barSurf;
