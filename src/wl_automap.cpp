@@ -36,6 +36,7 @@ static unsigned lastHintTime = 0;
 int hintDelay = 0;                              // "Desperate Search" (sound): 0 off, 1 after 5 s, 2 after 1 min, 3 after 2 min (counted from entering the secret's room), 4 once the exit elevator has been reached
 static bool endReached = false;
 static unsigned nearT[MAPSIZE][MAPSIZE];        // when the player first came near this secret (0 = not yet)
+static bool sndOnce = true;                      // the ping plays only once per secret wall
 static bool sndDir = false;                      // sound comes from the direction of the wall
 int secretTotal = 0, secretHitsShown = 0;
 static int secretHitsNow = 0;
@@ -202,10 +203,11 @@ byte HintPixel (byte col, int, int, int)
 //   3 Listen Closely:no picture + Very Vague (volume 70, first ping after 5-9 s, then every 8 s)
 //   4 Just Look:     picture only, silent        5 OG: nothing        6 Custom: Picture On/Off + one of the sounds
 int sndVol = 20, sndCap = 12, sndRadius = 7;         // (start values = preset 7)
-unsigned sndGap = 15000, sndFirstMin = 6000, sndFirstMax = 9000;
+unsigned sndGap = 15000, sndFirstMin = 10000, sndFirstMax = 20000;
 
 static void SetSound (int mode, int vol, unsigned gap, unsigned f1, unsigned f2, int cap)
 {
+    sndOnce = false;
     sndDir = mode <= 1 && !(mode == 1 && vol < 80);     // only Same Room and Obvious have direction
     audioOn = mode >= 0;
     audioWhen = mode < 0 ? 0 : mode;
@@ -223,7 +225,7 @@ void ApplyHintPreset (int p)
         case 3: secretVisual = false; SetSound (2, 20, 15000, 6000, 9000, 12); sndDir = false; break;
         case 4: secretVisual = true;  SetSound (-1, 100, 4500, 0, 0, 12); break;
         case 5: secretVisual = false; SetSound (-1, 100, 4500, 0, 0, 12); break;
-        case 7: secretVisual = true;  SetSound (2, 20, 15000, 6000, 9000, 12); sndDir = false; break;     // Look Closely, Listen Later
+        case 7: secretVisual = true;  SetSound (2, 20, 15000, 10000, 20000, 12); sndDir = false; sndOnce = true; break;     // Look Closely, Listen Later
         default:                        // Custom: Picture On/Off and one sound (the Dumbass / Obvious / Listen Closely sounds)
             hintPreset = 6;
             secretVisual = cVisual;
@@ -301,7 +303,7 @@ static void SecretAudio (void)
         for (int y = py - R; y <= py + R; y++)
             for (int x = px - R; x <= px + R; x++)
             {
-                if (x < 1 || y < 1 || x >= MAPSIZE - 1 || y >= MAPSIZE - 1 || !IsSecretWall (x, y) || !AudioOK (x, y))
+                if (x < 1 || y < 1 || x >= MAPSIZE - 1 || y >= MAPSIZE - 1 || !IsSecretWall (x, y) || !AudioOK (x, y) || (sndOnce && hinted[x][y]))
                     continue;
                 const float d = (float) ((x - px) * (x - px) + (y - py) * (y - py));
                 if (d < bestDist) { bestDist = d; bestX = x; bestY = y; }
@@ -319,6 +321,7 @@ static void SecretAudio (void)
         if ((int) (now - vagueNext) < 0)
             return;
         vagueNext = now + sndGap;
+        hinted[bestX][bestY]++;
         HintPing (bestX, bestY, sndVol);
         return;
     }
