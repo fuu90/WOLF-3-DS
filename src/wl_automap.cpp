@@ -165,26 +165,40 @@ byte HintPixel (byte col, int, int, int)
 //
 ////////////////////////////////////////////////////////////////////
 
-// Presets, easiest to hardest (picture = Visual Difference, sounds: normal = Same Room, hard = Vague, very hard = Very Vague):
-//   0 I'm a Dumbass: picture + normal sounds     1 Obvious: picture + hard sounds
-//   2 Just Listen: normal sounds only            3 Listen Closely: very hard sounds only
-//   4 Just Look: picture only                    5 OG: nothing                    6 Custom: your own settings
+// Presets, easiest to hardest. Sounds: Same Room / Vague (about 7x7 tiles) / Very Vague (about 15x15 tiles).
+//   0 I'm a Dumbass: picture + Same Room (volume 100, ping every 4.5 s, 12 pings per wall)
+//   1 Obvious:       picture + Vague (volume 80, first ping after 2-5 s, then every 5 s)
+//   2 Just Listen:   no picture + Same Room (volume 90, every 5 s, 10 pings per wall)
+//   3 Listen Closely:no picture + Very Vague (volume 70, first ping after 5-9 s, then every 8 s)
+//   4 Just Look:     picture only, silent        5 OG: nothing        6 Custom: Picture On/Off + one of the sounds
+int sndVol = 100, sndCap = 12;
+unsigned sndGap = 4500, sndFirstMin = 2000, sndFirstMax = 5000;
+
+static void SetSound (int mode, int vol, unsigned gap, unsigned f1, unsigned f2, int cap)
+{
+    audioOn = mode >= 0;
+    audioWhen = mode < 0 ? 0 : mode;
+    sndVol = vol; sndGap = gap; sndFirstMin = f1; sndFirstMax = f2; sndCap = cap;
+}
+
 void ApplyHintPreset (int p)
 {
     hintPreset = p;
-    audioWhen = 0; srVol = 1; srFreq = 1; srReach = 0;
     switch (p)
     {
-        case 0: secretVisual = true;  audioOn = true;  audioWhen = 0; break;
-        case 1: secretVisual = true;  audioOn = true;  audioWhen = 1; break;
-        case 2: secretVisual = false; audioOn = true;  audioWhen = 0; break;
-        case 3: secretVisual = false; audioOn = true;  audioWhen = 2; break;
-        case 4: secretVisual = true;  audioOn = false; break;
-        case 5: secretVisual = false; audioOn = false; break;
-        default:                        // Custom: the settings made in Customise Hints
+        case 0: secretVisual = true;  SetSound (0, 100, 4500, 0, 0, 12); break;
+        case 1: secretVisual = true;  SetSound (1, 80, 5000, 2000, 5000, 12); break;
+        case 2: secretVisual = false; SetSound (0, 90, 5000, 0, 0, 10); break;
+        case 3: secretVisual = false; SetSound (2, 70, 8000, 5000, 9000, 12); break;
+        case 4: secretVisual = true;  SetSound (-1, 100, 4500, 0, 0, 12); break;
+        case 5: secretVisual = false; SetSound (-1, 100, 4500, 0, 0, 12); break;
+        default:                        // Custom: Picture On/Off and one sound (the Dumbass / Obvious / Listen Closely sounds)
             hintPreset = 6;
-            secretVisual = cVisual; audioOn = cOn; audioWhen = cWhen;
-            srVol = cVol; srFreq = cFreq; srReach = cReach;
+            secretVisual = cVisual;
+            if (!cOn)            SetSound (-1, 100, 4500, 0, 0, 12);
+            else if (cWhen == 0) SetSound (0, 100, 4500, 0, 0, 12);
+            else if (cWhen == 1) SetSound (1, 80, 5000, 2000, 5000, 12);
+            else                 SetSound (2, 70, 8000, 5000, 9000, 12);
             break;
     }
 }
@@ -192,7 +206,6 @@ void ApplyHintPreset (int p)
 void CustomFromActive (void)
 {
     cVisual = secretVisual; cOn = audioOn; cWhen = audioWhen;
-    cVol = srVol; cFreq = srFreq; cReach = srReach;
     customInit = true;
 }
 
@@ -205,8 +218,6 @@ void ApplyHintFromOldAudio (int oldAudio)      // config files before the hint p
     }
     audioOn = true;
     audioWhen = 0;
-    if (oldAudio == 1) { srVol = 2; srFreq = 2; srReach = 0; }      // the old Obvious
-    else               { srVol = 0; srFreq = 0; srReach = 1; }      // the old Subtle
 }
 
 static byte roomSeen[MAPSIZE][MAPSIZE];
@@ -265,21 +276,18 @@ static void SecretAudio (void)
         if (!vagueIn)
         {
             vagueIn = true;
-            vagueNext = now + (audioWhen == 1 ? 1000u + (unsigned) (rand () % 3001)
-                                              : 4000u + (unsigned) (rand () % 4001));
+            vagueNext = now + sndFirstMin + (unsigned) (rand () % (int) (sndFirstMax - sndFirstMin + 1));
         }
         if ((int) (now - vagueNext) < 0)
             return;
-        vagueNext = now + (audioWhen == 1 ? 4000u : 7000u);
-        HintPing (bestX, bestY, 90);
+        vagueNext = now + sndGap;
+        HintPing (bestX, bestY, sndVol);
         return;
     }
 
     // SAME ROOM: a secret wall in the room the player is in (doors close a room)
     vagueIn = false;
-    static const unsigned gapTab[3] = { 6000u, 3800u, 2200u };
-    static const int volTab[3] = { 70, 100, 128 };
-    if (now - lastHintTime < gapTab[srFreq])
+    if (now - lastHintTime < sndGap)
         return;
     if (tilemap[px][py])
         return;
@@ -291,7 +299,7 @@ static void SecretAudio (void)
     roomSeen[px][py] = 1;
     int bestX = -1, bestY = -1;
     float bestDist = 1e9f;
-    const int cap = srReach ? 6 : 12;
+    const int cap = sndCap;
     while (head < tail && area < 700)
     {
         const int x = qx[head], y = qy[head++];
@@ -308,7 +316,7 @@ static void SecretAudio (void)
                 {
                     const float ddx = (float) (nx - px), ddy = (float) (ny - py);
                     const float d = sqrtf (ddx * ddx + ddy * ddy);
-                    if (d < bestDist && (!srReach || d <= 5.0f))
+                    if (d < bestDist)
                     {
                         bestDist = d;
                         bestX = nx;
@@ -329,7 +337,7 @@ static void SecretAudio (void)
 
     lastHintTime = now;
     hinted[bestX][bestY]++;
-    HintPing (bestX, bestY, volTab[srVol]);
+    HintPing (bestX, bestY, sndVol);
 }
 
 ////////////////////////////////////////////////////////////////////

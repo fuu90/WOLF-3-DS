@@ -248,7 +248,6 @@ CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
     {1, "Hint Preset", 0},
-    {1, "    Customise Hints", 0},
     {1, "Touch Screen Map", 0},
     {1, "Change View", 0}
 };
@@ -1129,7 +1128,9 @@ static const char *PresetName (void)
     return presetNames[hintPreset >= 0 && hintPreset <= 6 ? hintPreset : 6];
 }
 
-// ---- the hint presets screen (easiest to hardest), with the Touch Screen Map switch
+// ---- the hint presets screen: the same look as the "How tough are you?" screen
+static void RunCustomHints (void);
+
 static const char *const presetDesc[8] = {
     "You see it and you hear it.\nBarely a challenge.",
     "The picture is clear, but the\nsounds are harder to read.",
@@ -1137,10 +1138,12 @@ static const char *const presetDesc[8] = {
     "No picture, and the sounds are\nvery hard to read.",
     "The picture is your only clue.\nIt is silent.",
     "No picture. No sounds.\nJust you and the walls.",
-    "Your own mix.\nSet it up in Customise Hints.",
+    "Your own mix.\nOnly for those who dare.",
     "Touch the bottom screen to see\nthe map of the level."
 };
-static CP_iteminfo HPItems = { 22, 64, 8, 0, 24 };
+#define HP_BY   76
+#define HP_H    (13 * 8 + 15)
+static CP_iteminfo HPItems = { NM_X, HP_BY, 8, 0, 24 };
 static CP_itemtype HPMenu[8] = {
     {1, "I'm a Dumbass", 0},
     {1, "Obvious", 0},
@@ -1155,21 +1158,19 @@ static CP_itemtype HPMenu[8] = {
 static void HPRoutine (int w)
 {
     static const int faces[7] = { C_BABYMODEPIC, C_EASYPIC, C_NORMALPIC, C_HARDPIC, FACE1BPIC, GOTGATLINGPIC, FACE1APIC };
-    // face
-    VWB_Bar (292, 54, 96, 8 * 13 + 6, BKGDCOLOR);
+    VWB_Bar ((NM_X) + 178, HP_BY - 6, 40, HP_H - 8, BKGDCOLOR);        // face (same spot as the difficulty face)
     if (w >= 0 && w < 7)
     {
         CA_CacheGrChunk (faces[w]);
-        VWB_DrawPic (322, 76, faces[w]);
+        VWB_DrawPic ((NM_X) + 185, HP_BY - 3, faces[w]);
     }
-    // description
-    DrawWindow (10, 8 * 13 + 66, 380, 34, BKGDCOLOR);
+    DrawWindow ((NM_X) - 5, HP_BY - 10 + HP_H + 4, NM_W, 34, BKGDCOLOR);        // description
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    WindowX = 16;
-    WindowW = 368;
-    PrintX = 16;
-    PrintY = 8 * 13 + 71;
+    WindowX = (NM_X);
+    WindowW = NM_W - 12;
+    PrintX = (NM_X);
+    PrintY = HP_BY - 10 + HP_H + 9;
     US_Print (presetDesc[w >= 0 && w < 8 ? w : 7]);
     VW_UpdateScreen ();
 }
@@ -1177,32 +1178,31 @@ static void HPRoutine (int w)
 static void DrawHPScreen (void)
 {
     ClearMScreen ();
+    DrawMenuPrompts ((NM_X) - 5, HP_BY - 10, NM_W, HP_H);
 
-    DrawWindow (10, 54, 270, 8 * 13 + 10, BKGDCOLOR);
-    DrawWindow (288, 54, 102, 8 * 13 + 10, BKGDCOLOR);
     fontnumber = 0;
-    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
-    WindowX = 0;
-    WindowW = screenWidth;
-    PrintY = 38;
-    US_CPrint ("How do you want your hints?");
+    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
+    PrintX = (NM_X) + 4;
+    PrintY = HP_BY - 32;
+    US_Print ("How do you want your hints?");
 
-    HPItems.x = 12;
-    HPItems.y = 59;
+    DrawWindow ((NM_X) - 5, HP_BY - 10, NM_W, HP_H, BKGDCOLOR);
+    HPItems.x = NM_X;
+    HPItems.y = HP_BY;
     DrawMenu (&HPItems, HPMenu);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    PrintX = 214;                           // a star marks the preset that is on now
-    PrintY = HPItems.y + hintPreset * 13;
+    PrintX = (NM_X) + 140;                  // a star marks the preset that is on now
+    PrintY = HP_BY + hintPreset * 13;
     US_Print ("*");
-    PrintX = 214;
-    PrintY = HPItems.y + 7 * 13;
+    PrintX = (NM_X) + 140;
+    PrintY = HP_BY + 7 * 13;
     US_Print (autoMapOn ? "On" : "Off");
 
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
     WindowW = screenWidth;
-    PrintY = 8 * 13 + 66 + 38;
+    PrintY = 22;
     US_CPrint ("You can change these anytime in More Options.");
 
     DrawMenuGun (&HPItems);
@@ -1220,11 +1220,24 @@ static void RunHintPresetMenu (void)
     do
     {
         which = HandleMenu (&HPItems, HPMenu, HPRoutine);
-        if (which >= 0 && which < 7)
+        if (which >= 0 && which < 6)
         {
             ApplyHintPreset (which);
             WaitPadRelease ();
             return;
+        }
+        else if (which == 6)            // Custom: a warning first
+        {
+            WaitPadRelease ();
+            if (Confirm ("SECRETS ARE SUPPOSED\nTO BE SECRETS!\nIf you think you know better\nthan the devs, go ahead."))
+            {
+                RunCustomHints ();
+                ApplyHintPreset (6);
+                WaitPadRelease ();
+                return;
+            }
+            DrawHPScreen ();
+            WaitPadRelease ();
         }
         else if (which == 7)
         {
@@ -1801,16 +1814,17 @@ RunOptMenu (const char *title, OptRow *rows, int n)
     while (which >= 0);
 }
 
-// ---- Customise Hints sub menu
-static CP_iteminfo CustItems = { SM_X, 50, 6, 0, 52 };
-static CP_itemtype CustMenu[6] = {
-    {1, "Visual Difference", 0},
-    {1, "Audio Hint", 0},
-    {1, "    Audio Plays When", 0},
-    {1, "        Volume", 0},
-    {1, "        How Often", 0},
-    {1, "        Reach", 0}
+// ---- Customise Hints: Picture Hint (On/Off) and Sound Hint (Off / Same Room / Vague / Very Vague)
+static CP_iteminfo CustItems = { SM_X, 50, 2, 0, 52 };
+static CP_itemtype CustMenu[2] = {
+    {1, "Picture Hint", 0},
+    {1, "Sound Hint", 0}
 };
+
+static int CustSound (void)
+{
+    return cOn ? cWhen + 1 : 0;
+}
 
 static void DrawCust (void)
 {
@@ -1820,48 +1834,36 @@ static void DrawCust (void)
     CustItems.x = SM_X - 6;
     CustItems.indent = 28;
     CustItems.y = box + 3;
-    // the audio rows only work when Audio Hint is On; the last three only for Same Room
-    CustMenu[2].active = cOn ? 1 : 0;
-    for (int i = 3; i < 6; i++)
-        CustMenu[i].active = (cOn && cWhen == 0) ? 1 : 0;
 
-    DrawWindow (SM_X - 8, box, SM_W, 6 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box, SM_W, 2 * 13 + 6, BKGDCOLOR);
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
     WindowW = screenWidth;
     PrintY = box - 14;
-    {
-        char title[40];
-        snprintf (title, sizeof (title), "Customise Hints: %s", PresetName ());
-        US_CPrint (title);
-    }
+    US_CPrint ("Customise Hints");
 
     DrawMenu (&CustItems, CustMenu);
 
-    const char *dl[6];
+    static const char *const sd[4] = {
+        "No sounds. Only your eyes\nand your patience.",
+        "A ping plays while a secret is in\nyour room. Easy to follow.",
+        "A ping may come from near you.\nDon't rush. It takes a moment.",
+        "A faint ping from somewhere around\nyou. Be patient and careful."
+    };
+    const char *dl[2];
     dl[0] = "Secret walls look a little different.\nLook closely. SELECT: preview.";
-    dl[1] = "A ping hints that a secret is near.";
-    dl[2] = cWhen == 0 ? "A ping plays while a secret is in\nyour room. Easy to follow."
-          : cWhen == 1 ? "A ping may come from near you.\nDon't rush. It takes a moment."
-                           : "A faint ping from somewhere around\nyou. Be patient and careful.";
-    dl[3] = "How loud the ping is.";
-    dl[4] = "How often the ping repeats.";
-    dl[5] = "Whole Room: any secret in the room.\nWithin 5 Tiles: you must be close.";
-    SetDescs (dl, 6, SM_X - 8, box + 6 * 13 + 10, SM_W);
+    dl[1] = sd[CustSound ()];
+    SetDescs (dl, 2, SM_X - 8, box + 2 * 13 + 10, SM_W);
 
-    static const char *const whenN[3] = { "Same Room", "Vague", "Very Vague" };
-    static const char *const volN[3] = { "Low", "Medium", "High" };
-    static const char *const freqN[3] = { "Slow", "Normal", "Fast" };
-    const char *vals[6] = { cVisual ? "On" : "Off", cOn ? "On" : "Off", whenN[cWhen],
-                            volN[cVol], freqN[cFreq], cReach ? "Within 5 Tiles" : "Whole Room" };
-    for (int i = 0; i < 6; i++)
-    {
-        SETFONTCOLOR (CustMenu[i].active ? TEXTCOLOR : DEACTIVE, BKGDCOLOR);
-        PrintX = SM_X + 170;
-        PrintY = CustItems.y + i * 13;
-        US_Print (vals[i]);
-    }
+    static const char *const soundN[4] = { "Off", "Same Room", "Vague", "Very Vague" };
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    PrintX = SM_X + 170;
+    PrintY = CustItems.y;
+    US_Print (cVisual ? "On" : "Off");
+    PrintX = SM_X + 170;
+    PrintY = CustItems.y + 13;
+    US_Print (soundN[CustSound ()]);
 
     DrawMenuGun (&CustItems);
     VW_UpdateScreen ();
@@ -1879,22 +1881,22 @@ static void RunCustomHints (void)
     do
     {
         which = HandleMenu (&CustItems, CustMenu, DescRoutine);
-        if (which == 100)               // SELECT on Visual Difference: preview of every wall picture and its alt
+        if (which == 100)               // SELECT on Picture Hint: preview of every wall picture and its alt
         {
             TintGallery ();
             DrawCust ();
             WaitPadRelease ();
         }
-        else if (which >= 0 && which < 6 && CustMenu[which].active)
+        else if (which == 0 || which == 1)
         {
-            switch (which)
+            if (which == 0)
+                cVisual = !cVisual;
+            else
             {
-                case 0: cVisual = !cVisual; break;
-                case 1: cOn = !cOn; break;
-                case 2: cWhen = (cWhen + 1) % 3; break;
-                case 3: cVol = (cVol + 1) % 3; break;
-                case 4: cFreq = (cFreq + 1) % 3; break;
-                default: cReach = (cReach + 1) % 2; break;
+                const int snd = (CustSound () + 1) % 4;
+                cOn = snd > 0;
+                if (snd > 0)
+                    cWhen = snd - 1;
             }
             ApplyHintPreset (6);        // any change switches to Custom (the other presets are untouched)
             DrawCust ();
@@ -1964,8 +1966,26 @@ static void DrawGameMenu (int slotMode)
 
     DrawMenu (&GameItems, GameMenuRows);
 
-    for (int i = 0; i < 10; i++)
-        PrintSlot (i, slotMode ? TEXTCOLOR : DEACTIVE);
+    {
+        // on the left list: saved games are a little dimmer than when the slots are active, empty ones dimmer still
+        static int mid = -1;
+        if (mid < 0)
+        {
+            int best = 1 << 30;
+            for (int j = 0; j < 256; j++)
+            {
+                const int dr = (gamepal[TEXTCOLOR].r * 6 + gamepal[BKGDCOLOR].r * 4) / 10 - gamepal[j].r;
+                const int dg = (gamepal[TEXTCOLOR].g * 6 + gamepal[BKGDCOLOR].g * 4) / 10 - gamepal[j].g;
+                const int db = (gamepal[TEXTCOLOR].b * 6 + gamepal[BKGDCOLOR].b * 4) / 10 - gamepal[j].b;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < best) { best = d; mid = j; }
+            }
+        }
+        for (int i = 0; i < 10; i++)
+            PrintSlot (i, slotMode ? TEXTCOLOR : (SaveGamesAvail[i] ? mid : DEACTIVE));
+    }
+
+
     if (slotMode)
         PrintSlot (SlotItems.curpos, HIGHLIGHT);
     slotLast = SlotItems.curpos;
@@ -2092,19 +2112,13 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 3)            // Customise Hints
-        {
-            RunCustomHints ();
-            DrawWallMenu ();
-            WaitPadRelease ();
-        }
-        else if (which == 4)            // Touch Screen Map
+        else if (which == 3)            // Touch Screen Map
         {
             autoMapOn = !autoMapOn;
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 5)            // Change View (its own screen, then back here)
+        else if (which == 4)            // Change View (its own screen, then back here)
         {
             WaitPadRelease ();
             CP_ChangeView (0);
@@ -2130,7 +2144,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 6 * 13 + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 5 * 13 + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2142,20 +2156,19 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[6] = {
+        const char *wd[5] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
             "Pick how the hints help you, from\neasiest to hardest.",
-            "Set the picture and sound hints\nyourself, one by one.",
             "Touch the bottom screen to see\nthe map of the level.",
             "Make the game screen bigger\nor smaller."
         };
-        SetDescs (wd, 6, SM_X - 8, box1 + 6 * 13 + 10, SM_W);
+        SetDescs (wd, 5, SM_X - 8, box1 + 5 * 13 + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    const char *vals[6] = { ">", ">", PresetName (), ">", autoMapOn ? "On" : "Off", ">" };
-    for (int i = 0; i < 6; i++)
+    const char *vals[5] = { ">", ">", PresetName (), autoMapOn ? "On" : "Off", ">" };
+    for (int i = 0; i < 5; i++)
     {
         PrintX = SM_X + 190;
         PrintY = WallItems.y + i * 13;
