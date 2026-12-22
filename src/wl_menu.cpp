@@ -71,7 +71,8 @@ CP_itemtype MainMenu[] = {
     {1, "Map", CP_MapMenu},
     {1, STR_NG, CP_NewGame},
     {1, "End Game", CP_EndGameRow},
-    {1, "Game", CP_GameMenu},
+    {1, "New Game", CP_NewGame},       // only in a game (outside one, the New Game row above does it)
+    {1, "Load Game", CP_LoadGame},
     {1, STR_SD, CP_Sound},
     {1, STR_CL, CP_Control},
     {1, "More Options", CP_WallPress},
@@ -270,7 +271,7 @@ static void BuildMainList (void)
     int n = 0;
     for (int i = 0; i < (int) lengthof (MainMenu) && n < 16; i++)
     {
-        const bool shown = ingame ? (i != viewscores && i != updatemenu) : (i >= 3 && i != endgamemenu);
+        const bool shown = ingame ? (i != viewscores && i != updatemenu) : (i >= 3 && i != endgamemenu && i != newingame);
         if (!shown)
             continue;
         MainShown[n] = MainMenu[i];
@@ -1232,6 +1233,7 @@ static void TopFace (int pic, const char *title, bool big = false)
 
     int fw = 0, fh = 0;
     byte picBg = BKGDCOLOR;
+    const bool photo = pic >= C_EPISODE1PIC && pic < C_EPISODE1PIC + 6;
     if (pic >= 0)
     {
         CA_CacheGrChunk (pic);
@@ -1243,6 +1245,7 @@ static void TopFace (int pic, const char *title, bool big = false)
         curPitch = faceTmp->pitch;
         SDL_FillRect (faceTmp, NULL, BORDCOLOR);
         VWB_DrawPic (0, 0, pic);
+        if (!photo)
         {                                                  // the picture's own background colour: the most common colour along its edge
             int cnt[256] = { 0 };
             const byte *px = (const byte *) faceTmp->pixels;
@@ -1285,7 +1288,7 @@ static void TopFace (int pic, const char *title, bool big = false)
         for (int x = 0; x < fw; x++)
         {
             byte c = icon ? IconPixel (pic, x, y) : ((const byte *) faceTmp->pixels)[y * faceTmp->pitch + x];
-            if (!icon && (c == BORDCOLOR || c == BKGDCOLOR || c == picBg)) c = 0;
+            if (!icon && !photo && (c == BORDCOLOR || c == BKGDCOLOR || c == picBg)) c = 0;
             for (int j = 0; j < scale; j++)
                 memset ((byte *) topSurf->pixels + (y0 + y * scale + j) * topSurf->pitch + x0 + x * scale, c, scale);
         }
@@ -1484,8 +1487,8 @@ static int NearPal (int r, int g, int b)
     return best;
 }
 
-#define MC_H (LP_PITCH * 4 + 15)
-static CP_iteminfo MapChoiceItems = { NM_X + 7, MC_BY, 4, 0, 30 };
+#define MC_H (LP_PITCH * MapChoiceItems.amount + 15)     // 3 rows for a new game, 4 with the Face switch in settings
+static CP_iteminfo MapChoiceItems = { NM_X + 7, MC_BY, 3, 0, 30 };
 static CP_itemtype MapChoiceMenu[4] = {
     {1, "Full Map", 0},
     {1, "Zoomed In Map", 0},
@@ -1589,7 +1592,9 @@ int
 CP_MapMenu (int)
 {
     mcFadeIn = true;
+    MapChoiceItems.amount = 4;              // the Face switch is only here, not on the new game screen
     NewGameMapMenu ();
+    MapChoiceItems.amount = 3;
     MenuFadeOut ();
     return 0;
 }
@@ -1604,6 +1609,26 @@ CP_Hints (int)
     MenuFadeOut ();
     return 0;
 }
+
+// The episode list: same look as the other new game screens (thumbnail and name on the top screen)
+static CP_iteminfo EpItems = { NM_X + 7, NM_Y, 6, 0, 30 };
+static CP_itemtype EpMenu[6] = {
+    {1, "Escape from Wolfenstein", 0},
+    {1, "Operation: Eisenfaust", 0},
+    {1, "Die, Fuhrer, Die!", 0},
+    {1, "A Dark Secret", 0},
+    {1, "Trail of the Madman", 0},
+    {1, "Confrontation", 0}
+};
+static int epLast = -1;
+static void DrawEpisodeTop (int w)
+{
+    if (w < 0 || w > 5 || w == epLast)
+        return;                             // (the menu calls this on every blink: draw only when the row changes)
+    epLast = w;
+    TopFace (C_EPISODE1PIC + w, EpMenu[w].string, true);
+}
+
 
 ////////////////////////////////////////////////////////////////////
 //
@@ -1626,7 +1651,7 @@ CP_NewGame (int)
     DrawNewEpisode ();
     do
     {
-        which = HandleMenu (&NewEitems, &NewEmenu[0], NULL);
+        which = HandleMenu (&EpItems, &EpMenu[0], DrawEpisodeTop);
         switch (which)
         {
             case -1:
@@ -1634,7 +1659,7 @@ CP_NewGame (int)
                 return 0;
 
             default:
-                if (!EpisodeSelect[which / 2])
+                if (!EpisodeSelect[which])
                 {
                     SD_PlaySound (NOWAYSND);
                     Message ("Please select \"Read This!\"\n"
@@ -1643,18 +1668,18 @@ CP_NewGame (int)
                     IN_ClearKeysDown ();
                     IN_Ack ();
                     DrawNewEpisode ();
-                    which = 0;
+                    which = -2;                     // show the list again
                 }
                 else
                 {
-                    episode = which / 2;
+                    episode = which;
                     which = 1;
                 }
                 break;
         }
 
     }
-    while (!which);
+    while (which == -2);
 
     ShootSnd ();
 
@@ -1750,30 +1775,22 @@ CP_NewGame (int)
 void
 DrawNewEpisode (void)
 {
-    int i;
-
-#ifdef JAPAN
-    CA_CacheScreen (S_EPISODEPIC);
-#else
     ClearMScreen ();
-    DrawMenuPrompts (NE_X - 4, NE_Y - 4, NE_W + 8, NE_H + 8);
-    DrawWindow (NE_X - 4, NE_Y - 4, NE_W + 8, NE_H + 8, BKGDCOLOR);
-    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
-    PrintY = NE_Y - 22;
+    rowPadNow = LP_PAD;
+    rowFontNow = 1;
+    fontnumber = 0;
+    SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
-#ifdef SPANISH
-    US_CPrint ("Cual episodio jugar?");
-#else
-    US_CPrint ("Which episode to play?");
-#endif
-#endif
+    WindowW = screenWidth;
+    PrintY = NM_Y - 23;
+    US_CPrint ("Episode");
+    fontnumber = 1;
+    epLast = -1;
+    DrawMenuPrompts (NM_X - 5, NM_Y - 10, NM_W, LP_PITCH * 6 + 15);
+    DrawWindow (NM_X - 5, NM_Y - 10, NM_W, LP_PITCH * 6 + 15, BKGDCOLOR);
 
-    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    DrawMenu (&NewEitems, &NewEmenu[0]);
-
-    for (i = 0; i < 6; i++)
-        VWB_DrawPic (NE_X + 26, NE_Y + i * 26, C_EPISODE1PIC + i);
-
+    DrawMenu (&EpItems, &EpMenu[0]);
+    DrawEpisodeTop (EpItems.curpos);
     VW_UpdateScreen ();
     MenuFadeIn ();
     WaitKeyUp ();
@@ -5309,8 +5326,6 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
                     if (my >= ry && my < ry + 13 + rowPadNow)
                         hit = i;
                 }
-                if (item_i == &NewEitems && hit > 0 && (hit & 1))
-                    hit--;                          // an episode is two rows tall, picture and both lines
                 if (hit >= 0 && !(items + hit)->active)
                     hit = -1;
                 tHit = hit;

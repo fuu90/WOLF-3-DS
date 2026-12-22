@@ -229,7 +229,8 @@ enum menuitems
         mapmenu,            // "Map": only shown while a game is running
         newgame,            // becomes "Save Game" while a game is running
         endgamemenu,        // "End Game": only shown while a game is running
-        gamemenu,           // "Game": Load Game, New Game (in a game) / Save Game
+        newingame,          // "New Game" while a game is running
+        gamemenu,           // "Load Game"
         soundmenu,
         control,
         wallpress,          // "More Options"

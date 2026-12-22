@@ -2004,21 +2004,27 @@ void    ThreeDRefresh (void)
         const byte *hud = HudPicture (&hp, &fbg, &nbg);
         if (hud)
         {
-            byte *dst = (byte *) screenBuffer->pixels;
+            // in stereo they go on the gun's two pictures, so they stand at the same depth as the gun
+            SDL_Surface *layer[2] = { stereo ? gunA : screenBuffer, stereo ? gunB : NULL };
+            for (int n = 0; n < 2 && layer[n]; n++)
+            {
+            byte *dst = (byte *) layer[n]->pixels;
+            const int dp = layer[n]->pitch;
             for (int y = 0; y < 56; y++)            // face, twice the size (without its top line)
                 for (int x = 0; x < 48; x++)
                 {
                     const byte c = hud[(4 + y / 2) * hp + x / 2];
                     if (c != fbg)
-                        dst[(screenHeight - 56 + y) * screenBuffer->pitch + 6 + x] = c;
+                        dst[(screenHeight - 56 + y) * dp + 6 + x] = c;
                 }
             for (int y = 0; y < 32; y++)            // ammo
                 for (int x = 0; x < 32; x++)
                 {
                     const byte c = hud[(y / 2) * hp + 32 + x / 2];
                     if (c != nbg)
-                        dst[(screenHeight - 38 + y) * screenBuffer->pitch + screenWidth - 38 + x] = c;
+                        dst[(screenHeight - 38 + y) * dp + screenWidth - 38 + x] = c;
                 }
+            }
         }
     }
 

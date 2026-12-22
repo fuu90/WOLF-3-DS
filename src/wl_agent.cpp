@@ -357,7 +357,7 @@ void DrawFace (void)
 int facecount = 0;
 int facetimes = 0;
 
-bool faceOnTop = true;
+bool faceOnTop = false;             // default: in the top corners of the map
 
 bool TouchShowsMap (void)
 {

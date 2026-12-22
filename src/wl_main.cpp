@@ -241,7 +241,7 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1 && ct <= 2) cFreq = ct;
                         if (read(file,&ct,1) == 1 && ct <= 1) cReach = ct;
                         if (read(file,&ct,1) == 1 && ct <= 4) hintDelay = ct;
-                        if (read(file,&ct,1) == 1) faceOnTop = ct != 0;
+                        if (read(file,&ct,1) == 1 && ct >= 2) faceOnTop = ct == 3;
                     }
                 }
                 else if (oldAudio >= 0)
@@ -464,7 +464,7 @@ void WriteConfig(void)
         write(file,&ct,1);
         ct = hintDelay;
         write(file,&ct,1);
-        ct = faceOnTop;
+        ct = faceOnTop ? 3 : 2;     // (3.0.1 wrote 0 / 1 here, when the top screen was the default)
         write(file,&ct,1);
 
         close(file);

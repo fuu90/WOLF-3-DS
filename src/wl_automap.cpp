@@ -749,41 +749,46 @@ static void CanvasToScreen (u8 *fb, int bpp)
             pix[i][0] = v & 255; pix[i][1] = v >> 8;
         }
     }
-    for (int y = 0; y < 240; y++)
-        for (int x = 0; x < 320; x++)
-            memcpy (fb + bpp * (240 * x + (239 - y)), pix[canvas[y][x]], bpp);
-
-    // "face on the map": face top left, ammo top right
-    if (faceOnTop || viewsize != 21)
-        return;
+    // "face on the map": face top left, ammo top right. Every pixel is written only once: the touch screen is shown
+    // while it is being drawn, so painting the map first and the face on top of it made the face flicker.
+    const byte *hud = NULL;
     int hp = 0;
     byte fbg = 0, nbg = 0;
-    const byte *hud = HudPicture (&hp, &fbg, &nbg);
-    if (!hud)
-        return;
+    if (!faceOnTop && viewsize == 21)
+        hud = HudPicture (&hp, &fbg, &nbg);
     const SDL_Color *gp = screenBuffer->format->palette->colors;
-    for (int part = 0; part < 2; part++)
-    {
-        const int w = part ? 32 : 48, h = part ? 32 : 56;
-        const int sx = part ? 32 : 0, sy = part ? 0 : 4, x0 = part ? 320 - 36 : 4;
-        const byte bg = part ? nbg : fbg;
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+    for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 320; x++)
+        {
+            u8 *p = fb + bpp * (240 * x + (239 - y));
+            int c = -1;                             // a colour of the face or ammo here, if any
+            if (hud && y >= 4 && y < 60)
             {
-                const byte c = hud[(sy + y / 2) * hp + sx + x / 2];
-                if (c == bg)
-                    continue;
-                const int r = gp[c].r * TouchDimNow () / 100, g = gp[c].g * TouchDimNow () / 100, b = gp[c].b * TouchDimNow () / 100;
-                u8 *p = fb + bpp * (240 * (x0 + x) + (239 - (4 + y)));
-                if (bpp == 4)      { p[0] = 255; p[1] = b; p[2] = g; p[3] = r; }
-                else if (bpp == 3) { p[0] = b; p[1] = g; p[2] = r; }
-                else
+                if (x >= 4 && x < 52)
                 {
-                    const u16 v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
-                    p[0] = v & 255; p[1] = v >> 8;
+                    c = hud[(4 + (y - 4) / 2) * hp + (x - 4) / 2];
+                    if (c == fbg) c = -1;
+                }
+                else if (x >= 320 - 36 && x < 320 - 4 && y < 36)
+                {
+                    c = hud[((y - 4) / 2) * hp + 32 + (x - (320 - 36)) / 2];
+                    if (c == nbg) c = -1;
                 }
             }
-    }
+            if (c < 0)
+            {
+                memcpy (p, pix[canvas[y][x]], bpp);
+                continue;
+            }
+            const int r = gp[c].r * TouchDimNow () / 100, g = gp[c].g * TouchDimNow () / 100, bl = gp[c].b * TouchDimNow () / 100;
+            if (bpp == 4)      { p[0] = 255; p[1] = bl; p[2] = g; p[3] = r; }
+            else if (bpp == 3) { p[0] = bl; p[1] = g; p[2] = r; }
+            else
+            {
+                const u16 v = ((r >> 3) << 11) | ((g >> 2) << 5) | (bl >> 3);
+                p[0] = v & 255; p[1] = v >> 8;
+            }
+        }
 }
 
 // ---- the zoomed in map: the player is always in the middle and always looks up
