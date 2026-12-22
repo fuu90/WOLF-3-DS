@@ -28,7 +28,7 @@ Choose **Check for Updates** in the main menu. It looks for a newer release on G
 - 🧭 Gyro aiming: turn the 3DS to turn in the game. X = gyro while held, Y = gyro on/off. Sensitivity from 5% to 100%.
 - 🧭 Gyro is already on when a game starts; your gyro button still switches it off and on.
 - 🕹️ C-Stick turning (New 3DS) with its own sensitivity. On an Old 3DS the C-Stick setting is hidden.
-- ⭕ Circle Pad can move + strafe (the default) or move + turn.
+- ⭕ Circle Pad can move + strafe (the default) or move + turn. Push it all the way to run.
 - ⚡ Strafe and turn speed options.
 - 🔁 Double-tap L or R for an instant 180° turn (can be switched off).
 - 🎚️ Controls has its own list: Bindings (its own sub menu), gyro and C-Stick sensitivity, Circle Pad, strafe and turn speed, 180° turn, and "Gyro Only When Still".
@@ -38,9 +38,11 @@ Choose **Check for Updates** in the main menu. It looks for a newer release on G
 - 📺 Fullscreen view puts the status bar on the touch screen. It turns red when you die, and goes black in menus. Brightness is adjustable.
 - 🔴 In the menus the top screen shows the Wolfenstein 3-DS logo, which pops out in 3D with the 3D slider, and the version number in the lower right corner. The menu itself (title, black line and red box with the rows) is on the touch screen, centred. (The Change View screen still shows the game on the top screen.) On the difficulty and hints screens the top screen shows the big face with its title below it, and the choices and their description are on the touch screen. On the map screen the top screen shows a real example of the chosen map. Touch works the same everywhere: the row under your finger lights up, and lifting your finger chooses it (on the On/Off screens touching a row selects it, and touching its switch flips it). The Sound menu (Sound Effects, Music, Wallpressing Sound) and LED Options are On/Off screens: one row per setting with a label on the left and one switch on the right: grey = Off, yellow = On. Touch a button to set it, or use the D-Pad (left = Off, right = On) or A. The difficulty, hints and map screens are centred, with bigger, more spaced rows and the same side padding on the list box, the description box and the note under them. The Controls list has the two switches (180 turn, Gyro Only When Still) right in the list, with roomier rows and a small title. Controls > Gyro holds Sensitivity, Only When Still and Calibrate (lay the 3DS flat; it measures the gyro at rest so the view stops drifting). The Difficulty, Hints and Map screens match: a centred title, the list box, and a description box below it (with a faint reminder at its bottom).
 - 🧹 Cleaner, centred menus, a simpler Sound menu, and save slots that name themselves.
-- 📂 **Game** menu: Load Game, New Game (Save Game when no game is running) and End Game on the left, the 10 save slots on the right.
-- 🎮 While a game runs, the main menu shows the game's name in yellow, then a box with this game's rows (Back to Game, Hints, Map, Save Game), then a separate box with everything else (no High Scores and no Check for Updates while a game runs).
+- 📂 **Game** menu: Load Game, New Game (Save Game when no game is running) on the left, the 10 save slots on the right.
+- ⏹️ **End Game** is on the main menu while a game is running, as the last yellow entry.
+- 🎮 While a game runs, the main menu shows the game's name in yellow, then a box with this game's rows (Back to Game, Hints, Map, Save Game, End Game), then a separate box with everything else (no High Scores and no Check for Updates while a game runs).
 - 🏆 High Scores comes after More Options, and new scores are named like save games.
+- ⌨️ The 3DS keyboard opens when you save a game or get a high score, with the name already filled in.
 - 👆 In the first screens (intro, title) a tap on the touch screen counts as A.
 - ↩️ B goes back one menu everywhere, including the new game steps (episode, difficulty, hints, map).
 
@@ -96,7 +98,7 @@ Fullscreen view, Touch Screen Map on, touch screen brightness 70% (dimmed after 
 | X / Y | Gyro (hold / on-off) |
 | L / R | Turn (double-tap = 180° turn) |
 | D-Pad | Move up/down, strafe left/right |
-| Circle Pad | Move and strafe |
+| Circle Pad | Move and strafe (all the way: run) |
 | C-Stick | Turn |
 | ZL | Run |
 | START | Menu (hold 4 seconds to quit) |

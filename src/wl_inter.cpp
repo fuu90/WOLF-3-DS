@@ -1220,7 +1220,10 @@ CheckHighScore (int32_t score, word other)
     StartCPMusic (ROSTER_MUS);
 #endif
     if (n != -1)
-        MakeSaveName (Scores[n].name);      // no keyboard: named like a save game (3DS owner, date, time)
+    {
+        MakeSaveName (Scores[n].name);      // automatic name (3DS owner, date, time)...
+        AskName (Scores[n].name, "Enter your name");     // ...that can be changed on the keyboard
+    }
     DrawHighScores ();
 
     VW_FadeIn ();

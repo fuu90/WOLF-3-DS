@@ -762,7 +762,19 @@ void PollControls (void)
     }
 
     controlx += cx * 10/(13-mouseadjustment);
-	controly += cy * 20/(13-mouseadjustment);
+
+    // Circle Pad pushed all the way (in any direction): run, both forward / back and sideways
+    if (cpos.dx * cpos.dx + cpos.dy * cpos.dy > 135 * 135)
+    {
+        buttonstate[bt_run] = true;
+        if (cy)
+        {
+            const int push = (int) sqrtf ((float) (cpos.dx * cpos.dx + cpos.dy * cpos.dy));
+            controly -= RUNMOVE * (int) tics * cpos.dy / push;
+        }
+    }
+    else
+        controly += cy * 20/(13-mouseadjustment);
 
     //PollKeyboardMove ();
 

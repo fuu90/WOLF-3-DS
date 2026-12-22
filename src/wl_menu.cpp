@@ -50,6 +50,8 @@ char endStrings[9][80] = {
     ENDSTR9
 };
 
+static int CP_EndGameRow (int);
+
 CP_itemtype MainMenu[] = {
 #ifdef JAPAN
     {1, "", CP_NewGame},
@@ -68,6 +70,7 @@ CP_itemtype MainMenu[] = {
     {1, "Hints", CP_Hints},
     {1, "Map", CP_MapMenu},
     {1, STR_NG, CP_NewGame},
+    {1, "End Game", CP_EndGameRow},
     {1, "Game", CP_GameMenu},
     {1, STR_SD, CP_Sound},
     {1, STR_CL, CP_Control},
@@ -267,7 +270,7 @@ static void BuildMainList (void)
     int n = 0;
     for (int i = 0; i < (int) lengthof (MainMenu) && n < 16; i++)
     {
-        const bool shown = ingame ? (i != viewscores && i != updatemenu) : (i >= 3);
+        const bool shown = ingame ? (i != viewscores && i != updatemenu) : (i >= 3 && i != endgamemenu);
         if (!shown)
             continue;
         MainShown[n] = MainMenu[i];
@@ -649,7 +652,7 @@ US_ControlPanel (ScanCode scancode)
 
 void EnableEndGameMenuItem()
 {
-    // (End Game now lives in the Game menu)
+    // (End Game is always the last yellow row of a running game)
 }
 
 ////////////////////////
@@ -665,8 +668,8 @@ DrawMainMenu (void)
     ClearMScreen ();
 
     int boxTop = BoxTopUnder (C_OPTIONSPIC);
-    // in a game: the game's name (yellow), then a box with this game's rows (Back to Game, Hints, Save Game), a gap, then the box with the rest
-    const int NAMEH = 18, GAP = 10, GAMEROWS = 4;
+    // in a game: the game's name (yellow), then a box with this game's rows (Back to Game, Hints, Map, Save Game, End Game), a gap, then the box with the rest
+    const int NAMEH = 28, GAP = 10, GAMEROWS = 5;
     const int extra = ingame ? NAMEH : 0;
     BuildMainList ();                                       // (also sets how many rows there are)
     int totalH = 13 * MainItems.amount + 6 + extra;
@@ -781,6 +784,7 @@ DrawMainMenu (void)
                 if (d < bestD) { bestD = d; yellow = i; }
             }
         }
+        fontnumber = 1;                 // the game's name in the big font
         char gn[40];
         snprintf (gn, sizeof (gn), "%s", activeGameName[0] ? activeGameName : "Current Game");
         word gw = 0, gh = 0;
@@ -795,6 +799,7 @@ DrawMainMenu (void)
         PrintY = boxTop + 1;
         US_Print (gn);
         SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+        fontnumber = 0;
     }
 
     VW_UpdateScreen ();
@@ -1114,6 +1119,15 @@ CP_EndGame (int)
     activeGameName[0] = 0;
 
     return 1;
+}
+
+
+// End Game on the main menu: leave the menus when the game was really ended
+static int CP_EndGameRow (int)
+{
+    if (CP_EndGame (0))
+        StartGame = 1;
+    return 0;
 }
 
 
@@ -2366,7 +2380,7 @@ static void RunCustomHints (void)
     while (which >= 0);
 }
 
-// ---- main menu: Game. Left: Load Game, New Game (Save Game when no game), End Game. Right: the save slots.
+// ---- main menu: Game. Left: Load Game, New Game (Save Game when no game). Right: the save slots.
 #define GLX     48
 #define GLW     100
 #define GRX     152
@@ -2375,12 +2389,11 @@ static void RunCustomHints (void)
 #define SLOT_X  (GRX + 28)
 #define SLOT_Y  (GBOX + 5)
 
-static CP_iteminfo GameItems = { GLX + 2, GBOX + 3, 3, 0, 24 };
+static CP_iteminfo GameItems = { GLX + 2, GBOX + 3, 2, 0, 24 };
 static CP_iteminfo SlotItems = { GRX + 4, SLOT_Y, 10, 0, 24 };
-static CP_itemtype GameMenuRows[3] = {
+static CP_itemtype GameMenuRows[2] = {
     {1, "Load Game", 0},
-    {1, "New Game", 0},
-    {1, "End Game", 0}
+    {1, "New Game", 0}
 };
 static int slotLast = 0;
 
@@ -2412,9 +2425,8 @@ static void DrawGameMenu (int slotMode)
     // in a running game: New Game is here (Save Game is on the main menu); otherwise this row is the greyed Save Game
     strcpy (GameMenuRows[1].string, ingame ? "New Game" : "Save Game");
     GameMenuRows[1].active = ingame ? 1 : 0;
-    GameMenuRows[2].active = ingame ? 1 : 0;
 
-    DrawWindow (GLX, GBOX, GLW, 3 * 13 + 6, BKGDCOLOR);
+    DrawWindow (GLX, GBOX, GLW, 2 * 13 + 6, BKGDCOLOR);
     DrawWindow (GRX, GBOX, GRW, 10 * 13 + 10, BKGDCOLOR);
 
     fontnumber = 0;
@@ -2524,10 +2536,7 @@ CP_GameMenu (int)
             }
             else
             {
-                if (which == 1)
-                    CP_NewGame (0);
-                else if (CP_EndGame (0))
-                    StartGame = 1;
+                CP_NewGame (0);
                 if (StartGame)
                     return 0;           // a game was started or ended: leave the menus
                 DrawGameMenu (0);
@@ -2823,6 +2832,39 @@ void MakeSaveName (char *out)
         snprintf (out, 32, "%d %s %02d:%02d", tm->tm_mday, months[tm->tm_mon % 12], tm->tm_hour, tm->tm_min);
 }
 
+// The 3DS keyboard, with the automatic name already typed in (it can be deleted and replaced).
+// false = cancelled, and the name is left as it was.
+bool AskName (char *name, const char *title)
+{
+    const int MAXCHARS = 22;                // what fits in the save and high score lists
+    char typed[128] = "";
+
+    WaitPadRelease ();                      // the A that got here must not press a key
+
+    SwkbdState kbd;
+    swkbdInit (&kbd, SWKBD_TYPE_WESTERN, 2, MAXCHARS);
+    swkbdSetHintText (&kbd, title);
+    swkbdSetInitialText (&kbd, name);
+    swkbdSetValidation (&kbd, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
+    const bool ok = swkbdInputText (&kbd, typed, sizeof (typed)) == SWKBD_BUTTON_RIGHT;
+
+    CheckSystemClose ();
+    WaitPadRelease ();
+    IN_ClearKeysDown ();
+    if (!ok)
+        return false;
+
+    int n = 0;                              // the game's font only has plain letters, numbers and signs
+    for (const unsigned char *p = (const unsigned char *) typed; *p && n < MAXCHARS; p++)
+        if (*p >= 32 && *p < 127)
+            name[n++] = (char) *p;
+        else if ((*p & 0xC0) != 0x80)
+            name[n++] = '?';
+    name[n] = 0;
+    return true;
+}
+
+
 ////////////////////////////
 //
 // DRAW THE LOAD/SAVE SCREEN
@@ -2970,9 +3012,13 @@ CP_SaveGame (int quick)
 
             ShootSnd ();
 
-            strcpy (input, &SaveGameNames[which][0]);
-            strcpy (activeGameName, input);
             name[7] = which + '0';
+
+            // the automatic name ("<3DS owner name> <day> <month> <hh:mm>"), then the keyboard to change it
+            MakeSaveName (input);
+            const bool named = AskName (input, "Name this save");
+            DrawLoadSaveScreen (1);
+            PrintLSEntry (which, HIGHLIGHT);
 
             fontnumber = 0;
             if (!SaveGamesAvail[which])
@@ -2980,9 +3026,7 @@ CP_SaveGame (int quick)
                          LSM_W - LSItems.indent - 16, 10, BKGDCOLOR);
             VW_UpdateScreen ();
 
-            // the 3DS has no keyboard: the slot is named "<3DS owner name> <day> <month> <hh:mm>"
-            MakeSaveName (input);
-            if (true)
+            if (named)
             {
                 SaveGamesAvail[which] = 1;
                 strcpy (&SaveGameNames[which][0], input);
@@ -5439,8 +5483,8 @@ DrawMenu (CP_iteminfo * item_i, CP_itemtype * items)
 void
 SetTextColor (CP_itemtype * items, int hlight)
 {
-    // in a game the top rows of the main menu (Back to Game, Hints, Map, Save Game) are tinted yellow, full yellow when highlighted
-    if (ingame && items >= MainShown && items < MainShown + 4 && items->active)
+    // in a game the top rows of the main menu (Back to Game, Hints, Map, Save Game, End Game) are tinted yellow, full yellow when highlighted
+    if (ingame && items >= MainShown && items < MainShown + 5 && items->active)
     {
         static int tint = -1;
         if (tint < 0)

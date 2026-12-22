@@ -200,6 +200,7 @@ int CP_GameMenu(int);
 int CP_Hints(int);
 int CP_MapMenu(int);
 void MakeSaveName(char *out);
+bool AskName(char *name, const char *title);   // on-screen keyboard; false = cancelled
 void DrawWallMenu(void);
 int  CP_LoadGame(int quick);
 int  CP_SaveGame(int quick);
@@ -227,7 +228,8 @@ enum menuitems
         hintsmenu,          // "Hints": only shown while a game is running
         mapmenu,            // "Map": only shown while a game is running
         newgame,            // becomes "Save Game" while a game is running
-        gamemenu,           // "Game": Load Game, New Game (in a game) / Save Game, End Game
+        endgamemenu,        // "End Game": only shown while a game is running
+        gamemenu,           // "Game": Load Game, New Game (in a game) / Save Game
         soundmenu,
         control,
         wallpress,          // "More Options"
