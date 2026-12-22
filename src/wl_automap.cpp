@@ -36,6 +36,11 @@ static byte     pingZone[MAPSIZE][MAPSIZE]; // the same, kept for the map while 
 static unsigned pingZoneUntil = 0;          // time when the ping highlight on the map ends (0 = none)
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
+bool AutoMapPinging (void)                  // a ping is being shown on the map right now
+{
+    return pingZoneUntil != 0;
+}
+
 static bool ZoneOn (void)                   // the ping highlight flashes 3 times: on, off, on, off, on, off (0.6 s each)
 {
     if (!pingZoneUntil)
@@ -45,6 +50,9 @@ static bool ZoneOn (void)                   // the ping highlight flashes 3 time
     return t >= 0 && phase < 6 && !(phase & 1);
 }
 static unsigned lastHintTime = 0;
+// Look Closely, Listen Later: walking away before the ping makes the next wait shorter
+static word     firstWait[MAPSIZE][MAPSIZE];    // the wait (ms) picked the first time for this secret
+static byte     walkedAway[MAPSIZE][MAPSIZE];   // 1 = the player left before it pinged
 int hintDelay = 0;                              // "Desperate Search" (sound): 0 off, 1 after 5 s, 2 after 1 min, 3 after 2 min (counted from entering the secret's room), 4 once the exit elevator has been reached
 static bool endReached = false;
 static unsigned nearT[MAPSIZE][MAPSIZE];        // when the player first came near this secret (0 = not yet)
@@ -58,6 +66,8 @@ void AutoMapNewLevel (void)
     memset (seen, 0, sizeof (seen));
     memset (mark, 0, sizeof (mark));
     memset (hinted, 0, sizeof (hinted));
+    memset (firstWait, 0, sizeof (firstWait));
+    memset (walkedAway, 0, sizeof (walkedAway));
     memset (nearT, 0, sizeof (nearT));
     endReached = false;
     memset (statSeen, 0, sizeof (statSeen));
@@ -228,7 +238,7 @@ byte HintPixel (byte col, int, int, int)
 //   2 Just Listen:   no picture + Same Room (volume 90, every 5 s, 10 pings per wall)
 //   3 Listen Closely:no picture + Very Vague (volume 70, first ping after 5-9 s, then every 8 s)
 //   4 Just Look:     picture only, silent        5 OG: nothing        6 Custom: Picture On/Off + one of the sounds
-int sndVol = 20, sndCap = 12, sndRadius = 7;         // (start values = preset 7)
+int sndVol = 64, sndCap = 12, sndRadius = 7;         // (start values = preset 7)
 unsigned sndGap = 15000, sndFirstMin = 10000, sndFirstMax = 20000;
 
 static void SetSound (int mode, int vol, unsigned gap, unsigned f1, unsigned f2, int cap)
@@ -253,7 +263,7 @@ void ApplyHintPreset (int p)
         case 3: secretVisual = false; SetSound (2, 20, 15000, 6000, 9000, 12); sndDir = false; break;
         case 4: secretVisual = true;  SetSound (-1, 100, 4500, 0, 0, 12); break;
         case 5: secretVisual = false; SetSound (-1, 100, 4500, 0, 0, 12); break;
-        case 7: secretVisual = true;  SetSound (2, 20, 15000, 10000, 20000, 12); sndDir = false; sndOnce = true; break;     // Look Closely, Listen Later
+        case 7: secretVisual = true;  SetSound (2, 64, 15000, 10000, 20000, 12); sndDir = false; sndOnce = true; break;     // Look Closely, Listen Later
         default:                        // Custom: Picture On/Off and one sound (the Dumbass / Obvious / Listen Closely sounds)
             hintPreset = 6;
             secretVisual = cVisual;
@@ -295,7 +305,8 @@ static void HintPing (int tx, int ty, int vol)
         SD_PlayHintTone (leftchannel, rightchannel, hintVolume);
     else
     {
-        const int mid = (leftchannel + rightchannel) / 2;      // centred: no direction
+        // centred: no direction. Look Closely, Listen Later is not made quieter a second time by the distance.
+        const int mid = hintPreset == 7 ? 0 : (leftchannel + rightchannel) / 2;
         SD_PlayHintTone (mid, mid, hintVolume);
     }
 }
@@ -369,6 +380,9 @@ static void SecretAudio (void)
 {
     static bool vagueIn = false;
     static unsigned vagueNext = 0;
+    static unsigned lastPing = 0;
+    static int waitX = -1, waitY = -1;  // the secret whose wait is running
+    const unsigned PAIRGAP = 7000;      // Look Closely, Listen Later: a second secret nearby follows the first this soon
 
     if (playstate != ex_stillplaying || gamestate.health <= 0)
         return;
@@ -397,19 +411,38 @@ static void SecretAudio (void)
             bestX = bestY = -1;
         if (bestX < 0)
         {
+            if (hintPreset == 7 && vagueIn && waitX >= 0 && !hinted[waitX][waitY])
+                walkedAway[waitX][waitY] = 1;       // left the area before the ping
+            waitX = waitY = -1;
             vagueIn = false;
             return;
         }
         if (!vagueIn)
         {
             vagueIn = true;
-            vagueNext = now + sndFirstMin + (unsigned) (rand () % (int) (sndFirstMax - sndFirstMin + 1));
+            unsigned wait = sndFirstMin + (unsigned) (rand () % (int) (sndFirstMax - sndFirstMin + 1));
+            if (hintPreset == 7)
+            {
+                waitX = bestX;
+                waitY = bestY;
+                if (!firstWait[bestX][bestY])
+                    firstWait[bestX][bestY] = (word) wait;
+                // every return after leaving waits half of the first wait
+                wait = firstWait[bestX][bestY] / (walkedAway[bestX][bestY] ? 2 : 1);
+            }
+            vagueNext = now + wait;
+            if (hintPreset == 7 && lastPing && now - lastPing < PAIRGAP * 4     // just pinged here: no long wait again
+                && (int) (lastPing + PAIRGAP - vagueNext) < 0)
+                vagueNext = lastPing + PAIRGAP;
         }
         if ((int) (now - vagueNext) < 0)
             return;
-        vagueNext = now + sndGap;
+        vagueNext = now + (hintPreset == 7 ? PAIRGAP : sndGap);
+        lastPing = now ? now : 1;
+        waitX = waitY = -1;
         hinted[bestX][bestY]++;
         // quieter with distance: 100% in your room, 60% one room away, 30% two rooms away.
+        // Look Closely, Listen Later stays easy to hear: 50%, 40% and 30% of full volume.
         // A secret very far away inside a huge room counts as one or two rooms further.
         const float fdx = (float) (bestX - px), fdy = (float) (bestY - py);
         const float fd = sqrtf (fdx * fdx + fdy * fdy);
@@ -417,7 +450,8 @@ static void SecretAudio (void)
         const int farStep = fd >= 16.0f ? 2 : fd >= 10.0f ? 1 : 0;
         if (farStep > step) step = farStep;
         static const int stepPct[3] = { 100, 60, 30 };
-        HintPing (bestX, bestY, sndVol * stepPct[step] / 100);
+        static const int clearPct[3] = { 100, 80, 60 };
+        HintPing (bestX, bestY, sndVol * (hintPreset == 7 ? clearPct[step] : stepPct[step]) / 100);
         if (hintPreset == 7)        // default preset: show on the map every tile the secret could be near
         {
             memcpy (pingZone, scanZone, sizeof (pingZone));

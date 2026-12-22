@@ -1063,6 +1063,7 @@ extern  bool            mapZoom;            // Touch Screen Map: only the area a
 extern  bool            autoMapOn;          // More Options: auto map on the touch screen
 extern  bool            mapShown;           // fullscreen view: the touch screen shows the map instead of the status bar
 void    AutoMapNewLevel (void);
+bool    AutoMapPinging (void);              // a secret ping is being shown on the map
 void    AutoMapFrame (void);                // once per frame, after the 3D view is drawn
 void    AutoMapChecked (int x, int y);      // the player pressed "use" on this plain wall
 void    AutoMapSecretFound (int x, int y);  // a secret wall was pushed

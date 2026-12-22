@@ -1193,7 +1193,7 @@ static const char *const presetDesc[8] = {
     "Picture only.\nNo sounds.",
     "No picture. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
-    "Picture on. In the area, ONE\nvery faint ping comes late."
+    "Picture on. In the area, ONE\nfaint ping comes late."
 };
 // the top screen of the new game screens: a face in the middle and its title below it (the menu itself is on the touch screen)
 SDL_Surface *topSurf = NULL;

@@ -980,7 +980,15 @@ void DrawBottomBar (void)
         touchWas = held;
     }
     // with the status bar on the top screen the map is always on the touch screen
-    const bool mapView = autoMapOn && ingame && !menuBottomPreview && (viewsize != 21 || mapShown);
+    // a secret ping brings the map up for as long as it flashes, even when the status bar is showing
+    const bool pinging = AutoMapPinging ();
+    {
+        static bool pingWas = false;
+        if (pinging != pingWas && viewsize == 21 && !mapShown)
+            bottomDirty = false;            // swap between status bar and map: draw the touch screen again
+        pingWas = pinging;
+    }
+    const bool mapView = autoMapOn && ingame && !menuBottomPreview && (viewsize != 21 || mapShown || pinging);
 
     if (!(((viewsize == 21 || menuBottomPreview) && ingame) || mapView))
     {

@@ -918,8 +918,8 @@ SD_Startup(void)
         return;
     }
 
-    Mix_ReserveChannels(2);  // reserve player and boss weapon channels
-    Mix_GroupChannels(2, MIX_CHANNELS-1, 1); // group remaining channels
+    Mix_ReserveChannels(3);  // reserve player and boss weapon channels, and one for the secret ping
+    Mix_GroupChannels(3, MIX_CHANNELS-1, 1); // group remaining channels
 
     // Init music
 
@@ -1344,10 +1344,7 @@ void SD_PlayHintTone(int leftpos, int rightpos, int volume)
             return;
     }
 
-    int channel = Mix_GroupAvailable(1);
-    if (channel == -1) channel = Mix_GroupOldest(1);
-    if (channel == -1)
-        return;
+    const int channel = 2;          // its own channel: no other sound can cut the ping off or take its place
 
     if (leftpos < 0) leftpos = 0;
     if (leftpos > 15) leftpos = 15;
