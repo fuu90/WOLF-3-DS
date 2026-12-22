@@ -2270,7 +2270,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
             redraw = true;
             WaitPadRelease ();                  // one press = one click, even if the button is held
         }
-        if ((ci.button1 && !Keyboard[sc_Alt]) || Keyboard[sc_Escape])
+        if (ci.button1 && !Keyboard[sc_Alt])
         {
             SD_PlaySound (ESCPRESSEDSND);
             exit = 1;
@@ -3340,7 +3340,7 @@ static bool GyroWaitAB (void)               // true = A, false = B
             WaitPadRelease ();
             return true;
         }
-        if ((ci.button1 && !Keyboard[sc_Alt]) || Keyboard[sc_Escape])
+        if (ci.button1 && !Keyboard[sc_Alt])
         {
             WaitPadRelease ();
             return false;
@@ -3748,7 +3748,7 @@ MouseSensitivity (int)
 
         if (ci.button0 || Keyboard[sc_Space] || Keyboard[sc_Enter])
             exit = 1;
-        else if (ci.button1 || Keyboard[sc_Escape])
+        else if (ci.button1)
             exit = 2;
 
     }
@@ -4629,7 +4629,7 @@ CP_ChangeView (int)
 
         if (ci.button0 || Keyboard[sc_Enter])
             exit = 1;
-        else if (ci.button1 || Keyboard[sc_Escape])
+        else if (ci.button1)
         {
             SD_PlaySound (ESCPRESSEDSND);
             menuBottomPreview = false;
@@ -5302,7 +5302,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
         if (ci.button0 || Keyboard[sc_Space] || Keyboard[sc_Enter])
             exit = 1;
 
-        if (ci.button1 && !Keyboard[sc_Alt] || Keyboard[sc_Escape])
+        if (ci.button1 && !Keyboard[sc_Alt])
             exit = 2;
 
         // More Options: SELECT on "Secret Hint: Visual" opens the wall picture preview

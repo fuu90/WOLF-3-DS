@@ -2,7 +2,7 @@
 
 <p align="center"><img src="screenshots/logo.png" alt="Wolfenstein 3D" width="320"></p>
 
-<p align="center"><img src="screenshots/hero.png" alt="Wolf 3D running on a 3DS" width="300"></p>
+<p align="center"><img src="screenshots/gameplay.gif" alt="Wolf 3D gameplay" width="400"></p>
 
 Wolfenstein 3D on your 3DS, with a few extra comforts. Based on [Wolf4SDL-3DS by hax0kartik](https://github.com/hax0kartik/wolf4sdl-3ds).
 
@@ -55,8 +55,7 @@ Change them in **Controls**.
 
 ## 📸 Screenshots
 
-![Main menu](screenshots/menu.png)
-![In game](screenshots/ingame.jpg)
+<p align="center"><img src="screenshots/gameplay.jpg" alt="Game on the top screen, status bar on the touch screen" width="400"></p>
 
 ## 🙏 Credits
 
