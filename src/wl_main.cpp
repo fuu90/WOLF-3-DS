@@ -241,6 +241,7 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1 && ct <= 2) cFreq = ct;
                         if (read(file,&ct,1) == 1 && ct <= 1) cReach = ct;
                         if (read(file,&ct,1) == 1 && ct <= 4) hintDelay = ct;
+                        if (read(file,&ct,1) == 1) faceOnTop = ct != 0;
                     }
                 }
                 else if (oldAudio >= 0)
@@ -462,6 +463,8 @@ void WriteConfig(void)
         ct = cReach;
         write(file,&ct,1);
         ct = hintDelay;
+        write(file,&ct,1);
+        ct = faceOnTop;
         write(file,&ct,1);
 
         close(file);

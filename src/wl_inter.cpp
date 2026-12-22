@@ -990,6 +990,7 @@ PreloadGraphics (void)
     DrawLevel ();
     ClearSplitVWB ();           // set up for double buffering in split screen
 
+    psychedOn = true;
     VWB_BarScaledCoord (0, 0, screenWidth, screenHeight - scaleFactor * (STATUSLINES - 1), bordercol);
     LatchDrawPicScaledCoord ((screenWidth-scaleFactor*224)/16,
         (screenHeight-scaleFactor*(STATUSLINES+48))/2, GETPSYCHEDPIC);
@@ -1006,6 +1007,7 @@ PreloadGraphics (void)
     PreloadUpdate (10, 10);
     IN_UserInput (70);
     VW_FadeOut ();
+    psychedOn = false;
 
     DrawPlayBorder ();
     VW_UpdateScreen ();

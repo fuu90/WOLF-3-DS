@@ -1031,6 +1031,15 @@ extern  int             viewsize;
 extern  unsigned int    bindings[6][2];     // button choices: 0 Open, 1 Fire, 2 Strafe (left,right), 3 Turn (left,right), 4 Gyro hold, 5 Gyro switch
 extern  int             gyroSensIdx, cstickIdx;
 extern  bool            isNew3DS;
+// face and ammo while the map is on the touch screen (fullscreen view)
+extern  bool    faceOnTop;          // true: on the top screen, false: in the top corners of the map
+bool TouchShowsMap (void);
+const byte *HudPicture (int *pitch, byte *faceBg, byte *numBg);     // face at 0,0 (24x32), ammo at 32,0 (16x16)
+
+// "Get Psyched!" box in stereo 3D
+extern  bool    psychedOn;          // the box is on screen
+extern  bool    psychedFrame;       // both eyes are written and wait to be shown
+bool PsychedPresent (SDL_Surface *src);
 void CheckSystemClose (void);               // leaves the app when the HOME menu asks to close it
 extern  bool            gyroStill;
 #define NUMGYRO 7

@@ -357,6 +357,50 @@ void DrawFace (void)
 int facecount = 0;
 int facetimes = 0;
 
+bool faceOnTop = true;
+
+bool TouchShowsMap (void)
+{
+    return autoMapOn && ingame && viewsize == 21 && (mapShown || AutoMapPinging ());
+}
+
+// The status bar face (as it is right now) and the ammo count, drawn on a small spare picture
+const byte *HudPicture (int *pitch, byte *faceBg, byte *numBg)
+{
+    static SDL_Surface *hud = NULL;
+    if (!hud)
+        hud = SDL_CreateRGBSurface (SDL_SWSURFACE, 64, 32, 8, 0, 0, 0, 0);
+    if (!hud)
+        return NULL;
+
+    int face = FACE8APIC;
+    if (SD_SoundPlaying () == GETGATLINGSND)
+        face = GOTGATLINGPIC;
+    else if (gamestate.health)
+        face = FACE1APIC + 3 * ((100 - gamestate.health) / 16) + gamestate.faceframe;
+#ifndef SPEAR
+    else if (LastAttacker && LastAttacker->obclass == needleobj)
+        face = MUTANTBJPIC;
+#endif
+
+    SDL_Surface *oldSurf = curSurface;
+    const unsigned oldPitch = curPitch;
+    curSurface = hud;
+    curPitch = hud->pitch;
+    const int ammo = gamestate.ammo > 99 ? 99 : gamestate.ammo;
+    LatchDrawPicScaledCoord (0, 0, face);
+    LatchDrawPicScaledCoord (4, 0, ammo >= 10 ? N_0PIC + ammo / 10 : N_BLANKPIC);
+    LatchDrawPicScaledCoord (5, 0, N_0PIC + ammo % 10);
+    curSurface = oldSurf;
+    curPitch = oldPitch;
+
+    const byte *px = (const byte *) hud->pixels;
+    *pitch = hud->pitch;
+    *faceBg = px[6 * hud->pitch];
+    *numBg = px[32];
+    return px;
+}
+
 void UpdateFace (void)
 {
     // don't make demo depend on sound playback

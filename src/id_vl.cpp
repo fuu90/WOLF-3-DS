@@ -378,6 +378,8 @@ static void MenuBottomScreen (SDL_Surface *src)
 void VL_PresentBuffer (SDL_Surface *src)
 {
     menuStereoLogoOn = false;
+    if (psychedOn && PsychedPresent (src))
+        return;
     // menus: the menu itself is on the touch screen, the top screen shows the logo (or a map picture)
     if(menuStereo && !menuBottomPreview && !menuViewOnTop && screen->format->BytesPerPixel == 4)
     {

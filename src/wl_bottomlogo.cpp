@@ -358,6 +358,15 @@ void DrawBottomMapPreview (int style)       // which picture the top screen show
 // the screen): SDL's own flip would show the same picture in both eyes.
 void MenuFlip (void)
 {
+    extern bool psychedFrame;           // "Get Psyched!" wrote both eyes already (wl_draw.cpp)
+    if (psychedFrame)
+    {
+        psychedFrame = false;
+        gfxFlushBuffers ();
+        gfxSwapBuffers ();
+        gspWaitForVBlank ();
+        return;
+    }
     if (menuStereoLogoOn && topRfb && topLfb)
     {
         gfxSet3D (true);

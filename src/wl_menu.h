@@ -86,14 +86,14 @@ extern int lsmY;            // top row of the Load/Save list (set when the scree
 #define LP_PAD  8                       // extra space between the rows of the list screens (difficulty, hints, map)
 #define LP_PITCH (13 + LP_PAD)
 #define NM_X    (CENTERX - 135)
-#define NM_Y    36
+#define NM_Y    26
 #define NM_W    280
 #define NM_H    (LP_PITCH*4+15)
 
-#define NE_X    10
-#define NE_Y    23
-#define NE_W    400-NE_X*2
-#define NE_H    200-NE_Y*2
+#define NE_X    64                  // as wide as the other big lists, in the middle of the touch screen
+#define NE_Y    36
+#define NE_W    272
+#define NE_H    154
 
 #define CST_X           20
 #define CST_Y           48

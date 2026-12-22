@@ -752,6 +752,38 @@ static void CanvasToScreen (u8 *fb, int bpp)
     for (int y = 0; y < 240; y++)
         for (int x = 0; x < 320; x++)
             memcpy (fb + bpp * (240 * x + (239 - y)), pix[canvas[y][x]], bpp);
+
+    // "face on the map": face top left, ammo top right
+    if (faceOnTop || viewsize != 21)
+        return;
+    int hp = 0;
+    byte fbg = 0, nbg = 0;
+    const byte *hud = HudPicture (&hp, &fbg, &nbg);
+    if (!hud)
+        return;
+    const SDL_Color *gp = screenBuffer->format->palette->colors;
+    for (int part = 0; part < 2; part++)
+    {
+        const int w = part ? 32 : 48, h = part ? 32 : 56;
+        const int sx = part ? 32 : 0, sy = part ? 0 : 4, x0 = part ? 320 - 36 : 4;
+        const byte bg = part ? nbg : fbg;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                const byte c = hud[(sy + y / 2) * hp + sx + x / 2];
+                if (c == bg)
+                    continue;
+                const int r = gp[c].r * TouchDimNow () / 100, g = gp[c].g * TouchDimNow () / 100, b = gp[c].b * TouchDimNow () / 100;
+                u8 *p = fb + bpp * (240 * (x0 + x) + (239 - (4 + y)));
+                if (bpp == 4)      { p[0] = 255; p[1] = b; p[2] = g; p[3] = r; }
+                else if (bpp == 3) { p[0] = b; p[1] = g; p[2] = r; }
+                else
+                {
+                    const u16 v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+                    p[0] = v & 255; p[1] = v >> 8;
+                }
+            }
+    }
 }
 
 // ---- the zoomed in map: the player is always in the middle and always looks up
@@ -882,6 +914,8 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
     unsigned sig = mapVersion * 2654435761u;
     sig += (unsigned) (player->x >> 12) * 40503u + (unsigned) (player->y >> 12) * 65537u;
     sig += (unsigned) player->angle * 7919u + (unsigned) TouchDimNow () * 131u + (ZoneOn () ? 977u : 0u) + (flashOn ? 131071u : 0u) + (mapZoom ? 55555u : 0u) + 1u;
+    if (!faceOnTop)                             // the face on the map moves and the ammo counts
+        sig += (unsigned) (gamestate.faceframe + 1) * 7u + (unsigned) gamestate.health * 101u + (unsigned) gamestate.ammo * 10007u + 3u;
     if (!force && sig == lastSig)
         return;                                 // nothing new to show
     lastSig = sig;

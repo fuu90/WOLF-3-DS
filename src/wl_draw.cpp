@@ -1700,6 +1700,70 @@ static void StereoPresent (float s)
     gspWaitForVBlank ();
 }
 
+bool psychedOn = false, psychedFrame = false;
+
+// "Get Psyched!": the box floats at the depth of the pause message, the status bar (when it is on the top screen)
+// sits where it does in game. Writes both eyes; MenuFlip shows them. False when the 3D slider is down.
+bool PsychedPresent (SDL_Surface *src)
+{
+    const float s = osGet3DSliderState ();
+    if (s <= 0.03f)
+        return false;
+    gfxSet3D (true);
+    const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_TOP);
+    const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
+    const SDL_Color *pal = src->format->palette->colors;
+    u32 map[256];
+    for (int i = 0; i < 256; i++)
+    {
+        const SDL_Color &c = pal[i];
+        if (bpp == 4)      map[i] = ((u32) c.r << 24) | ((u32) c.g << 16) | ((u32) c.b << 8) | 255;
+        else if (bpp == 3) map[i] = ((u32) c.r << 16) | ((u32) c.g << 8) | c.b;
+        else               map[i] = ((c.r >> 3) << 11) | ((c.g >> 2) << 5) | (c.b >> 3);
+    }
+    const int W = screenWidth, H = screenHeight;
+    const int bw = scaleFactor * 224, bh = scaleFactor * 48;
+    const int bx = (W - bw) / 2, by = (H - scaleFactor * (STATUSLINES + 48)) / 2;
+    const int statusY = viewsize < 21 ? H - scaleFactor * STATUSLINES : H;
+    const int dbox = (int) (12 * s + 0.5f), dbar = (int) (6 * s + 0.5f);
+    const byte *base = (const byte *) src->pixels;
+    for (int eye = 0; eye < 2; eye++)
+    {
+        u8 *fb = gfxGetFramebuffer (GFX_TOP, eye ? GFX_RIGHT : GFX_LEFT, NULL, NULL);
+        const int sign = eye ? -1 : 1;
+        for (int y = 0; y < H; y++)
+        {
+            const byte *srow = base + y * src->pitch;
+            for (int x = 0; x < W; x++)
+            {
+                int idx = srow[x];
+                if (y >= by && y < by + bh)
+                {
+                    const int sx = x - sign * dbox;
+                    if (sx >= bx && sx < bx + bw)
+                        idx = srow[sx];
+                    else if (x >= bx && x < bx + bw)
+                        idx = bordercol;            // where the box moved away from
+                }
+                else if (y >= statusY)
+                {
+                    int sx = x - sign * dbar;
+                    if (sx < 0) sx = 0;
+                    if (sx >= W) sx = W - 1;
+                    idx = srow[sx];
+                }
+                u8 *p = fb + ((239 - y) + x * 240) * bpp;
+                const u32 v = map[idx];
+                if (bpp == 4)      *(u32 *) p = v;
+                else if (bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
+                else               *(u16 *) p = (u16) v;
+            }
+        }
+    }
+    psychedFrame = true;
+    return true;
+}
+
 // Show the last game picture in stereo with a picture (the pause message) floating above everything.
 // Returns false if stereo isn't on (slider down), then the caller draws it flat.
 bool StereoPausePresent (SDL_Surface *pic, int px, int py)
@@ -1931,6 +1995,32 @@ void    ThreeDRefresh (void)
 
     VL_UnlockSurface(screenBuffer);
     vbuf = NULL;
+
+    // the map is on the touch screen: face bottom left and ammo bottom right of the game view
+    if (faceOnTop && curSurface == screenBuffer && TouchShowsMap ())
+    {
+        int hp = 0;
+        byte fbg = 0, nbg = 0;
+        const byte *hud = HudPicture (&hp, &fbg, &nbg);
+        if (hud)
+        {
+            byte *dst = (byte *) screenBuffer->pixels;
+            for (int y = 0; y < 56; y++)            // face, twice the size (without its top line)
+                for (int x = 0; x < 48; x++)
+                {
+                    const byte c = hud[(4 + y / 2) * hp + x / 2];
+                    if (c != fbg)
+                        dst[(screenHeight - 56 + y) * screenBuffer->pitch + 6 + x] = c;
+                }
+            for (int y = 0; y < 32; y++)            // ammo
+                for (int x = 0; x < 32; x++)
+                {
+                    const byte c = hud[(y / 2) * hp + 32 + x / 2];
+                    if (c != nbg)
+                        dst[(screenHeight - 38 + y) * screenBuffer->pitch + screenWidth - 38 + x] = c;
+                }
+        }
+    }
 
     if (showFps && !fizzlein && curSurface == screenBuffer)
     {
