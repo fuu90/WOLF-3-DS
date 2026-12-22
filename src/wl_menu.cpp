@@ -3067,6 +3067,9 @@ CP_itemtype CtlMenuT[] = {
     {1, "L/R Double-tap 180", 0}
 };
 CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 7, 0, 24 };
+static CP_itemtype CtlShown[7];             // the rows on screen (the Old 3DS has no C-Stick row)
+static int CtlReal (int row) { return (!isNew3DS && row >= 2) ? row + 1 : row; }    // screen row -> row of CtlMenuT
+static int CtlRows (void) { return isNew3DS ? 7 : 6; }
 #define CTL_PAD     4                       // extra space between the rows of the Controls list
 #define CTLT_H      (7 * (13 + CTL_PAD) + 10)
 
@@ -3166,7 +3169,12 @@ static void DrawCtlTop (void)
     DrawWindow (CTL_X - 8, top, CTL_W, CTLT_H, BKGDCOLOR);
 
     fontnumber = 0;
-    DrawMenu (&CtlItemsT, &CtlMenuT[0]);
+    CtlItemsT.amount = CtlRows ();
+    if (CtlItemsT.curpos >= CtlItemsT.amount)
+        CtlItemsT.curpos = 0;
+    for (int i = 0; i < CtlRows (); i++)
+        CtlShown[i] = CtlMenuT[CtlReal (i)];
+    DrawMenu (&CtlItemsT, &CtlShown[0]);
 
     static const char *const td[8] = {
         "Choose the button for each action.",
@@ -3177,7 +3185,10 @@ static void DrawCtlTop (void)
         "How fast you turn.",
         "Double-tap L or R to turn around\ninstantly."
     };
-    SetDescs (td, 7, CTL_X - 8, top + CTLT_H + 4, CTL_W);
+    static const char *tdShown[7];
+    for (int i = 0; i < CtlRows (); i++)
+        tdShown[i] = td[CtlReal (i)];
+    SetDescs (tdShown, CtlRows (), CTL_X - 8, top + CTLT_H + 4, CTL_W);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     char sp[16];
@@ -3196,17 +3207,18 @@ static void DrawCtlTop (void)
     vals[4] = v4;
     vals[5] = v5;
     vals[6] = ">";
-    for (int i = 0; i < 7; i++)
+    for (int r = 0; r < CtlRows (); r++)
     {
+        const int i = CtlReal (r);
         if (i == 6)                         // the switch: grey = Off, yellow = On
         {
             const int pic = turn180 ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
             const int ph = pictable[pic - STARTPICS].height, pw = pictable[pic - STARTPICS].width;
-            VWB_DrawPic (CTL_X - 8 + CTL_W - pw - 16, CtlItemsT.y + i * (13 + CTL_PAD) + (13 - ph) / 2, pic);
+            VWB_DrawPic (CTL_X - 8 + CTL_W - pw - 16, CtlItemsT.y + r * (13 + CTL_PAD) + (13 - ph) / 2, pic);
             continue;
         }
         PrintX = CTL2_VALX;
-        PrintY = CtlItemsT.y + i * (13 + CTL_PAD);
+        PrintY = CtlItemsT.y + r * (13 + CTL_PAD);
         US_Print (vals[i]);
     }
     DrawMenuGun (&CtlItemsT);
@@ -3399,7 +3411,7 @@ static void WaitPadRelease (void)
 {
     const unsigned int watch = KEY_A | KEY_B | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_ZL | KEY_ZR
                              | KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN | KEY_START;
-    do { SDL_Delay (10); hidScanInput (); } while (hidKeysHeld () & watch);
+    do { CheckSystemClose (); SDL_Delay (10); hidScanInput (); } while (hidKeysHeld () & watch);
     // let the game's own button reader see the "released" now, before anything else scans the buttons
     // (otherwise it can think the button is still held down and repeat the action forever)
     SDL_JoystickUpdate ();
@@ -3491,7 +3503,9 @@ CP_Control (int)
 
     do
     {
-        which = HandleMenu (&CtlItemsT, &CtlMenuT[0], DescRoutine);
+        which = HandleMenu (&CtlItemsT, &CtlShown[0], DescRoutine);
+        if (which >= 0)
+            which = CtlReal (which);
         if (which == 0)
         {
             WaitPadRelease ();

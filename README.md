@@ -27,7 +27,7 @@ Choose **Check for Updates** in the main menu. It looks for a newer release on G
 - 🎛️ Pick your own buttons for Open, Fire, Strafe and Turn, with a "Return to default" button.
 - 🧭 Gyro aiming: turn the 3DS to turn in the game. X = gyro while held, Y = gyro on/off. Sensitivity from 5% to 100%.
 - 🧭 Gyro is already on when a game starts; your gyro button still switches it off and on.
-- 🕹️ C-Stick turning (New 3DS) with its own sensitivity.
+- 🕹️ C-Stick turning (New 3DS) with its own sensitivity. On an Old 3DS the C-Stick setting is hidden.
 - ⭕ Circle Pad can move + strafe (the default) or move + turn.
 - ⚡ Strafe and turn speed options.
 - 🔁 Double-tap L or R for an instant 180° turn (can be switched off).

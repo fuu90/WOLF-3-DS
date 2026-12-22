@@ -2148,6 +2148,11 @@ void CheckParameters(int argc, char *argv[])
 int main (int argc, char *argv[])
 {
     osSetSpeedupEnable(1);
+    {
+        bool isNew = false;
+        if (R_SUCCEEDED (APT_CheckNew3DS (&isNew)))
+            isNew3DS = isNew;
+    }
     consoleDebugInit(debugDevice_CONSOLE);
     /* emulator
     consoleDebugInit(debugDevice_SVC);

@@ -237,6 +237,9 @@ boolean IN_JoyPresent()
     return Joystick != NULL;
 }
 
+void CheckSystemClose();
+void WriteConfig (void);
+
 static void processEvent(SDL_Event *event)
 {
     switch (event->type)
@@ -360,13 +363,18 @@ static void processEvent(SDL_Event *event)
 
 // The 3DS asks the app to close (Home Menu "Close", power menu...) through this check.
 // It also pauses the game properly while the Home Menu is open. Without it quitting takes forever.
-static void CheckSystemClose()
+void CheckSystemClose()
 {
     static bool closing = false;
     if(!closing && !aptMainLoop())
     {
         closing = true;
-        Quit(NULL);
+        // leave at once: keep the settings and switch the light off. The full shut down can wait forever on a screen or
+        // sound that the system has already taken away.
+        LedOff ();
+        if (pictable)
+            WriteConfig ();
+        exit (0);
     }
 }
 

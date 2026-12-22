@@ -406,6 +406,7 @@ bool gyroStill = true;      // More Options: gyro only works while standing stil
 const int gyroPct[NUMGYRO] = { 5, 10, 20, 35, 50, 75, 100 };   // Controls menu: gyro sensitivity choices
 int gyroSensIdx = 2;        // Controls menu: gyro sensitivity (20%)
 int cstickIdx = 2;          // Controls menu: C-Stick sensitivity (100%)
+bool isNew3DS = true;       // set at start: the Old 3DS has no C-Stick, ZL or ZR
 const int dimPct[NUMDIM] = { 100, 80, 70, 60, 40, 20 };     // More Options: touch screen brightness
 int touchDimIdx = 2;                 // 70%
 int dimAfter = 4;                   // More Options: Dim Only After: 0 = off, 1..7 = 5 PM..11 PM, 8 = 12 AM
@@ -596,8 +597,19 @@ void PollControls (void)
     if(kDown & bindings[2][1])
         buttonstate[bt_straferight] = true;
 
-    if((kDown & KEY_START))
-        buttonstate[bt_esc] = true;
+    // START opens the menu once per press. A START still held from closing the menu must not open it again.
+    {
+        static bool startDown = true;
+        static unsigned int lastPoll = 0;
+        const unsigned int nowMs = SDL_GetTicks ();
+        if (nowMs - lastPoll > 200)                 // back from a menu or a pause: START has to be let go first
+            startDown = true;
+        lastPoll = nowMs;
+        const bool startNow = (kDown & KEY_START) != 0;
+        if (startNow && !startDown)
+            buttonstate[bt_esc] = true;
+        startDown = startNow;
+    }
 
     if((kDown & KEY_SELECT))
         buttonstate[bt_pause] = true;
@@ -734,7 +746,7 @@ void PollControls (void)
     // C-Stick (New 3DS): left / right turns
     {
         static bool irTried = false, irOk = false;
-        if (!irTried)
+        if (!irTried && isNew3DS)
         {
             irTried = true;
             irOk = R_SUCCEEDED (irrstInit ());
