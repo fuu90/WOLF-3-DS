@@ -1851,6 +1851,7 @@ bool StereoPausePresent (SDL_Surface *pic, int px, int py)
 // When the game runs slowly the picture is drawn at half the size (a quarter of the pixels)
 // and enlarged. It goes back to full size when there is speed to spare.
 //
+extern bool isNew3DS;
 bool showFps = false;           // More Options: FPS counter
 bool dynRes = false;            // Dynamic Resolution: removed for now (stays off, nothing in the menu)
 static int dynDiv = 1;          // 1 = full resolution, 2 = half
@@ -1860,6 +1861,19 @@ static int fpsAtDrop = 0;
 static void Upscale (const SDL_Surface *s, SDL_Surface *d, int dw, int dh)
 {
     static int xmap[1024];
+    if (s->w * 2 == dw && s->h * 2 == dh && !(s->w & 1))   // exactly double: four pixels at once, each row twice
+    {
+        for (int y = 0; y < s->h; y++)
+        {
+            const byte *srow = (const byte *) s->pixels + y * s->pitch;
+            byte *drow = (byte *) d->pixels + 2 * y * d->pitch;
+            u32 *out = (u32 *) drow;
+            for (int x = 0; x < s->w; x += 2)
+                *out++ = srow[x] * 0x0101u | srow[x + 1] * 0x01010000u;
+            memcpy (drow + d->pitch, drow, dw);
+        }
+        return;
+    }
     for (int x = 0; x < dw; x++)
         xmap[x] = x * s->w / dw;
     for (int y = 0; y < dh; y++)
@@ -1903,6 +1917,46 @@ static void UpdateFps (void)
         dynDiv = 1;
 }
 
+static void FlatPresent (void)
+{
+    gfxSet3D (false);
+    const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_TOP);
+    const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
+    u32 map[256];
+    const SDL_Color *pal = screenBuffer->format->palette->colors;
+    for (int i = 0; i < 256; i++)
+    {
+        const SDL_Color &c = pal[i];
+        if (bpp == 4)      map[i] = ((u32) c.r << 24) | ((u32) c.g << 16) | ((u32) c.b << 8) | 255;
+        else if (bpp == 3) map[i] = ((u32) c.r << 16) | ((u32) c.g << 8) | c.b;
+        else               map[i] = ((c.r >> 3) << 11) | ((c.g >> 2) << 5) | (c.b >> 3);
+    }
+
+    const int W = screenWidth, H = screenHeight, bp = screenBuffer->pitch;
+    u8 *fb = gfxGetFramebuffer (GFX_TOP, GFX_LEFT, NULL, NULL);
+    for (int xb = 0; xb < W; xb += 16)          // 16 columns at a time: stays in the cache
+        for (int y = 0; y < H; y++)
+        {
+            const byte *row = (const byte *) screenBuffer->pixels + y * bp + xb;
+            u8 *p = fb + ((239 - y) + xb * 240) * bpp;
+            if (bpp == 4)
+                for (int x = 0; x < 16; x++, p += 240 * 4)
+                    *(u32 *) p = map[row[x]];
+            else if (bpp == 3)
+                for (int x = 0; x < 16; x++, p += 240 * 3)
+                {
+                    const u32 v = map[row[x]];
+                    p[0] = v; p[1] = v >> 8; p[2] = v >> 16;
+                }
+            else
+                for (int x = 0; x < 16; x++, p += 240 * 2)
+                    *(u16 *) p = (u16) map[row[x]];
+        }
+    gfxFlushBuffers ();
+    gfxSwapBuffers ();
+    gspWaitForVBlank ();
+}
+
 void    ThreeDRefresh (void)
 {
     static SDL_Surface *lowS = NULL, *lowGA = NULL, *lowGB = NULL;
@@ -1924,8 +1978,8 @@ void    ThreeDRefresh (void)
     vbuf += screenofs;
     vbufPitch = bufferPitch;
 
-    // dynamic resolution: draw the view at half size into a small spare picture
-    const bool low = dynDiv > 1 && viewsize >= 20 && !fizzlein && viewwidth == (int) screenWidth
+    // Old 3DS (and dynamic resolution): draw the view at half size into a small spare picture
+    const bool low = (dynDiv > 1 || !isNew3DS) && viewsize >= 20 && !fizzlein && viewwidth == (int) screenWidth
                      && viewscreenx == 0 && screenofs == 0;
     const int fullW = viewwidth, fullH = viewheight;
     const fixed fullScale = scale;
@@ -2142,11 +2196,7 @@ void    ThreeDRefresh (void)
         if (stereo)
             StereoPresent (slider);
         else
-        {
-            gfxSet3D (false);
-            SDL_BlitSurface(screenBuffer, NULL, screen, NULL);
-            SDL_Flip(screen);
-        }
+            FlatPresent ();
         DrawBottomBar ();       // fullscreen view: status bar on the touch screen
     }
 

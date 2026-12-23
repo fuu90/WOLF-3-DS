@@ -523,6 +523,14 @@ static void SecretAudio (void)
 //
 ////////////////////////////////////////////////////////////////////
 
+static const int MAPSIGHT = 8;              // the map only fills in this many tiles around the player
+
+static bool InSight (int x, int y)
+{
+    const int dx = x - player->tilex, dy = y - player->tiley;
+    return dx * dx + dy * dy <= MAPSIGHT * MAPSIGHT;
+}
+
 static void UpdateExplored (void)
 {
     bool changed = false;
@@ -536,7 +544,7 @@ static void UpdateExplored (void)
             if (statSeen[i]) { statSeen[i] = 0; changed = true; }
             continue;
         }
-        if (!statSeen[i] && (s->flags & FL_BONUS) && *s->visspot)
+        if (!statSeen[i] && (s->flags & FL_BONUS) && *s->visspot && InSight (s->tilex, s->tiley))
         {
             statSeen[i] = 1;
             changed = true;
@@ -547,7 +555,7 @@ static void UpdateExplored (void)
     for (objtype *ob = player->next; ob; ob = ob->next)
     {
         if (!(ob->flags & FL_MAPSEEN) && (ob->flags & FL_VISABLE) && (ob->flags & FL_NONMARK)
-            && !(ob->flags & FL_SHOOTABLE) && ob->obclass >= guardobj)
+            && !(ob->flags & FL_SHOOTABLE) && ob->obclass >= guardobj && InSight (ob->tilex, ob->tiley))
         {
             ob->flags |= FL_MAPSEEN;
             changed = true;
@@ -560,7 +568,7 @@ static void UpdateExplored (void)
         for (int x = 1; x < MAPSIZE - 1; x++)
             for (int y = 1; y < MAPSIZE - 1; y++)
             {
-                if (!spotvis[x][y])
+                if (!spotvis[x][y] || !InSight (x, y))
                     continue;
                 if (!seen[x][y])
                 {
@@ -669,7 +677,8 @@ void AutoMapFrame (void)
 enum
 {
     M_BLACK, M_FLOOR, M_WALL, M_DOOR, M_GOLD, M_SILVER, M_ELEV, M_PLAYER, M_NOSE,
-    M_DEAD, M_AMMO, M_FOOD, M_TREASURE, M_GUN, M_SECRET, M_ONEUP, M_CHECK, M_ZONE, M_PLAYERDIM, M_COUNT
+    M_DEAD, M_AMMO, M_FOOD, M_TREASURE, M_GUN, M_SECRET, M_ONEUP, M_CHECK, M_ZONE, M_PLAYERDIM,
+    M_DOORHALF, M_GOLDHALF, M_SILVERHALF, M_ELEVHALF, M_COUNT
 };
 
 static const u8 mapRgb[M_COUNT][3] =
@@ -677,7 +686,7 @@ static const u8 mapRgb[M_COUNT][3] =
     {   0,   0,   0 },      // not seen yet
     {  58,  66, 104 },      // floor (a little lighter, same hue as the walls)
     {  40,  46,  78 },      // wall (a little darker, same hue as the floor)
-    { 200, 148,  70 },      // door
+    {   0, 190, 180 },      // door (teal)
     { 255, 215,   0 },      // gold key / gold door
     { 205, 212, 225 },      // silver key / silver door
     {   0, 225, 190 },      // elevator
@@ -693,6 +702,10 @@ static const u8 mapRgb[M_COUNT][3] =
     { 255,  70, 170 },      // wall that was checked
     { 150, 100,  30 },      // ping: tiles the secret could be near
     { 110, 110, 140 },      // player triangle, dim half of the flash
+    {  29, 128, 142 },      // moving door, 50% (mixed with the floor): door
+    { 156, 140,  52 },      // gold door
+    { 132, 139, 164 },      // silver door
+    {  29, 145, 147 },      // elevator door
 };
 
 typedef const char *const Icon[5];
@@ -727,6 +740,33 @@ static void PutBar (int x, int y, bool vertical, int thick, u8 col)
     for (int i = 0; i < 5; i++)
         for (int t = 0; t < thick; t++)
             canvas[y + (vertical ? i : from + t)][x + (vertical ? from + t : i)] = col;
+}
+
+static bool DoorMoving (const doorobj_t &d)
+{
+    return d.action == dr_opening || d.action == dr_closing;
+}
+
+// the colour of a door on the map; while it opens or closes it flashes between full and 50%
+static u8 DoorColour (const doorobj_t &d, bool half)
+{
+    half = half && DoorMoving (d);
+    switch (d.lock)
+    {
+        case dr_lock1: case dr_lock3: return half ? M_GOLDHALF   : M_GOLD;
+        case dr_lock2: case dr_lock4: return half ? M_SILVERHALF : M_SILVER;
+        case dr_elevator:             return half ? M_ELEVHALF   : M_ELEV;
+        default:                      return half ? M_DOORHALF   : M_DOOR;
+    }
+}
+
+// 0 = no door on the map is moving; otherwise which half of the flash it is
+static int DoorFlash (void)
+{
+    for (const doorobj_t *d = &doorobjlist[0]; d < lastdoorobj; d++)
+        if (DoorMoving (*d) && seen[d->tilex][d->tiley])
+            return 1 + (int) ((SDL_GetTicks () / 150) & 1);
+    return 0;
 }
 
 // one pixel of the touch screen, in whatever picture format it has
@@ -843,16 +883,7 @@ static void DrawZoomedCanvas (bool flashOn, bool zoneOn)
                 if (!t)
                     c = M_FLOOR;
                 else if (t & BIT_DOOR)
-                {
-                    c = M_DOOR;
-                    switch (doorobjlist[t & LAST_DOORNUM].lock)
-                    {
-                        case dr_lock1: case dr_lock3: c = M_GOLD;   break;
-                        case dr_lock2: case dr_lock4: c = M_SILVER; break;
-                        case dr_elevator:             c = M_ELEV;   break;
-                        default: break;
-                    }
-                }
+                    c = M_FLOOR;            // the door itself is drawn on top, as a slim bar
                 else if (t == ELEVATORTILE || t == ELEVATORTILE + 1)
                     c = M_ELEV;
                 else
@@ -886,6 +917,21 @@ static void DrawZoomedCanvas (bool flashOn, bool zoneOn)
             wy += stepY;
         }
         memcpy (canvas[y + 1], canvas[y], 320);
+    }
+
+    // doors: a slim bar across the doorway
+    const bool half = DoorFlash () == 2;
+    for (const doorobj_t *d = &doorobjlist[0]; d < lastdoorobj; d++)
+    {
+        if (!seen[d->tilex][d->tiley] || mark[d->tilex][d->tiley])
+            continue;
+        const u8 c = DoorColour (*d, half);
+        for (int i = 1; i < (int) Z * 2; i++)
+        {
+            const float along = i / (Z * 2);
+            const float u = d->tilex + (d->vertical ? 0.5f : along) - px, v = d->tiley + (d->vertical ? along : 0.5f) - py;
+            ZoomDot (160.0f + Z * (u * sa + v * ca), 120.0f + Z * (v * sa - u * ca), 1, c);
+        }
     }
 
     // items the player has seen, and dead enemies
@@ -946,6 +992,7 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
     unsigned sig = mapVersion * 2654435761u;
     sig += (unsigned) (player->x >> 12) * 40503u + (unsigned) (player->y >> 12) * 65537u;
     sig += (unsigned) player->angle * 7919u + (unsigned) TouchDimNow () * 131u + (ZoneOn () ? 977u : 0u) + (flashOn ? 131071u : 0u) + (mapZoom ? 55555u : 0u) + 1u;
+    sig += (unsigned) DoorFlash () * 2000003u;
     if (!faceOnTop)                             // the face on the map moves and the ammo counts
         sig += (unsigned) (gamestate.faceframe + 1) * 7u + (unsigned) gamestate.health * 101u + (unsigned) gamestate.ammo * 10007u + 3u;
     if (!force && sig == lastSig)
@@ -992,16 +1039,7 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
             if (t & BIT_DOOR)
             {
                 const doorobj_t &d = doorobjlist[t & LAST_DOORNUM];
-                u8 dc = M_DOOR;
-                int thick = 1;
-                switch (d.lock)
-                {
-                    case dr_lock1: case dr_lock3: dc = M_GOLD;   thick = 3; break;
-                    case dr_lock2: case dr_lock4: dc = M_SILVER; thick = 3; break;
-                    case dr_elevator:             dc = M_ELEV;   thick = 3; break;
-                    default: break;
-                }
-                PutBar (tx * 5, ty * 5, d.vertical != 0, thick, dc);
+                PutBar (tx * 5, ty * 5, d.vertical != 0, 1, DoorColour (d, DoorFlash () == 2));
             }
             if (mark[tx][my] == 1)
                 PutIcon (tx * 5, ty * 5, iconCheck, M_CHECK);
