@@ -251,7 +251,8 @@ CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
     {1, "Change View", 0},
-    {1, "Check Updates on Boot", 0}
+    {1, "Check Updates on Boot", 0},
+    {1, "Performance", 0}
 };
 
 int mainGapIdx = 999, mainGapPx = 0;       // main menu in a game: a gap between "this game" rows and the rest
@@ -2671,6 +2672,73 @@ CP_GameMenu (int)
     return 0;
 }
 
+// ---- More Options > Performance: three experimental switches
+static CP_itemtype PerfMenuRows[3] = {
+    {1, "No V-Sync", 0},
+    {1, "Light Music", 0},
+    {1, "Slow Map", 0}
+};
+static CP_iteminfo PerfItems = { SM_X, 60, 3, 0, 24 };
+static void DescRoutine (int w);
+static void SetDescs (const char *const *list, int n, int x, int y, int w);
+
+static void DrawPerfMenu (void)
+{
+    ClearMScreen ();
+    rowPadNow = LP_PAD;
+    const int top = 40;
+    PerfItems.x = SM_X - 6;
+    PerfItems.indent = 28;
+    PerfItems.y = top + 3;
+    DrawWindow (SM_X - 8, top, SM_W, 3 * LP_PITCH + 6, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (READHCOLOR, BORDCOLOR);
+    WindowX = 0;
+    WindowW = screenWidth;
+    PrintY = 12;
+    US_CPrint ("Performance");
+    DrawMenu (&PerfItems, PerfMenuRows);
+    static const char *const pd[3] = {
+        "Do not wait for the screen.\nFaster, but the picture may tear.",
+        "Simpler music and sound synth,\nso the game gets more time.",
+        "Redraw the touch screen map\nless often."
+    };
+    SetDescs (pd, 3, SM_X - 8, top + 3 * LP_PITCH + 10, SM_W);
+    const bool on[3] = { perfNoVsync, perfLightMusic, perfSlowMap };
+    for (int i = 0; i < 3; i++)
+    {
+        const int pic = on[i] ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
+        const int ph = pictable[pic - STARTPICS].height, pw = pictable[pic - STARTPICS].width;
+        VWB_DrawPic (SM_X - 8 + SM_W - pw - 10, PerfItems.y + i * LP_PITCH + (13 - ph) / 2, pic);
+    }
+    DrawMenuGun (&PerfItems);
+    VW_UpdateScreen ();
+}
+
+static void RunPerfMenu (void)
+{
+    int which;
+    DrawPerfMenu ();
+    WaitKeyUp ();
+    do
+    {
+        which = HandleMenu (&PerfItems, PerfMenuRows, DescRoutine);
+        if (which >= 0)
+        {
+            if (which == 0)
+                perfNoVsync = !perfNoVsync;
+            else if (which == 1)
+                SD_SetLightMusic (!perfLightMusic);
+            else
+                perfSlowMap = !perfSlowMap;
+            ShootSnd ();
+            WaitPadRelease ();
+            DrawPerfMenu ();
+        }
+    }
+    while (which >= 0);
+}
+
 int
 CP_WallPress (int)
 {
@@ -2710,6 +2778,12 @@ CP_WallPress (int)
             WaitPadRelease ();
             DrawWallMenu ();
         }
+        else if (which == 4)
+        {
+            RunPerfMenu ();
+            DrawWallMenu ();
+            WaitPadRelease ();
+        }
     }
     while (which >= 0);
 
@@ -2729,7 +2803,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 4 * LP_PITCH + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 5 * LP_PITCH + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2741,13 +2815,14 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[4] = {
+        const char *wd[5] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
             "Make the game screen bigger\nor smaller.",
-            "Look for a new version each time\nthe app starts (needs Wi-Fi)."
+            "Look for a new version each time\nthe app starts (needs Wi-Fi).",
+            "Experimental switches to make the\ngame faster (for the Old 3DS)."
         };
-        SetDescs (wd, 4, SM_X - 8, box1 + 4 * LP_PITCH + 10, SM_W);
+        SetDescs (wd, 5, SM_X - 8, box1 + 5 * LP_PITCH + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
@@ -2764,6 +2839,7 @@ DrawWallMenu (void)
         VWB_DrawPic (SM_X - 8 + SM_W - pw - 10, WallItems.y + 3 * LP_PITCH + (13 - ph) / 2, pic);
     }
 
+    PrintRight (">", WallItems.y + 4 * LP_PITCH);
     DrawMenuGun (&WallItems);
     VW_UpdateScreen ();
 }

@@ -985,7 +985,7 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
     static unsigned lastDrawn = 0;
 
     // drawing the map costs time the game needs: at most 10 pictures a second (Old 3DS), 20 (New 3DS)
-    if (!force && SDL_GetTicks () - lastDrawn < (isNew3DS ? 66u : 100u))
+    if (!force && SDL_GetTicks () - lastDrawn < (perfSlowMap ? 200u : isNew3DS ? 66u : 100u))
         return false;
 
     const bool flashOn = ((SDL_GetTicks () / 250) & 1) != 0;       // the player triangle flashes

@@ -181,6 +181,33 @@ static const int oplChip = 0;
 
 #endif
 
+// Light Music (More Options > Performance): the synthesiser works at half the sample rate
+static byte oplShadow[256];             // what was last written to each register
+static bool oplLight = false;
+
+static inline void ShadowWrite (int reg, int val)
+{
+    oplShadow[reg & 255] = (byte) val;
+    YM3812Write (oplChip, reg, val);
+}
+#define YM3812Write(chip,reg,val) ShadowWrite ((reg), (val))
+
+static void OplUpdate (int16_t *stream, int length)     // length stereo samples
+{
+    if (!oplLight || length > 512)
+    {
+        YM3812UpdateOne (oplChip, stream, length);
+        return;
+    }
+    static int16_t half[512];
+    YM3812UpdateOne (oplChip, half, (length + 1) / 2);
+    for (int i = 0; i < length; i++)                    // each sample twice
+    {
+        stream[2 * i]     = half[2 * (i >> 1)];
+        stream[2 * i + 1] = half[2 * (i >> 1) + 1];
+    }
+}
+
 static void SDL_SoundFinished(void)
 {
 	SoundNumber   = (soundnames)0;
@@ -823,6 +850,24 @@ longword curAlLengthLeft = 0;
 int soundTimeCounter = 5;
 int samplesPerMusicTick;
 
+// switch Light Music: restart the synthesiser at the new rate, then write its registers again
+void SD_SetLightMusic (bool light)
+{
+    perfLightMusic = light;
+    if (oplLight == light)
+        return;
+    SDL_LockAudio ();
+    oplLight = light;
+    if (AdLibPresent)
+    {
+        YM3812Shutdown ();
+        YM3812Init (1, 3579545, light ? param_samplerate / 2 : param_samplerate);
+        for (int i = 1; i < 0xf6; i++)
+            YM3812Write (oplChip, i, oplShadow[i]);
+    }
+    SDL_UnlockAudio ();
+}
+
 void SDL_IMFMusicPlayer(void *udata, Uint8 *stream, int len)
 {
     int stereolen = len>>1;
@@ -835,13 +880,13 @@ void SDL_IMFMusicPlayer(void *udata, Uint8 *stream, int len)
         {
             if(numreadysamples<sampleslen)
             {
-                YM3812UpdateOne(oplChip, stream16, numreadysamples);
+                OplUpdate(stream16, numreadysamples);
                 stream16 += numreadysamples*2;
                 sampleslen -= numreadysamples;
             }
             else
             {
-                YM3812UpdateOne(oplChip, stream16, sampleslen);
+                OplUpdate(stream16, sampleslen);
                 numreadysamples -= sampleslen;
                 return;
             }

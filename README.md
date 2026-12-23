@@ -22,6 +22,7 @@ To update, choose **Check for Updates** in the main menu. In **More Options** yo
 - 🕵️ **Secret hints:** secret walls are easy to miss, so choose how much help you get finding them, from clear marks and pings to none at all.
 - 💡 **Notification LED:** flashes for hits, shots, secrets, health, ammo and treasure, with three long flashes when you reach 100%.
 - 🔫 **Touch weapon selection:** tap a weapon on the touch screen to switch to it at once.
+- ⚡ **Performance switches (experimental):** More Options > Performance can make the game faster on the older 3DS.
 
 ## 🕵️ Secret hints
 

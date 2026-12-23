@@ -1591,6 +1591,7 @@ static SDL_Surface *gunA = NULL, *gunB = NULL;
 static SDL_Surface *ovSurf = NULL;      // picture floating above everything (the pause message)
 static int ovX = 0, ovY = 0;
 
+extern bool perfNoVsync;
 static void StereoPresent (float s)
 {
     const int dov = (int) (12 * s + 0.5f);      // pause message pop-out
@@ -1763,7 +1764,8 @@ static void StereoPresent (float s)
     }
     gfxFlushBuffers ();
     gfxSwapBuffers ();
-    gspWaitForVBlank ();
+    if (!perfNoVsync)
+        gspWaitForVBlank ();
 }
 
 bool psychedOn = false, psychedFrame = false;
@@ -1852,6 +1854,7 @@ bool StereoPausePresent (SDL_Surface *pic, int px, int py)
 // and enlarged. It goes back to full size when there is speed to spare.
 //
 extern bool isNew3DS;
+bool perfNoVsync = false, perfLightMusic = false, perfSlowMap = false;   // More Options > Performance
 bool showFps = false;           // More Options: FPS counter
 bool dynRes = false;            // Dynamic Resolution: removed for now (stays off, nothing in the menu)
 static int dynDiv = 1;          // 1 = full resolution, 2 = half
@@ -1954,7 +1957,8 @@ static void FlatPresent (void)
         }
     gfxFlushBuffers ();
     gfxSwapBuffers ();
-    gspWaitForVBlank ();
+    if (!perfNoVsync)
+        gspWaitForVBlank ();
 }
 
 void    ThreeDRefresh (void)

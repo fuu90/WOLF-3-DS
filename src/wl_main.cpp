@@ -243,6 +243,9 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1 && ct <= 4) hintDelay = ct;
                         if (read(file,&ct,1) == 1 && ct >= 2) faceOnTop = ct == 3;
                         if (read(file,&ct,1) == 1) checkOnBoot = ct != 0;
+                        if (read(file,&ct,1) == 1) perfNoVsync = ct != 0;
+                        if (read(file,&ct,1) == 1) SD_SetLightMusic (ct != 0);
+                        if (read(file,&ct,1) == 1) perfSlowMap = ct != 0;
                     }
                 }
                 else if (oldAudio >= 0)
@@ -468,6 +471,12 @@ void WriteConfig(void)
         ct = faceOnTop ? 3 : 2;     // (3.0.1 wrote 0 / 1 here, when the top screen was the default)
         write(file,&ct,1);
         ct = checkOnBoot;
+        write(file,&ct,1);
+        ct = perfNoVsync;
+        write(file,&ct,1);
+        ct = perfLightMusic;
+        write(file,&ct,1);
+        ct = perfSlowMap;
         write(file,&ct,1);
 
         close(file);

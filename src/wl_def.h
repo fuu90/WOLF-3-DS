@@ -1093,6 +1093,9 @@ void    DrawBottomPrompts (SDL_Surface *ps);   // menu button prompts, drawn for
 extern  bool            circleTurn;
 extern  bool            bottomRed;
 extern  bool            showFps, dynRes;
+// More Options > Performance (experimental, all off by default)
+extern  bool    perfNoVsync, perfLightMusic, perfSlowMap;
+void    SD_SetLightMusic (bool light);
 #define NUMSPEEDS 6
 extern  const int       speedPct[NUMSPEEDS];
 extern  int             strafeSpeedIdx, turnSpeedIdx;
