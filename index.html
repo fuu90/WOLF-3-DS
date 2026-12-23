@@ -40,6 +40,21 @@
   .qr { background: #fff; border: 6px ridge #c0c0c0; width: 270px; }
   hr { border: 0; height: 6px; background: repeating-linear-gradient(90deg, #ffe000 0 14px, #000 14px 28px); }
   small { color: #e8b0b0; }
+  /* feature list: the menu gun points at the line under the mouse, the others fade */
+  .features { list-style: none; margin: 0; padding: 0 0 0 58px; }
+  .features li { position: relative; padding: 11px 0; transition: opacity .15s; }
+  .features li b { display: block; }
+  .features li span { opacity: .65; transition: opacity .15s; }
+  .features li::before { content: ""; position: absolute; left: -56px; top: 50%; width: 48px; height: 32px; margin-top: -16px;
+    background: url(img/gun1.png) 0 0 / 48px 32px no-repeat; image-rendering: pixelated; visibility: hidden; }
+  .features:hover li { opacity: .35; }
+  .features li:hover { opacity: 1; }
+  .features li:hover span { opacity: 1; }
+  .features li:hover::before { visibility: visible; animation: gun .5s steps(1) infinite; }
+  @keyframes gun { 50% { background-image: url(img/gun2.png); } }
+  #mute { position: fixed; right: 14px; bottom: 14px; z-index: 5; padding: 16px 26px; cursor: pointer;
+    background: #c0c0c0; color: #000; border: 5px outset #eee; font: bold 22px Arial, sans-serif; }
+  #mute:active { border-style: inset; }
 </style>
 </head>
 <body>
@@ -57,7 +72,7 @@
     </p>
   </div>
 
-  <marquee>*** NEW: version 3.2.1 is out! 12 save slots, newest first *** Achtung! You need your own game files ***</marquee>
+  <marquee>*** NEW: version 3.2.2 is out! Faster on Old 3DS *** Achtung! You need your own game files ***</marquee>
 
   <div class="box center">
     <img class="pix" src="img/gameplay.gif" alt="Gameplay on a 3DS" width="400">
@@ -67,15 +82,15 @@
 
   <div class="box" id="features">
     <h2><img class="pix" src="img/h-features.png" alt="Features" width="249"></h2>
-    <ul>
-      <li><b>Gyro aiming:</b> turn your 3DS to turn in the game, for finer aim.</li>
-      <li><b>Your controls:</b> remap buttons, set movement speeds, and double-tap L or R to turn around.</li>
-      <li><b>C-Stick</b> on New 3DS, or a <b>Circle Pad Pro</b> on the older 3DS.</li>
-      <li><b>Stereo 3D</b>, plus an optional fullscreen view with the status bar on the touch screen.</li>
-      <li><b>Touch screen map</b> that fills in as you explore: full, zoomed in, or off.</li>
-      <li><b>Notification LED</b> flashes for hits, shots, secrets, health, ammo and treasure.</li>
-      <li><b>Touch weapon selection:</b> tap a weapon to switch to it.</li>
-      <li><b>12 save slots</b> and high scores, with level and time.</li>
+    <ul class="features">
+      <li><b>Gyro aiming</b><span>Turn your 3DS to turn in the game, for finer aim.</span></li>
+      <li><b>Your controls</b><span>Remap buttons, set movement speeds, and double-tap L or R to turn around.</span></li>
+      <li><b>C-Stick and Circle Pad Pro</b><span>C-Stick on New 3DS, or a Circle Pad Pro on the older 3DS.</span></li>
+      <li><b>Stereo 3D</b><span>Plus an optional fullscreen view with the status bar on the touch screen.</span></li>
+      <li><b>Touch screen map</b><span>Fills in as you explore: full, zoomed in, or off.</span></li>
+      <li><b>Notification LED</b><span>Flashes for hits, shots, secrets, health, ammo and treasure.</span></li>
+      <li><b>Touch weapon selection</b><span>Tap a weapon to switch to it.</span></li>
+      <li><b>12 save slots</b><span>Saves and high scores, with level and time.</span></li>
     </ul>
   </div>
 
@@ -138,6 +153,7 @@
   <div class="box" id="log">
     <h2><img class="pix" src="img/h-log.png" alt="What's New" width="285"></h2>
     <table class="data">
+      <tr><th>3.2.2</th><td>Faster on Old 3DS. Slim map doors. The map fills in up to 8 tiles around you.</td></tr>
       <tr><th>3.2.1</th><td>12 save slots in a scrolling list, newest first, with episode pictures.</td></tr>
       <tr><th>3.2</th><td>Saves and high scores in columns. Check for updates when the app starts. Faster map.</td></tr>
       <tr><th>3.1.1</th><td>Faster touch screen map. Fixed a crash when the game files are missing.</td></tr>
@@ -155,5 +171,25 @@
     Tested on N3DS only.</small>
   </p>
 </div>
+
+<button id="mute" type="button">&#9654; PLAY MUSIC</button>
+<audio id="music" src="music.mp3" loop preload="auto"></audio>
+<script>
+  var music = document.getElementById('music'), mute = document.getElementById('mute');
+  music.volume = 0.5;
+  function label() { mute.innerHTML = music.paused ? '&#9654; PLAY MUSIC' : '&#128263; MUTE'; }
+  music.addEventListener('play', label);
+  music.addEventListener('pause', label);
+  mute.addEventListener('click', function () { if (music.paused) music.play(); else music.pause(); });
+  // browsers only allow sound after the visitor does something: start on the first click or key
+  function first(e) {
+    if (e.target !== mute) music.play().catch(function () {});
+    document.removeEventListener('click', first);
+    document.removeEventListener('keydown', first);
+  }
+  document.addEventListener('click', first);
+  document.addEventListener('keydown', first);
+  music.play().catch(function () {});
+</script>
 </body>
 </html>
