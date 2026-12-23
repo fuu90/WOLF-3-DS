@@ -252,7 +252,8 @@ CP_itemtype WallMenu[] = {
     {1, "Touch Screen Dimming", 0},
     {1, "Change View", 0},
     {1, "Check Updates on Boot", 0},
-    {1, "Performance", 0}
+    {1, "Performance", 0},
+    {1, "Stereo 3D", 0}
 };
 
 int mainGapIdx = 999, mainGapPx = 0;       // main menu in a game: a gap between "this game" rows and the rest
@@ -1914,8 +1915,10 @@ DrawNewEpisode (void)
     {
         fontnumber = 0;
         SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
-        PrintY = NM_Y - 10 + EP_PITCH * 6 + 12;     // under the list: three short lines, well inside the touch screen
-        US_CPrint ("Other episodes need the\nfull game: .WL6 files\nfrom Steam or GOG\n");
+        WindowX = 0;                                // (DrawMenu moved the window: centring would be off to the right)
+        WindowW = screenWidth;
+        PrintY = NM_Y - 10 + EP_PITCH * 6 + 13;     // centred under the list box, on two lines
+        US_CPrint ("Other episodes need the full game:\n.WL6 files from Steam or GOG\n");
     }
     DrawEpisodeTop (EpItems.curpos);
     VW_UpdateScreen ();
@@ -2834,6 +2837,13 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
+        else if (which == 5)            // Stereo 3D: Simple / Full
+        {
+            stereoFull = !stereoFull;
+            ShootSnd ();
+            WaitPadRelease ();
+            DrawWallMenu ();
+        }
     }
     while (which >= 0);
 
@@ -2848,12 +2858,12 @@ DrawWallMenu (void)
     rowPadNow = LP_PAD;                     // roomier rows
 
     // one box: two sub menus (LED Options, Touch Screen Dimming), then the hints and the map
-    const int box1 = 50;
+    const int box1 = 36;
     WallItems.x = SM_X - 6;
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 5 * LP_PITCH + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 6 * LP_PITCH + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2865,14 +2875,15 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[5] = {
+        const char *wd[6] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
             "Make the game screen bigger\nor smaller.",
             "Look for a new version each time\nthe app starts (needs Wi-Fi).",
-            "Experimental switches to make the\ngame faster (for the Old 3DS)."
+            "Experimental switches to make the\ngame faster (for the Old 3DS).",
+            "Full: walls and enemies get depth\n(experimental, may run slower)."
         };
-        SetDescs (wd, 5, SM_X - 8, box1 + 5 * LP_PITCH + 10, SM_W);
+        SetDescs (wd, 6, SM_X - 8, box1 + 6 * LP_PITCH + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
@@ -2890,6 +2901,7 @@ DrawWallMenu (void)
     }
 
     PrintRight (">", WallItems.y + 4 * LP_PITCH);
+    PrintRight (stereoFull ? "Full" : "Simple", WallItems.y + 5 * LP_PITCH);
     DrawMenuGun (&WallItems);
     VW_UpdateScreen ();
 }

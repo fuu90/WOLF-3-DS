@@ -903,6 +903,69 @@ typedef struct
 visobj_t vislist[MAXVISABLE];
 visobj_t *visptr,*visstep,*farthest;
 
+// ---- Stereo 3D: Full Depth (experimental). The view is drawn once. Before the enemies and items go in, the
+// walls are copied into a left and a right picture, each column moved sideways by how far away it is. Then
+// every sprite is drawn into both, moved by its own distance. Near things stay at screen depth, far ones sink.
+bool stereoFull = false;                    // More Options > Stereo 3D
+static bool depthOn = false;                // this frame has two different pictures
+static SDL_Surface *depthEye = NULL, *depthLow = NULL;     // the right eye (full size, and half size on Old 3DS)
+static byte *depthVbuf = NULL;
+static unsigned depthPitch = 0;
+static int *depthWallL = NULL, *depthWallR = NULL;
+static float depthMax = 0;                  // pixels per eye for the farthest things
+
+static inline int DepthShift (int height)
+{
+    const int nearH = viewheight * 4;       // a wall that fills the view
+    if (height >= nearH)
+        return 0;
+    return (int) (depthMax * (nearH - height) / nearH + 0.5f);
+}
+
+static void DepthWalls (void)
+{
+    static byte row[1024];
+    static short fromL[1024], fromR[1024];
+    for (int x = 0; x < viewwidth; x++)
+    {
+        const int s = DepthShift (wallheight[x]);
+        int l = x + s, r = x - s;
+        if (l >= viewwidth) l = viewwidth - 1;
+        if (r < 0) r = 0;
+        fromL[x] = (short) l;
+        fromR[x] = (short) r;
+        depthWallL[x] = wallheight[l];
+        depthWallR[x] = wallheight[r];
+    }
+    for (int y = 0; y < viewheight; y++)
+    {
+        byte *left = vbuf + y * vbufPitch, *right = depthVbuf + y * depthPitch;
+        memcpy (row, left, viewwidth);
+        for (int x = 0; x < viewwidth; x++)
+        {
+            left[x] = row[fromL[x]];
+            right[x] = row[fromR[x]];
+        }
+    }
+}
+
+static void DepthSprite (int viewx, int shapenum, int height, uint32_t flags)
+{
+    const int s = DepthShift (height);
+    int *walls = wallheight;
+    byte *left = vbuf;
+    const unsigned leftPitch = vbufPitch;
+    wallheight = depthWallL;                // each eye hides sprites behind its own walls
+    ScaleShape (viewx - s, shapenum, height, flags);
+    wallheight = depthWallR;
+    vbuf = depthVbuf;
+    vbufPitch = depthPitch;
+    ScaleShape (viewx + s, shapenum, height, flags);
+    wallheight = walls;
+    vbuf = left;
+    vbufPitch = leftPitch;
+}
+
 void DrawScaleds (void)
 {
     int      i,least,numvisable,height;
@@ -1031,7 +1094,12 @@ void DrawScaleds (void)
             Scale3DShape(vbuf, vbufPitch, farthest->transsprite);
         else
 #endif
-            ScaleShape(farthest->viewx, farthest->shapenum, farthest->viewheight, farthest->flags);
+        {
+            if (depthOn)
+                DepthSprite (farthest->viewx, farthest->shapenum, farthest->viewheight, farthest->flags);
+            else
+                ScaleShape(farthest->viewx, farthest->shapenum, farthest->viewheight, farthest->flags);
+        }
 
         farthest->viewheight = 32000;
     }
@@ -1616,7 +1684,7 @@ static void StereoPresent (float s)
 
     const int W = screenWidth, H = screenHeight;
     const int statusY = viewsize < 21 ? H - STATUSLINES * (int) scaleFactor : H;
-    const byte *base = (const byte *) screenBuffer->pixels;
+    const byte *base = (const byte *) screenBuffer->pixels;     // (the right eye may swap in its own)
     const byte *ga = (const byte *) gunA->pixels;
     const byte *gb = (const byte *) gunB->pixels;
     const int bp = screenBuffer->pitch, gp = gunA->pitch;
@@ -1658,6 +1726,23 @@ static void StereoPresent (float s)
     {
         u8 *fb = fbs[eye];
         const int sign = eye ? -1 : 1;
+        if (eye && depthOn)
+        {
+            // the right eye's picture only holds the view: add the status bar and frame around it
+            for (int y = 0; y < H; y++)
+            {
+                byte *to = (byte *) depthEye->pixels + y * depthEye->pitch;
+                const byte *from = (const byte *) screenBuffer->pixels + y * bp;
+                if (y < vy0 || y >= vy1)
+                    memcpy (to, from, W);
+                else
+                {
+                    memcpy (to, from, vx0);
+                    memcpy (to + vx1, from + vx1, W - vx1);
+                }
+            }
+            base = (const byte *) depthEye->pixels;     // (same width, so the same pitch)
+        }
 
         // status bar: the whole bar (blue and teal together) moves as one picture, one plane
         for (int ry = 0; ry < statRows && ry < 64; ry++)
@@ -1745,7 +1830,13 @@ static void StereoPresent (float s)
         if (!eye)
         {
             compose (0, W, 0, H);
-            memcpy (fbs[1], fbs[0], 240 * W * bpp);
+            if (!depthOn)
+                memcpy (fbs[1], fbs[0], 240 * W * bpp);
+            continue;
+        }
+        if (depthOn)
+        {
+            compose (0, W, 0, H);
             continue;
         }
         if (gy1 > gy0)
@@ -2040,6 +2131,28 @@ void    ThreeDRefresh (void)
     DrawFloorAndCeiling(vbuf, vbufPitch, min_wallheight);
 #endif
 
+    depthOn = false;
+    if (stereoFull && !fizzlein && osGet3DSliderState () > 0.03f)
+    {
+        if (!depthEye)
+            depthEye = SDL_CreateRGBSurface (SDL_SWSURFACE, screenWidth, screenHeight, 8, 0, 0, 0, 0);
+        if (!depthWallL)
+        {
+            depthWallL = (int *) malloc (screenWidth * sizeof (int));
+            depthWallR = (int *) malloc (screenWidth * sizeof (int));
+        }
+        if (lowOn)
+            depthLow = MakeLow (depthLow, viewwidth, viewheight);
+        if (depthEye && depthWallL && depthWallR && (!lowOn || depthLow))
+        {
+            depthVbuf = lowOn ? (byte *) depthLow->pixels : (byte *) depthEye->pixels + screenofs;
+            depthPitch = lowOn ? depthLow->pitch : depthEye->pitch;
+            depthMax = 6.0f * osGet3DSliderState () * (lowOn ? 0.5f : 1.0f);
+            DepthWalls ();
+            depthOn = true;
+        }
+    }
+
 //
 // draw all the scaled images
 //
@@ -2102,6 +2215,8 @@ void    ThreeDRefresh (void)
     {
         // enlarge the small picture to the full view, then go back to the full size settings
         Upscale (lowS, screenBuffer, fullW, fullH);
+        if (depthOn)
+            Upscale (depthLow, depthEye, fullW, fullH);
         if (stereo)
         {
             Upscale (lowGA, gunA, fullW, fullH);
