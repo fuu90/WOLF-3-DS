@@ -3,7 +3,7 @@
 
 // The number shown on the main menu and compared by "Check for Updates".
 // Keep it the same as -major/-minor/-micro in cia-build\build-cia.ps1.
-#define APP_VERSION "3.2.9"
+#define APP_VERSION "3.2.10"
 
 #ifndef VERSIONALREADYCHOSEN              // used for batch compiling
 

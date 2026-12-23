@@ -1117,6 +1117,7 @@ int     HudTint (int which);        // light tint after a pickup, in time with t
 void    LedSecret (void);
 void    LedShoot (void);
 void    LedOff (void);                     // red notification light
+void    LedBoot (void);                    // steady yellow on the boot screen
 void    LedTick (void);
 void    LedNewLevel (void);
 extern  bool            bottomDirty;

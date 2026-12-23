@@ -1024,8 +1024,53 @@ void SetupWalls (void)
 ==========================
 */
 
+// The boot picture lists PC hardware (Mouse, Joystick, AdLib...). Write 3DS features over those five words,
+// in blocky letters and the same colours. (The game's own fonts are not loaded yet at this point.)
+static void SignonLabels (void)
+{
+    static const char *const labels[5] = { "GYRO AIMING", "CIRCLE PAD", "STEREO 3D", "TOUCH SCREEN", "LED ALERTS" };
+    static const char letters[] = "ACDEGHILMNOPRSTUY3";
+    static const byte glyph[][5] =          // 4 x 5 dots, one number per row
+    {
+        {  6,  9, 15,  9,  9 }, {  7,  8,  8,  8,  7 }, { 14,  9,  9,  9, 14 }, { 15,  8, 14,  8, 15 },
+        {  7,  8, 11,  9,  7 }, {  9,  9, 15,  9,  9 }, { 14,  4,  4,  4, 14 }, {  8,  8,  8,  8, 15 },
+        {  9, 15, 15,  9,  9 }, {  9, 13, 11,  9,  9 }, {  6,  9,  9,  9,  6 }, { 14,  9, 14,  8,  8 },
+        { 14,  9, 14, 10,  9 }, {  7,  8,  6,  1, 14 }, { 15,  6,  6,  6,  6 }, {  9,  9,  9,  9,  6 },
+        {  9,  9,  6,  6,  6 }, { 14,  1,  6,  1, 14 }
+    };
+    for (int row = 0; row < 5; row++)
+    {
+        const int top = 78 + row * 23;
+        for (int y = top - 1; y < top + 12; y++)            // wipe the old word
+            memset (signon + y * 320 + 182, 0x2d, 125);
+        int x = 184;
+        for (const char *p = labels[row]; *p; p++, x += 10)
+        {
+            const char *at = strchr (letters, *p);
+            if (!at)
+                continue;                                   // a space
+            if (*p == 'M')                                  // M needs a fifth dot, or it looks like an H
+            {
+                static const byte m[5] = { 17, 27, 21, 17, 17 };
+                for (int gy = 0; gy < 10; gy++)
+                    for (int gx = 0; gx < 10; gx++)
+                        if (m[gy / 2] & (16 >> (gx / 2)))
+                            signon[(top + gy) * 320 + x - 1 + gx] = 0x17;
+                continue;
+            }
+            for (int gy = 0; gy < 10; gy++)                 // every dot is drawn 2 x 2
+                for (int gx = 0; gx < 8; gx++)
+                    if (glyph[at - letters][gy / 2] & (8 >> (gx / 2)))
+                        signon[(top + gy) * 320 + x + gx] = 0x17;
+        }
+    }
+}
+
 void SignonScreen (void)                        // VGA version
 {
+#ifndef SPEAR
+    SignonLabels ();
+#endif
     VL_SetVGAPlaneMode ();
     stretchScreen = true;           // boot screen fills the whole top screen
 
@@ -1045,6 +1090,13 @@ void SignonScreen (void)                        // VGA version
 void FinishSignon (void)
 {
 #ifndef SPEAR
+    // the game is loaded: after one more moment all five boxes on the right light up together
+    VH_UpdateScreen ();
+    SDL_Delay (1000);
+    for (int row = 0; row < 5; row++)
+        VWB_Bar (164, 82 + row * 23, 12, 2, 14);
+    LedBoot ();
+
     VW_Bar (0,189,300,11,VL_GetPixel(0,0));
     WindowX = 0;
     WindowW = 320;
@@ -1065,6 +1117,7 @@ void FinishSignon (void)
 
     if (!param_nowait)
         IN_Ack ();
+    LedOff ();
 
     #ifndef JAPAN
     VW_Bar (0,189,300,11,VL_GetPixel(0,0));

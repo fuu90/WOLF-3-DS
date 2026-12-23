@@ -712,6 +712,25 @@ static void LedPlay (ledkind kind)
     }
 }
 
+// boot screen: the light is steady yellow until the player moves on (LedOff)
+void LedBoot (void)
+{
+    if (!ledTried)
+    {
+        ledTried = true;
+        ledReady = R_SUCCEEDED (mcuHwcInit ());
+    }
+    MCU_InfoLedPattern p;
+    memset (&p, 0, sizeof (p));
+    p.animation.ticksPerFrame = mcuTicksFromMs (50);
+    p.animation.numLastFrameRepeats = 0xFF;     // the last frame (yellow) is held
+    memset (p.redPattern, 255, sizeof (p.redPattern));
+    memset (p.greenPattern, 255, sizeof (p.greenPattern));
+    ledOffAt = 0;
+    if (ledReady)
+        MCUHWC_SetInfoLedPattern (&p);
+}
+
 void LedOff (void)
 {
     ledDead = false;

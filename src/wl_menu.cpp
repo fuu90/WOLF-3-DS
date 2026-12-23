@@ -1908,8 +1908,8 @@ DrawNewEpisode (void)
     {
         fontnumber = 0;
         SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
-        PrintY = NM_Y - 10 + EP_PITCH * 6 + 13;     // under the list, on two lines so it fits the screen
-        US_CPrint ("Other episodes need the full game:\n.WL6 files from Steam or GOG\n");
+        PrintY = NM_Y - 10 + EP_PITCH * 6 + 12;     // under the list: three short lines, well inside the touch screen
+        US_CPrint ("Other episodes need the\nfull game: .WL6 files\nfrom Steam or GOG\n");
     }
     DrawEpisodeTop (EpItems.curpos);
     VW_UpdateScreen ();
@@ -5222,23 +5222,7 @@ IntroScreen (void)
 #endif
 
 
-    //
-    // FILL BOXES
-    //
-    if (MousePresent)
-        VWB_Bar (164, 82, 12, 2, FILLCOLOR);
-
-    if (IN_JoyPresent())
-        VWB_Bar (164, 105, 12, 2, FILLCOLOR);
-
-    if (AdLibPresent && !SoundBlasterPresent)
-        VWB_Bar (164, 128, 12, 2, FILLCOLOR);
-
-    if (SoundBlasterPresent)
-        VWB_Bar (164, 151, 12, 2, FILLCOLOR);
-
-//    if (SoundSourcePresent)
-//        VWB_Bar (164, 174, 12, 2, FILLCOLOR);
+    // (the five boxes on the right light up after loading: see FinishSignon)
 }
 
 
