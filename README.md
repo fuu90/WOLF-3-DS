@@ -61,6 +61,8 @@ Change them in **Controls**.
 
 <p align="center"><img src="screenshots/gameplay.jpg" alt="Game on the top screen, status bar on the touch screen" width="400"></p>
 
+<p align="center"><img src="screenshots/gameplay-3.png" alt="A fight on the top screen, the face and weapons on the touch screen" width="400"></p>
+
 ## 🙏 Credits
 
 Wolf4SDL contributors, hax0kartik, devkitPro, Keeganatorr, Druivensap and DreadKnight. This edition by NukularKoffee, built with Claude. Wolfenstein 3D belongs to id Software.
