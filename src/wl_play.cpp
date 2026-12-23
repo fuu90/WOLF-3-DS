@@ -736,7 +736,7 @@ void PollControls (void)
         cx = 0;
     }
 	else if (abs(cpos.dx) > 32)
-        cx = ((cpos.dx) >> 1) * speedPct[turnSpeedIdx] / 100;
+        cx = (cpos.dx) * speedPct[turnSpeedIdx] / 100;     // (twice as fast as it used to be)
 	else
         cx = 0;
 	

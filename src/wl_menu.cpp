@@ -338,14 +338,16 @@ int color_hlite[] = {
     DEACTIVE,
     HIGHLIGHT,
     READHCOLOR,
-    0x67
+    0x67,
+    DEACTIVE
 };
 
 int color_norml[] = {
     DEACTIVE,
     TEXTCOLOR,
     READCOLOR,
-    0x6b
+    0x6b,
+    DEACTIVE
 };
 
 int EpisodeSelect[6] = { 1 };
@@ -1680,7 +1682,7 @@ static int epLast = -1;
 // the thumbnails in front of the names: the chosen one is lit, the others are darkened
 static void DrawEpisodeThumbs (int lit)
 {
-    static byte dark[256];
+    static byte dark[256], grey[256];           // grey: for episodes these game files do not have
     static bool darkReady = false;
     if (!darkReady)
     {
@@ -1696,6 +1698,14 @@ static void DrawEpisodeThumbs (int lit)
                 const int d = dr * dr + dg * dg + db * db;
                 if (d < best) { best = d; dark[c] = (byte) j; }
             }
+            const int lum = (gamepal[c].r * 30 + gamepal[c].g * 59 + gamepal[c].b * 11) / 100 * 45 / 100;
+            best = 1 << 30;
+            for (int j = 0; j < 256; j++)
+            {
+                const int dr = lum - gamepal[j].r, dg = lum - gamepal[j].g, db = lum - gamepal[j].b;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < best) { best = d; grey[c] = (byte) j; }
+            }
         }
     }
 
@@ -1704,14 +1714,15 @@ static void DrawEpisodeThumbs (int lit)
     {
         const int y = EpItems.y + i * EP_PITCH - 6;     // centred on the name
         VWB_DrawPic (x, y, C_EPISODE1PIC + i);
-        if (i == lit) continue;
+        if (i == lit && EpisodeSelect[i]) continue;
+        const byte *shade = EpisodeSelect[i] ? dark : grey;
         const int pw = pictable[C_EPISODE1PIC + i - STARTPICS].width;
         const int ph = pictable[C_EPISODE1PIC + i - STARTPICS].height;
         byte *buf = VL_LockSurface (curSurface);
         if (!buf) continue;
         for (int py = y; py < y + ph; py++)
             for (int px = x; px < x + pw; px++)
-                buf[py * curPitch + px] = dark[buf[py * curPitch + px]];
+                buf[py * curPitch + px] = shade[buf[py * curPitch + px]];
         VL_UnlockSurface (curSurface);
     }
 }
@@ -1886,13 +1897,15 @@ DrawNewEpisode (void)
     DrawMenuPrompts (NM_X - 5, NM_Y - 10, NM_W, EP_PITCH * 6 + 10);
     DrawWindow (NM_X - 5, NM_Y - 10, NM_W, EP_PITCH * 6 + 10, BKGDCOLOR);
 
+    for (int i = 0; i < 6; i++)
+        EpMenu[i].active = EpisodeSelect[i] ? 1 : 4;
     DrawMenu (&EpItems, &EpMenu[0]);
     if (numEpisodesMissing)
     {
         fontnumber = 0;
         SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
-        PrintY = NM_Y - 10 + EP_PITCH * 6 + 14;     // under the list
-        US_CPrint ("More episodes: .WL6 files from Steam or GOG");
+        PrintY = NM_Y - 10 + EP_PITCH * 6 + 13;     // under the list, on two lines so it fits the screen
+        US_CPrint ("Other episodes need the full game:\n.WL6 files from Steam or GOG\n");
     }
     DrawEpisodeTop (EpItems.curpos);
     VW_UpdateScreen ();
