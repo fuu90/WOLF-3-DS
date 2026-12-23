@@ -1098,7 +1098,7 @@ extern  bool            bottomRed;
 extern  bool            showFps, dynRes;
 // More Options > Performance (experimental, all off by default)
 extern  bool    perfNoVsync, perfLightMusic, perfSlowMap;
-extern  bool    stereoFull;                 // More Options > Stereo 3D: Full Depth
+extern  int     stereo3d;                   // More Options > Stereo 3D: 0 simple, 1 layered, 2 full
 void    SD_SetLightMusic (bool light);
 #define NUMSPEEDS 6
 extern  const int       speedPct[NUMSPEEDS];

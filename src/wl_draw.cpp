@@ -903,47 +903,99 @@ typedef struct
 visobj_t vislist[MAXVISABLE];
 visobj_t *visptr,*visstep,*farthest;
 
-// ---- Stereo 3D: Layered (experimental). Only what is near gets depth, in two steps (near and middle); everything
-// further away stays flat and is the same in both eyes, so it is only worked out once. The view is drawn once;
-// before the enemies and items go in, the walls are copied into a left and a right picture with the near columns
-// moved sideways. Then every sprite is drawn into both, moved by its own layer.
-bool stereoFull = false;                    // More Options > Stereo 3D
+// ---- Stereo 3D: Layered (experimental). Only what is near gets depth; everything further away stays flat and is
+// the same in both eyes, so it is only worked out once. The view is drawn once; before the enemies and items go
+// in, the walls are copied into a left and a right picture with the near columns moved sideways. Walls move in
+// half-pixel steps (a half step is a blend of the two whole steps), so they glide from level to level. Sprites
+// move in whole pixels. Towards the left and right edges the depth eases to flat, so no column is repeated.
+int stereo3d = 0;                           // More Options > Stereo 3D: 0 simple, 1 layered, 2 full
 static bool depthOn = false;                // this frame has two different pictures
 static SDL_Surface *depthEye = NULL, *depthLow = NULL;     // the right eye (full size, and half size on Old 3DS)
 static byte *depthVbuf = NULL;
 static unsigned depthPitch = 0;
 static int *depthWallL = NULL, *depthWallR = NULL;
-static int depthNear = 0, depthMid = 0;    // pixels per eye: how far the two near layers stand out
+static int depthMax = 0;        // how far the nearest things stand out, per eye, in HALF pixels
+#define DEPTH_EDGE  16          // the depth eases to nothing over this many columns at both sides
 
-static inline int DepthShift (int height)
+static inline int DepthShift (int height)       // in half pixels
 {
     const int nearH = viewheight * 4;       // a wall that fills the view
-    return height >= nearH / 2 ? depthNear : height >= nearH / 4 ? depthMid : 0;
+    if (stereo3d == 2)                      // Full: depth keeps going into the distance
+        return (depthMax * (height < nearH ? height : nearH) + nearH / 2) / nearH;
+    const int full = nearH / 2, none = nearH / 8;
+    if (height >= full)
+        return depthMax;
+    if (height <= none)
+        return 0;
+    return (depthMax * (height - none) + (full - none) / 2) / (full - none);
 }
 
-// one eye's row: whole strips that move by the same amount are copied in one go
-struct DepthSpan { short to, from, len; };
+// the palette colour half way between two others (worked out the first time each pair is needed)
+static byte MixColour (byte a, byte b)
+{
+    static short mix[256][256];             // colour + 1, 0 = not worked out yet
+    if (a == b)
+        return a;
+    if (!mix[a][b])
+    {
+        const int r = (gamepal[a].r + gamepal[b].r) / 2, g = (gamepal[a].g + gamepal[b].g) / 2,
+                  bl = (gamepal[a].b + gamepal[b].b) / 2;
+        int best = 0, bestD = 1 << 30;
+        for (int i = 0; i < 256; i++)
+        {
+            const int dr = r - gamepal[i].r, dg = g - gamepal[i].g, db = bl - gamepal[i].b;
+            const int d = dr * dr + dg * dg + db * db;
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        mix[a][b] = mix[b][a] = (short) (best + 1);
+    }
+    return (byte) (mix[a][b] - 1);
+}
+
+// one eye's row: whole strips that move by the same amount are copied in one go; half steps are blended
+struct DepthSpan { short to, from, len, from2; };      // from2 >= 0: blend column, one wide
 
 static int DepthSpans (DepthSpan *spans, int *walls, int sign)
 {
     int n = 0;
     for (int x = 0; x < viewwidth; x++)
     {
-        int from = x - sign * DepthShift (wallheight[x]);
+        int shift = DepthShift (wallheight[x]);
+        const int edge = x < viewwidth - 1 - x ? x : viewwidth - 1 - x;
+        if (edge < DEPTH_EDGE && shift > depthMax * edge / DEPTH_EDGE)
+            shift = depthMax * edge / DEPTH_EDGE;
+        int from = x - sign * (shift >> 1), from2 = -1;
+        if (shift & 1)
+            from2 = from - sign;
         if (from < 0) from = 0;
         if (from >= viewwidth) from = viewwidth - 1;
+        if (from2 >= viewwidth) from2 = viewwidth - 1;
+        if (shift & 1 && from2 < 0) from2 = 0;
         walls[x] = wallheight[from];
-        if (n && from == spans[n - 1].from + spans[n - 1].len)
+        if (from2 < 0 && n && spans[n - 1].from2 < 0 && from == spans[n - 1].from + spans[n - 1].len)
             spans[n - 1].len++;
         else
         {
             spans[n].to = (short) x;
             spans[n].from = (short) from;
+            spans[n].from2 = (short) from2;
             spans[n].len = 1;
             n++;
         }
     }
     return n;
+}
+
+static void DepthEyeRow (byte *to, const byte *row, const DepthSpan *spans, int n)
+{
+    for (int i = 0; i < n; i++)
+    {
+        const DepthSpan &p = spans[i];
+        if (p.from2 >= 0)
+            to[p.to] = MixColour (row[p.from], row[p.from2]);
+        else
+            memcpy (to + p.to, row + p.from, p.len);
+    }
 }
 
 static void DepthWalls (void)
@@ -954,18 +1006,16 @@ static void DepthWalls (void)
     const int nr = DepthSpans (spanR, depthWallR, -1);
     for (int y = 0; y < viewheight; y++)
     {
-        byte *left = vbuf + y * vbufPitch, *right = depthVbuf + y * depthPitch;
+        byte *left = vbuf + y * vbufPitch;
         memcpy (row, left, viewwidth);
-        for (int i = 0; i < nl; i++)
-            memcpy (left + spanL[i].to, row + spanL[i].from, spanL[i].len);
-        for (int i = 0; i < nr; i++)
-            memcpy (right + spanR[i].to, row + spanR[i].from, spanR[i].len);
+        DepthEyeRow (left, row, spanL, nl);
+        DepthEyeRow (depthVbuf + y * depthPitch, row, spanR, nr);
     }
 }
 
 static void DepthSprite (int viewx, int shapenum, int height, uint32_t flags)
 {
-    const int s = DepthShift (height);
+    const int s = (DepthShift (height) + 1) / 2;       // whole pixels
     int *walls = wallheight;
     byte *left = vbuf;
     const unsigned leftPitch = vbufPitch;
@@ -2156,7 +2206,7 @@ void    ThreeDRefresh (void)
 #endif
 
     depthOn = false;
-    if (stereoFull && !fizzlein && osGet3DSliderState () > 0.03f)
+    if (stereo3d && !fizzlein && osGet3DSliderState () > 0.03f)
     {
         if (!depthEye)
             depthEye = SDL_CreateRGBSurface (SDL_SWSURFACE, screenWidth, screenHeight, 8, 0, 0, 0, 0);
@@ -2172,8 +2222,7 @@ void    ThreeDRefresh (void)
             depthVbuf = lowOn ? (byte *) depthLow->pixels : (byte *) depthEye->pixels + screenofs;
             depthPitch = lowOn ? depthLow->pitch : depthEye->pitch;
             const float push = osGet3DSliderState () * (lowOn ? 0.5f : 1.0f);
-            depthNear = (int) (4 * push + 0.5f);
-            depthMid = (int) (2 * push + 0.5f);
+            depthMax = (int) ((stereo3d == 2 ? 12 : 8) * push + 0.5f);    // 6 or 4 pixels per eye at full slider
             DepthWalls ();
             depthOn = true;
         }

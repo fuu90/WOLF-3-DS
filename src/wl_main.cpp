@@ -249,7 +249,7 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1) SD_SetLightMusic (ct != 0);
                         if (read(file,&ct,1) == 1) perfSlowMap = ct != 0;
                         if (read(file,&ct,1) == 1) perfChosen = true;
-                        if (read(file,&ct,1) == 1) stereoFull = ct != 0;
+                        if (read(file,&ct,1) == 1) stereo3d = ct <= 2 ? ct : 0;
                         if (read(file,&ct,1) == 1) runEdge = ct != 0;
                         if (read(file,&ct,1) == 1 && ct <= 2) turn180Speed = ct;
                         if (read(file,&ct,1) == 1 && ct <= 3) turn180Choice = ct;
@@ -494,7 +494,7 @@ void WriteConfig(void)
         write(file,&ct,1);
         ct = 1;                     // the Old 3DS performance defaults have been applied
         write(file,&ct,1);
-        ct = stereoFull;
+        ct = stereo3d;
         write(file,&ct,1);
         ct = runEdge;
         write(file,&ct,1);

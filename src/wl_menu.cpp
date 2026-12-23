@@ -2842,9 +2842,9 @@ CP_WallPress (int)
             DrawWallMenu ();
             WaitPadRelease ();
         }
-        else if (which == 5)            // Stereo 3D: Simple / Full
+        else if (which == 5)            // Stereo 3D: Simple / Layered / Full
         {
-            stereoFull = !stereoFull;
+            stereo3d = (stereo3d + 1) % 3;
             ShootSnd ();
             WaitPadRelease ();
             DrawWallMenu ();
@@ -2886,7 +2886,7 @@ DrawWallMenu (void)
             "Make the game screen bigger\nor smaller.",
             "Look for a new version each time\nthe app starts (needs Wi-Fi).",
             "Experimental switches to make the\ngame faster (for the Old 3DS).",
-            "Layered: nearby walls and enemies\nget depth (experimental)."
+            "Layered: depth up close. Full: depth\neverywhere, slower. Experimental."
         };
         SetDescs (wd, 6, SM_X - 8, box1 + 6 * LP_PITCH + 10, SM_W);
     }
@@ -2906,7 +2906,7 @@ DrawWallMenu (void)
     }
 
     PrintRight (">", WallItems.y + 4 * LP_PITCH);
-    PrintRight (stereoFull ? "Layered" : "Simple", WallItems.y + 5 * LP_PITCH);
+    PrintRight (stereo3d == 2 ? "Full" : stereo3d ? "Layered" : "Simple", WallItems.y + 5 * LP_PITCH);
     DrawMenuGun (&WallItems);
     VW_UpdateScreen ();
 }
