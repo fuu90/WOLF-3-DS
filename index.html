@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wolfenstein 3-DS :: Home Page</title>
+<style>
+  body {
+    margin: 0; padding: 12px; color: #fff;
+    font-family: "Times New Roman", Times, serif; font-size: 18px;
+    background-color: #00006c;
+    /* blue brick wall */
+    background-image:
+      linear-gradient(#000 4px, transparent 4px),
+      linear-gradient(90deg, #000 4px, transparent 4px),
+      linear-gradient(#000 4px, transparent 4px),
+      linear-gradient(90deg, #000 4px, transparent 4px);
+    background-size: 96px 64px, 96px 32px, 96px 64px, 96px 32px;
+    background-position: 0 0, 0 0, 0 32px, 48px 32px;
+    background-repeat: repeat;
+  }
+  .page { max-width: 760px; margin: 0 auto; background: #8a0000; border: 6px ridge #c0c0c0; padding: 14px; }
+  .box { background: #590000; border: 4px inset #c33; padding: 14px; margin: 14px 0; }
+  .center { text-align: center; }
+  img { max-width: 100%; height: auto; }
+  .pix { image-rendering: pixelated; }
+  h2 { text-align: center; margin: 4px 0 12px; }
+  a { color: #ffe000; } a:visited { color: #ffa040; } a:hover { background: #ffe000; color: #000; }
+  .btn { display: inline-block; margin: 4px; padding: 6px 16px; background: #c0c0c0; color: #000 !important;
+         border: 4px outset #eee; font: bold 16px Arial, sans-serif; text-decoration: none; }
+  .btn:active { border-style: inset; }
+  marquee { background: #000; color: #0f0; font: bold 16px "Courier New", monospace; padding: 4px 0; border: 3px inset #888; }
+  .blink { animation: blink 1s steps(1) infinite; color: #ffe000; font-weight: bold; }
+  @keyframes blink { 50% { visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+  table.data { width: 100%; border-collapse: collapse; }
+  table.data td, table.data th { border: 2px ridge #c33; padding: 6px 8px; vertical-align: top; }
+  table.data th { background: #000; color: #ffe000; }
+  .shots img { border: 4px ridge #c0c0c0; margin: 6px; vertical-align: top; }
+  .qr { background: #fff; border: 6px ridge #c0c0c0; width: 270px; }
+  hr { border: 0; height: 6px; background: repeating-linear-gradient(90deg, #ffe000 0 14px, #000 14px 28px); }
+  small { color: #e8b0b0; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="center">
+    <img src="img/logo.png" alt="Wolfenstein 3-DS" width="520">
+    <p><b>Wolfenstein 3D on your Nintendo 3DS</b><br>NukularKoffee Edition</p>
+    <p>
+      <a class="btn" href="#download">Download</a>
+      <a class="btn" href="#features">Features</a>
+      <a class="btn" href="#shots">Screenshots</a>
+      <a class="btn" href="#log">What's New</a>
+      <a class="btn" href="https://github.com/fuu90/wolf4sdl-3ds">Source</a>
+    </p>
+  </div>
+
+  <marquee>*** NEW: version 3.2.1 is out! 12 save slots, newest first *** Achtung! You need your own game files ***</marquee>
+
+  <div class="box center">
+    <img class="pix" src="img/gameplay.gif" alt="Gameplay on a 3DS" width="400">
+  </div>
+
+  <hr>
+
+  <div class="box" id="features">
+    <h2><img class="pix" src="img/h-features.png" alt="Features" width="249"></h2>
+    <ul>
+      <li><b>Gyro aiming:</b> turn your 3DS to turn in the game, for finer aim.</li>
+      <li><b>Your controls:</b> remap buttons, set movement speeds, and double-tap L or R to turn around.</li>
+      <li><b>C-Stick</b> on New 3DS, or a <b>Circle Pad Pro</b> on the older 3DS.</li>
+      <li><b>Stereo 3D</b>, plus an optional fullscreen view with the status bar on the touch screen.</li>
+      <li><b>Touch screen map</b> that fills in as you explore: full, zoomed in, or off.</li>
+      <li><b>Notification LED</b> flashes for hits, shots, secrets, health, ammo and treasure.</li>
+      <li><b>Touch weapon selection:</b> tap a weapon to switch to it.</li>
+      <li><b>12 save slots</b> and high scores, with level and time.</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h2><img class="pix" src="img/h-hints.png" alt="Secret Hints" width="348"></h2>
+    <p class="center">Secret walls are easy to miss. You choose how much help you get.</p>
+    <table class="data">
+      <tr><th>Preset</th><th>Secret walls look different</th><th>Sound</th></tr>
+      <tr><td>I'm a Moron</td><td class="center">Yes</td><td>Repeating pings that point towards the secret</td></tr>
+      <tr><td>Look Closely, Listen Later <span class="blink">(default)</span></td><td class="center">Yes</td><td>One faint ping</td></tr>
+      <tr><td>Just Listen</td><td class="center">No</td><td>Repeating faint pings</td></tr>
+      <tr><td>Just Look</td><td class="center">Yes</td><td>None</td></tr>
+      <tr><td>OG</td><td class="center">No</td><td>None</td></tr>
+    </table>
+    <p class="center">
+      <img class="pix" src="img/secret-tile-compare.png" alt="A normal wall next to a secret wall" width="460"><br>
+      <small>Left: a normal wall. Right: the same wall hiding a secret.</small>
+    </p>
+  </div>
+
+  <hr>
+
+  <div class="box center" id="download">
+    <h2><img class="pix" src="img/h-download.png" alt="Download" width="237"></h2>
+    <p><img class="qr pix" src="img/qr.png" alt="QR code that downloads the newest Wolf3D.cia"></p>
+    <p><b>On your 3DS:</b> open <b>FBI</b> &rarr; <b>Remote Install</b> &rarr; <b>Scan QR Code</b>.<br>
+       The code always gets the newest version.</p>
+    <p><a class="btn" href="https://github.com/fuu90/wolf4sdl-3ds/releases/latest/download/Wolf3D.cia">Download Wolf3D.cia</a></p>
+    <table class="data" style="text-align:left">
+      <tr><th>1</th><td>You need a 3DS with custom firmware and FBI.</td></tr>
+      <tr><th>2</th><td>Install <b>Wolf3D.cia</b> with FBI.</td></tr>
+      <tr><th>3</th><td>Copy your own game files (<b>.WL6</b>, or the free shareware <b>.WL1</b>) to
+          <code>sdmc:/3ds/wolf4sdl/wolf3d/</code>. The game is <b>not</b> included.</td></tr>
+    </table>
+    <p>To update later, choose <b>Check for Updates</b> in the main menu.</p>
+  </div>
+
+  <div class="box center shots" id="shots">
+    <h2><img class="pix" src="img/h-shots.png" alt="Screenshots" width="339"></h2>
+    <img src="img/gameplay.jpg" alt="The game, with the status bar on the touch screen" width="320">
+    <img src="img/controls.jpg" alt="The Control menu" width="320">
+  </div>
+
+  <div class="box">
+    <h2><img class="pix" src="img/h-controls.png" alt="Controls" width="231"></h2>
+    <table class="data">
+      <tr><th>Button</th><th>Action</th></tr>
+      <tr><td>A</td><td>Fire</td></tr>
+      <tr><td>B</td><td>Open / use</td></tr>
+      <tr><td>X / Y</td><td>Gyro (hold / on-off)</td></tr>
+      <tr><td>L / R</td><td>Turn (double-tap to turn around)</td></tr>
+      <tr><td>D-Pad</td><td>Move and strafe</td></tr>
+      <tr><td>Circle Pad</td><td>Move and strafe (push all the way to run)</td></tr>
+      <tr><td>C-Stick, ZL</td><td>Turn, run (New 3DS or Circle Pad Pro)</td></tr>
+      <tr><td>START</td><td>Menu (hold 4 seconds to quit)</td></tr>
+      <tr><td>SELECT</td><td>Pause</td></tr>
+    </table>
+  </div>
+
+  <div class="box" id="log">
+    <h2><img class="pix" src="img/h-log.png" alt="What's New" width="285"></h2>
+    <table class="data">
+      <tr><th>3.2.1</th><td>12 save slots in a scrolling list, newest first, with episode pictures.</td></tr>
+      <tr><th>3.2</th><td>Saves and high scores in columns. Check for updates when the app starts. Faster map.</td></tr>
+      <tr><th>3.1.1</th><td>Faster touch screen map. Fixed a crash when the game files are missing.</td></tr>
+      <tr><th>3.1</th><td>Circle Pad Pro support.</td></tr>
+      <tr><th>3.0</th><td>New episode screen, Load Game on the main menu, three LED flashes at 100%.</td></tr>
+    </table>
+    <p class="center"><a href="https://github.com/fuu90/wolf4sdl-3ds/releases">All releases on GitHub</a></p>
+  </div>
+
+  <hr>
+
+  <p class="center">
+    Based on <a href="https://github.com/hax0kartik/wolf4sdl-3ds">Wolf4SDL-3DS by hax0kartik</a>.<br>
+    <small>Unofficial fan project, not affiliated with id Software or Bethesda. Wolfenstein is their trademark.
+    Tested on N3DS only.</small>
+  </p>
+</div>
+</body>
+</html>
