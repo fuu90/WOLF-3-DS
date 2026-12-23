@@ -1041,8 +1041,8 @@ void DrawBottomBar (void)
     // the auto map instead of the status bar
     if (mapView)
     {
-        AutoMapDraw (fb, bpp, freshScreen);
-        gfxFlushBuffers ();
+        if (AutoMapDraw (fb, bpp, freshScreen))
+            gfxFlushBuffers ();
         return;
     }
 

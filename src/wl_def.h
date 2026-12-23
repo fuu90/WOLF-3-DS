@@ -1076,7 +1076,7 @@ bool    AutoMapPinging (void);              // a secret ping is being shown on t
 void    AutoMapFrame (void);                // once per frame, after the 3D view is drawn
 void    AutoMapChecked (int x, int y);      // the player pressed "use" on this plain wall
 void    AutoMapSecretFound (int x, int y);  // a secret wall was pushed
-void    AutoMapDraw (u8 *fb, int bpp, bool force);
+bool    AutoMapDraw (u8 *fb, int bpp, bool force);
 int     SecretWallAt (int x, int y);        // 0 = not a secret wall (or hint off), else a number for this wall
 byte    HintPixel (byte col, int code, int tcol, int trow);
 const byte *AltWallPage (int page);   // hand made alt picture of a wall picture page (64x64, column by column), or NULL

@@ -729,6 +729,14 @@ static void PutBar (int x, int y, bool vertical, int thick, u8 col)
             canvas[y + (vertical ? i : from + t)][x + (vertical ? from + t : i)] = col;
 }
 
+// one pixel of the touch screen, in whatever picture format it has
+static inline u32 ScreenPixel (int r, int g, int b, int bpp)
+{
+    if (bpp == 4) return 255u | ((u32) b << 8) | ((u32) g << 16) | ((u32) r << 24);
+    if (bpp == 3) return (u32) b | ((u32) g << 8) | ((u32) r << 16);
+    return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+}
+
 static void CanvasToScreen (u8 *fb, int bpp)
 {
     // to the touch screen (it is turned sideways: 240 wide x 320 tall)
@@ -737,18 +745,10 @@ static void CanvasToScreen (u8 *fb, int bpp)
         for (int k = 0; k < 3; k++)
             pal[i][k] = (u8) (mapRgb[i][k] * TouchDimNow () / 100);
 
-    u8 pix[M_COUNT][4];
+    // each map colour as one screen pixel, ready to copy
+    u32 pix[M_COUNT];
     for (int i = 0; i < M_COUNT; i++)
-    {
-        const u8 *c = pal[i];
-        if (bpp == 4)      { pix[i][0] = 255; pix[i][1] = c[2]; pix[i][2] = c[1]; pix[i][3] = c[0]; }
-        else if (bpp == 3) { pix[i][0] = c[2]; pix[i][1] = c[1]; pix[i][2] = c[0]; }
-        else
-        {
-            const u16 v = ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3);
-            pix[i][0] = v & 255; pix[i][1] = v >> 8;
-        }
-    }
+        pix[i] = ScreenPixel (pal[i][0], pal[i][1], pal[i][2], bpp);
     // "face on the map": face top left, ammo top right. Every pixel is written only once: the touch screen is shown
     // while it is being drawn, so painting the map first and the face on top of it made the face flicker.
     const byte *hud = NULL;
@@ -757,38 +757,54 @@ static void CanvasToScreen (u8 *fb, int bpp)
     if (!faceOnTop && viewsize == 21)
         hud = HudPicture (&hp, &fbg, &nbg);
     const SDL_Color *gp = screenBuffer->format->palette->colors;
-    for (int y = 0; y < 240; y++)
-        for (int x = 0; x < 320; x++)
+    const int dim = TouchDimNow ();
+    // the touch screen is stored column by column, bottom pixel first: filling it in that order is much faster
+    for (int x = 0; x < 320; x++)
+    {
+        u8 *p = fb + bpp * 240 * x;
+        const bool faceCol = hud && x >= 4 && x < 52, ammoCol = hud && x >= 320 - 36 && x < 320 - 4;
+        if (!faceCol && !ammoCol)           // nearly every column: just the map
         {
-            u8 *p = fb + bpp * (240 * x + (239 - y));
-            int c = -1;                             // a colour of the face or ammo here, if any
-            if (hud && y >= 4 && y < 60)
+            if (bpp == 4)
             {
-                if (x >= 4 && x < 52)
-                {
-                    c = hud[(4 + (y - 4) / 2) * hp + (x - 4) / 2];
-                    if (c == fbg) c = -1;
-                }
-                else if (x >= 320 - 36 && x < 320 - 4 && y < 36)
-                {
-                    c = hud[((y - 4) / 2) * hp + 32 + (x - (320 - 36)) / 2];
-                    if (c == nbg) c = -1;
-                }
+                u32 *q = (u32 *) p;
+                for (int y = 239; y >= 0; y--)
+                    *q++ = pix[canvas[y][x]];
             }
-            if (c < 0)
-            {
-                memcpy (p, pix[canvas[y][x]], bpp);
-                continue;
-            }
-            const int r = gp[c].r * TouchDimNow () / 100, g = gp[c].g * TouchDimNow () / 100, bl = gp[c].b * TouchDimNow () / 100;
-            if (bpp == 4)      { p[0] = 255; p[1] = bl; p[2] = g; p[3] = r; }
-            else if (bpp == 3) { p[0] = bl; p[1] = g; p[2] = r; }
+            else if (bpp == 3)
+                for (int y = 239; y >= 0; y--, p += 3)
+                {
+                    const u32 v = pix[canvas[y][x]];
+                    p[0] = v; p[1] = v >> 8; p[2] = v >> 16;
+                }
             else
             {
-                const u16 v = ((r >> 3) << 11) | ((g >> 2) << 5) | (bl >> 3);
-                p[0] = v & 255; p[1] = v >> 8;
+                u16 *q = (u16 *) p;
+                for (int y = 239; y >= 0; y--)
+                    *q++ = (u16) pix[canvas[y][x]];
             }
+            continue;
         }
+        for (int y = 239; y >= 0; y--, p += bpp)
+        {
+            int c = -1;                             // a colour of the face or ammo here, if any
+            if (faceCol && y >= 4 && y < 60)
+            {
+                c = hud[(4 + (y - 4) / 2) * hp + (x - 4) / 2];
+                if (c == fbg) c = -1;
+            }
+            else if (ammoCol && y >= 4 && y < 36)
+            {
+                c = hud[((y - 4) / 2) * hp + 32 + (x - (320 - 36)) / 2];
+                if (c == nbg) c = -1;
+            }
+            const u32 v = c < 0 ? pix[canvas[y][x]]
+                                : ScreenPixel (gp[c].r * dim / 100, gp[c].g * dim / 100, gp[c].b * dim / 100, bpp);
+            if (bpp == 4)      *(u32 *) p = v;
+            else if (bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
+            else               *(u16 *) p = (u16) v;
+        }
+    }
 }
 
 // ---- the zoomed in map: the player is always in the middle and always looks up
@@ -843,24 +859,20 @@ static void DrawZoomedCanvas (bool flashOn, bool zoneOn)
             col[tx][ty] = c;
         }
 
-    // every pixel looks up the tile it shows (the picture is turned so the player looks up)
+    // every pixel looks up the tile it shows (the picture is turned so the player looks up).
+    // Positions are in 1/65536 of a tile: whole-number steps are much quicker than decimals on the Old 3DS
+    const int stepX = (int) (sa / Z * 65536.0f), stepY = (int) (ca / Z * 65536.0f);
     for (int y = 0; y < 240; y++)
     {
         const float dyp = (y + 0.5f - 120.0f) / Z;
         const float dx0 = (0.5f - 160.0f) / Z;
-        float wx = px + dx0 * sa - dyp * ca;
-        float wy = py + dx0 * ca + dyp * sa;
-        const float stepX = sa / Z, stepY = ca / Z;
+        int wx = (int) ((px + dx0 * sa - dyp * ca) * 65536.0f);
+        int wy = (int) ((py + dx0 * ca + dyp * sa) * 65536.0f);
+        u8 *out = canvas[y];
         for (int x = 0; x < 320; x++)
         {
-            u8 c = M_BLACK;
-            if (wx >= 0 && wy >= 0)
-            {
-                const int ix = (int) wx, iy = (int) wy;
-                if (ix < MAPSIZE && iy < MAPSIZE)
-                    c = col[ix][iy];
-            }
-            canvas[y][x] = c;
+            const unsigned ix = (unsigned) (wx >> 16), iy = (unsigned) (wy >> 16);   // (off the map = huge)
+            out[x] = ix < MAPSIZE && iy < MAPSIZE ? col[ix][iy] : M_BLACK;
             wx += stepX;
             wy += stepY;
         }
@@ -911,9 +923,14 @@ static void DrawZoomedCanvas (bool flashOn, bool zoneOn)
     }
 }
 
-void AutoMapDraw (u8 *fb, int bpp, bool force)
+bool AutoMapDraw (u8 *fb, int bpp, bool force)
 {
     static unsigned lastSig = 0;
+    static unsigned lastDrawn = 0;
+
+    // drawing the map costs time the game needs: at most 10 pictures a second (Old 3DS), 20 (New 3DS)
+    if (!force && SDL_GetTicks () - lastDrawn < (isNew3DS ? 50u : 100u))
+        return false;
 
     const bool flashOn = ((SDL_GetTicks () / 250) & 1) != 0;       // the player triangle flashes
     unsigned sig = mapVersion * 2654435761u;
@@ -922,14 +939,15 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
     if (!faceOnTop)                             // the face on the map moves and the ammo counts
         sig += (unsigned) (gamestate.faceframe + 1) * 7u + (unsigned) gamestate.health * 101u + (unsigned) gamestate.ammo * 10007u + 3u;
     if (!force && sig == lastSig)
-        return;                                 // nothing new to show
+        return false;                           // nothing new to show
     lastSig = sig;
+    lastDrawn = SDL_GetTicks ();
 
     if (mapZoom)
     {
         DrawZoomedCanvas (flashOn, ZoneOn ());
         CanvasToScreen (fb, bpp);
-        return;
+        return true;
     }
 
     int top = player->tiley - 24;
@@ -1054,6 +1072,7 @@ void AutoMapDraw (u8 *fb, int bpp, bool force)
     }
 
     CanvasToScreen (fb, bpp);
+    return true;
 }
 
 ////////////////////////////////////////////////////////////////////

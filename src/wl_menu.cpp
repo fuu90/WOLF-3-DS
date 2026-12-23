@@ -6107,18 +6107,20 @@ CheckForEpisodes (void)
 
     if(configdir[0] != 0)
     {
-        // Ensure config directory exists and create if necessary
-        if(stat(configdir, &statbuf) != 0)
-        {
-#ifdef _WIN32
-            if(_mkdir(configdir) != 0)
-#else
-            if(mkdir(configdir, 0755) != 0)
-#endif
+        // Ensure the config directory exists, one folder at a time: on a new SD card "3ds/wolf4sdl" is not there
+        // either, and quitting this early crashed the app instead of showing how to add the game files
+        char part[sizeof(configdir)];
+        strcpy (part, configdir);
+        for (char *p = part + 1; *p; p++)
+            if (*p == '/')
             {
-                Quit("The configuration directory \"%s\" could not be created.", configdir);
+                *p = 0;
+                if (stat (part, &statbuf) != 0)
+                    mkdir (part, 0755);
+                *p = '/';
             }
-        }
+        if (stat (configdir, &statbuf) != 0)
+            mkdir (configdir, 0755);
     }
 
 //
