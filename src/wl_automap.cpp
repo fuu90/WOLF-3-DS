@@ -33,6 +33,7 @@ static byte     hinted[MAPSIZE][MAPSIZE];   // how often the secret-wall sound p
 static byte     statSeen[MAXSTATS];         // 1 = the player has seen this item
 static byte     scanZone[MAPSIZE][MAPSIZE]; // tiles the last sound scan could reach (at most 2 rooms away)
 static byte     pingZone[MAPSIZE][MAPSIZE]; // the same, kept for the map while a ping is shown
+static byte     beenIn[MAPSIZE][MAPSIZE];   // 1 = floor of a room the player has been inside
 static unsigned pingZoneUntil = 0;          // time when the ping highlight on the map ends (0 = none)
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
@@ -64,6 +65,7 @@ static int secretHitsNow = 0;
 void AutoMapNewLevel (void)
 {
     memset (seen, 0, sizeof (seen));
+    memset (beenIn, 0, sizeof (beenIn));
     memset (mark, 0, sizeof (mark));
     memset (hinted, 0, sizeof (hinted));
     memset (firstWait, 0, sizeof (firstWait));
@@ -454,7 +456,9 @@ static void SecretAudio (void)
         HintPing (bestX, bestY, sndVol * (hintPreset == 7 ? clearPct[step] : stepPct[step]) / 100);
         if (hintPreset == 7)        // default preset: show on the map every tile the secret could be near
         {
-            memcpy (pingZone, scanZone, sizeof (pingZone));
+            for (int x = 0; x < MAPSIZE; x++)         // only rooms the player has been in
+                for (int y = 0; y < MAPSIZE; y++)
+                    pingZone[x][y] = scanZone[x][y] && beenIn[x][y];
             pingZoneUntil = now + 3600;
             if (!pingZoneUntil) pingZoneUntil = 1;
             mapVersion++;
@@ -589,6 +593,31 @@ static void UpdateExplored (void)
         mapVersion++;
 }
 
+// the player stepped into a room for the first time: remember all of its floor (doors close a room)
+static void MarkRoom (void)
+{
+    static short q[MAPSIZE * MAPSIZE];                  // x,y packed: x * 256 + y
+    const int px = player->tilex, py = player->tiley;
+    if (px < 1 || py < 1 || px >= MAPSIZE - 1 || py >= MAPSIZE - 1 || tilemap[px][py] || beenIn[px][py])
+        return;
+    int head = 0, tail = 0;
+    q[tail++] = (short) (px * 256 + py);
+    beenIn[px][py] = 1;
+    while (head < tail)
+    {
+        const int x = q[head] / 256, y = q[head++] & 255;
+        static const int dx4[4] = { 1, -1, 0, 0 }, dy4[4] = { 0, 0, 1, -1 };
+        for (int k = 0; k < 4; k++)
+        {
+            const int nx = x + dx4[k], ny = y + dy4[k];
+            if (nx < 1 || ny < 1 || nx >= MAPSIZE - 1 || ny >= MAPSIZE - 1 || tilemap[nx][ny] || beenIn[nx][ny])
+                continue;
+            beenIn[nx][ny] = 1;
+            q[tail++] = (short) (nx * 256 + ny);
+        }
+    }
+}
+
 void AutoMapFrame (void)
 {
     if (pingZoneUntil && (int) (SDL_GetTicks () - pingZoneUntil) >= 0)
@@ -609,6 +638,7 @@ void AutoMapFrame (void)
     secretHitsNow = 0;
     if (!ingame || !player)
         return;
+    MarkRoom ();
     if (autoMapOn)
         UpdateExplored ();
     if (hintDelay >= 4 && !endReached)                      // Desperate Search: the player got to the exit elevator
