@@ -994,7 +994,7 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
     sig += (unsigned) player->angle * 7919u + (unsigned) TouchDimNow () * 131u + (ZoneOn () ? 977u : 0u) + (flashOn ? 131071u : 0u) + (mapZoom ? 55555u : 0u) + 1u;
     sig += (unsigned) DoorFlash () * 2000003u;
     if (!faceOnTop)                             // the face on the map moves and the ammo counts
-        sig += (unsigned) (gamestate.faceframe + 1) * 7u + (unsigned) gamestate.health * 101u + (unsigned) gamestate.ammo * 10007u + 3u;
+        sig += (unsigned) (HudTint (0) * 3 + HudTint (1)) * 3000017u + (unsigned) (gamestate.faceframe + 1) * 7u + (unsigned) gamestate.health * 101u + (unsigned) gamestate.ammo * 10007u + 3u;
     if (!force && sig == lastSig)
         return false;                           // nothing new to show
     lastSig = sig;

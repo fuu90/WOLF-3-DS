@@ -1055,9 +1055,9 @@ void CheckKeys (void)
         SETFONTCOLOR (0, 15);
         IN_ClearKeysDown ();
         VW_FadeOut();
-        if(viewsize != 21)
+        if(viewsize != 21 && !endToMenu)
             DrawPlayScreen ();
-        if (!startgame && !loadedgame)
+        if (!startgame && !loadedgame && !endToMenu)
             ContinueMusic (lastoffs);
         if (loadedgame)
             playstate = ex_abort;

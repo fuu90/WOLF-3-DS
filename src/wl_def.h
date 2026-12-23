@@ -1110,6 +1110,10 @@ extern  bool            ammoLed;
 void    LedSecretEnd (void);
 void    LedHealth (bool full);
 void    LedAmmo (bool full);
+extern  bool    endToMenu;          // End Game: straight to the main menu
+extern  int32_t savedAt;            // the level time of the last save / load (-1 = none) and its level
+extern  int     savedMap;
+int     HudTint (int which);        // light tint after a pickup, in time with the LED: 0 head (green), 1 ammo number (blue); 0 = none
 void    LedSecret (void);
 void    LedShoot (void);
 void    LedOff (void);                     // red notification light

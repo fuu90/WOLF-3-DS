@@ -1154,11 +1154,28 @@ CP_EndGame (int)
 }
 
 
-// End Game on the main menu: leave the menus when the game was really ended
+// End Game on the main menu: straight to the main menu (no high score entry, no title screens).
+// It asks only when the game was not saved just now.
+bool endToMenu = false;
+int32_t savedAt = -1;
+int savedMap = -1;
+
 static int CP_EndGameRow (int)
 {
-    if (CP_EndGame (0))
-        StartGame = 1;
+    const bool saved = savedAt >= 0 && savedMap == gamestate.mapon
+                       && gamestate.TimeCount >= savedAt && gamestate.TimeCount - savedAt <= 210;    // 3 seconds of play
+    if (!saved && !Confirm ("The game is not saved.\nEnd it anyway? (A or B)"))
+    {
+        DrawMainMenu ();
+        return 0;
+    }
+    pickquick = 0;
+    killerobj = NULL;
+    activeGameName[0] = 0;
+    MainItems.curpos = 0;
+    playstate = ex_abort;
+    endToMenu = true;
+    StartGame = 1;
     return 0;
 }
 

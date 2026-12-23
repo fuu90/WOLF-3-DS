@@ -1074,6 +1074,7 @@ void DrawBottomBar (void)
         SIGADD (gamestate.health); SIGADD (gamestate.ammo); SIGADD (gamestate.keys);
         SIGADD (gamestate.bestweapon); SIGADD (gamestate.weapon); SIGADD (gamestate.faceframe);
         SIGADD (TouchDimNow ()); SIGADD (bpp); SIGADD (viewsize); SIGADD (autoMapOn); SIGADD (mapZoom);
+        SIGADD (HudTint (0) * 3 + HudTint (1));
         for (int i = 0; i < 256; i += 3)            // the colours change in a flash / fade
             SIGADD (sp[i].r + sp[i].g * 3 + sp[i].b * 7);
         #undef SIGADD
@@ -1795,6 +1796,12 @@ startplayloop:
 
         if (startgame || loadedgame)
             goto restartgame;
+
+        if (endToMenu)              // End Game: nothing else to show
+        {
+            ClearMemory ();
+            return;
+        }
 
         switch (playstate)
         {

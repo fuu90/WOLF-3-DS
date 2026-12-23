@@ -287,6 +287,73 @@ void ControlMovement (objtype *ob)
 */
 
 
+// A light tint on the head (health, green) or the ammo number (bullets, blue), timed like the notification light:
+// one soft pulse for a pickup, three flashes at 100%.
+static unsigned tintStart[2] = { 0, 0 };
+static bool tintFull[2] = { false, false };
+
+static void TintBegin (int which, bool full)
+{
+    tintStart[which] = SDL_GetTicks () | 1;
+    tintFull[which] = full;
+}
+
+int HudTint (int which)                 // strength now: 0 none, 1 faint, 2 light
+{
+    if (!tintStart[which])
+        return 0;
+    const unsigned t = SDL_GetTicks () - tintStart[which];
+    if (t >= (tintFull[which] ? 2700u : 800u))
+        return 0;
+    if (tintFull[which])
+        return t % 1000 < 700 ? 2 : 0;
+    const float k = (1.0f - cosf (t * 6.2831853f / 800.0f)) / 2.0f;
+    return k > 0.7f ? 2 : k > 0.2f ? 1 : 0;
+}
+
+// tints a piece of the current picture; pixels of the background colour stay as they are
+static void TintRect (int x, int y, int w, int h, int which, byte bg)
+{
+    const int level = HudTint (which);
+    if (!level || !curSurface)
+        return;
+    static byte table[2][2][256];
+    static bool ready = false;
+    if (!ready)
+    {
+        ready = true;
+        static const int to[2][3] = { { 130, 255, 130 }, { 140, 200, 255 } };
+        for (int k = 0; k < 2; k++)
+            for (int l = 0; l < 2; l++)
+                for (int i = 0; i < 256; i++)
+                {
+                    const int mix = l ? 45 : 25;
+                    const int r = (gamepal[i].r * (100 - mix) + to[k][0] * mix) / 100;
+                    const int g = (gamepal[i].g * (100 - mix) + to[k][1] * mix) / 100;
+                    const int b = (gamepal[i].b * (100 - mix) + to[k][2] * mix) / 100;
+                    int best = i, bestDist = 1 << 30;
+                    for (int j = 0; j < 256; j++)
+                    {
+                        const int dr = gamepal[j].r - r, dg = gamepal[j].g - g, db = gamepal[j].b - b;
+                        const int d = dr * dr + dg * dg + db * db;
+                        if (d < bestDist) { bestDist = d; best = j; }
+                    }
+                    table[k][l][i] = (byte) best;
+                }
+    }
+    byte *p = (byte *) curSurface->pixels + y * curSurface->pitch + x;
+    for (int j = 0; j < h; j++, p += curSurface->pitch)
+        for (int i = 0; i < w; i++)
+            if (p[i] != bg)
+                p[i] = table[which][level - 1][p[i]];
+}
+
+// the colour of one pixel of the current picture
+static byte PixelAt (int x, int y)
+{
+    return ((const byte *) curSurface->pixels)[y * curSurface->pitch + x];
+}
+
 /*
 ==================
 =
@@ -304,6 +371,12 @@ void StatusDrawPic (unsigned x, unsigned y, unsigned picnum)
 void StatusDrawFace(unsigned picnum)
 {
     StatusDrawPic(17, 4, picnum);
+    if (HudTint (0))
+    {
+        const int x = ((screenWidth - scaleFactor * 320) / 16 + scaleFactor * 17) * 8;
+        const int y = screenHeight - scaleFactor * (STATUSLINES - 4);
+        TintRect (x, y, 24, 32, 0, PixelAt (x, y + 6));
+    }
 
 #ifdef _arch_dreamcast
     DC_StatusDrawLCD(picnum);
@@ -391,6 +464,8 @@ const byte *HudPicture (int *pitch, byte *faceBg, byte *numBg)
     LatchDrawPicScaledCoord (0, 0, face);
     LatchDrawPicScaledCoord (4, 0, ammo >= 10 ? N_0PIC + ammo / 10 : N_BLANKPIC);
     LatchDrawPicScaledCoord (5, 0, N_0PIC + ammo % 10);
+    TintRect (0, 0, 24, 32, 0, PixelAt (0, 6));
+    TintRect (32, 0, 16, 16, 1, PixelAt (32, 0));
     curSurface = oldSurf;
     curPitch = oldPitch;
 
@@ -492,6 +567,7 @@ void DrawHealth (void)
 //
 // Red notification light: flashes when the player is hit, stays red when he dies
 //
+void DrawAmmo (void);
 static bool ledReady = false, ledTried = false;
 static bool ledDead = false;
 
@@ -541,7 +617,6 @@ static void LedPlay (ledkind kind)
         ledTried = true;
         ledReady = R_SUCCEEDED (mcuHwcInit ());
     }
-    if (!ledReady) return;
     if (ledDead && kind != WLED_OFF) return;     // once dead the light stays red
 
     const bool full = kind == WLED_HEALTHFULL || kind == WLED_AMMOFULL
@@ -618,7 +693,12 @@ static void LedPlay (ledkind kind)
         default:
             break;
     }
-    MCUHWC_SetInfoLedPattern (&p);
+    if (ledReady)
+        MCUHWC_SetInfoLedPattern (&p);
+    if (kind == WLED_HEALTH || kind == WLED_HEALTHFULL)
+        TintBegin (0, full);
+    else if (kind == WLED_AMMO || kind == WLED_AMMOFULL)
+        TintBegin (1, full);
 
     // every one-shot animation is switched off by hand when its time is up (see LedTick)
     switch (kind)
@@ -638,6 +718,7 @@ void LedOff (void)
     secretActive = false;
     fullUntil = 0;
     fullWaiting = 0;
+    tintStart[0] = tintStart[1] = 0;
     LedPlay (WLED_OFF);
 }
 
@@ -650,6 +731,17 @@ void LedNewLevel (void)                 // a new life or level: a 100% animation
 
 void LedTick (void)                     // called every frame while playing
 {
+    static int shownTint[2] = { 0, 0 };     // the status bar is only drawn when something changes
+    if (HudTint (0) != shownTint[0])
+    {
+        shownTint[0] = HudTint (0);
+        DrawFace ();
+    }
+    if (HudTint (1) != shownTint[1])
+    {
+        shownTint[1] = HudTint (1);
+        DrawAmmo ();
+    }
     if (fullUntil && SDL_GetTicks () >= fullUntil)
     {
         fullUntil = 0;
@@ -712,11 +804,13 @@ void LedTreasure (void)                 // a treasure was picked up
 void LedHealth (bool full)
 {
     if (healthLed) LedPlay (full ? WLED_HEALTHFULL : WLED_HEALTH);
+    else TintBegin (0, full);       // light switched off: the tint still shows
 }
 
 void LedAmmo (bool full)
 {
     if (ammoLed) LedPlay (full ? WLED_AMMOFULL : WLED_AMMO);
+    else TintBegin (1, full);
 }
 
 void LedShoot (void)
@@ -958,6 +1052,12 @@ void DrawAmmo (void)
 {
     if(viewsize == 21 && ingame && !barRedirect) return;
     LatchNumber (27,16,2,gamestate.ammo);
+    if (HudTint (1))
+    {
+        const int x = ((screenWidth - scaleFactor * 320) / 16 + scaleFactor * 27) * 8;
+        const int y = screenHeight - scaleFactor * (STATUSLINES - 16);
+        TintRect (x, y, 16, 16, 1, PixelAt (x, y));
+    }
 }
 
 /*

@@ -502,6 +502,7 @@ void WriteConfig(void)
 void NewGame (int difficulty,int episode)
 {
     memset (&gamestate,0,sizeof(gamestate));
+    savedAt = -1;
     gamestate.difficulty = difficulty;
     gamestate.weapon = gamestate.bestweapon
             = gamestate.chosenweapon = wp_pistol;
@@ -551,6 +552,8 @@ extern statetype s_player;
 
 boolean SaveTheGame(FILE *file,int x,int y)
 {
+    savedAt = gamestate.TimeCount;
+    savedMap = gamestate.mapon;
 //    struct diskfree_t dfree;
 //    int32_t avail,size,checksum;
     int checksum;
@@ -846,6 +849,8 @@ boolean LoadTheGame(FILE *file,int x,int y)
         gamestate.ammo = 8;
     }
 
+    savedAt = gamestate.TimeCount;
+    savedMap = gamestate.mapon;
     return true;
 }
 
@@ -1785,7 +1790,7 @@ static void DemoLoop()
 
     while (1)
     {
-        while (!param_nowait)
+        while (!param_nowait && !endToMenu)
         {
 //
 // title page
@@ -1864,6 +1869,7 @@ static void DemoLoop()
         }
 
         VW_FadeOut ();
+        endToMenu = false;
 
 #ifdef DEBUGKEYS
         if (Keyboard[sc_Tab] && param_debugmode)
@@ -1879,7 +1885,7 @@ static void DemoLoop()
         {
             GyroGameStart ();
             GameLoop (); // true start game
-            if(!param_nowait)
+            if(!param_nowait && !endToMenu)
             {
                 VW_FadeOut();
                 StartCPMusic(INTROSONG);
