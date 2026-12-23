@@ -21,6 +21,7 @@ To update, choose **Check for Updates** in the main menu.
 - 🗺️ **Touch screen map:** full map, zoomed in, or off.
 - 🕵️ **Secret hints:** choose how much help you get.
 - 💡 **Notification LED:** flashes for hits, shots, secrets, health, ammo and treasure.
+- 🔫 **Touch weapon selection:** tap a weapon on the touch screen to switch to it.
 - 👆 **Touch menus**, and your own names for saves and high scores.
 
 ## 🕵️ Secret hints

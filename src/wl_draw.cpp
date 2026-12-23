@@ -1633,17 +1633,36 @@ static void StereoPresent (float s)
     const bool hasBorder = viewsize < 20 && viewwidth < W;       // bordered view: a frame around it
     const int statRows = H - statusY;
 
+    // The world is flat (the same in both eyes), and only the gun, the status bar, the frame and the pause picture
+    // have depth. So the left eye is built once, copied to the right eye, and only those parts are built again.
+
+    // where is the gun? (the two gun pictures differ everywhere else: one is filled with 0, the other with 1)
+    int gx0 = W, gx1 = 0, gy0 = H, gy1 = 0;
+    for (int y = vy0; y < vy1 && y < H; y++)
+    {
+        const u32 *ra = (const u32 *) (ga + y * gp), *rb = (const u32 *) (gb + y * gp);
+        for (int i = 0; i < W / 4; i++)
+            if ((ra[i] ^ rb[i]) != 0x01010101u)
+            {
+                if (i * 4 < gx0) gx0 = i * 4;
+                if (i * 4 + 4 > gx1) gx1 = i * 4 + 4;
+                if (y < gy0) gy0 = y;
+                gy1 = y + 1;
+            }
+    }
+
+    u8 *fbs[2] = { gfxGetFramebuffer (GFX_TOP, GFX_LEFT, NULL, NULL), gfxGetFramebuffer (GFX_TOP, GFX_RIGHT, NULL, NULL) };
+
     for (int eye = 0; eye < 2; eye++)
     {
-        u8 *fb = gfxGetFramebuffer (GFX_TOP, eye ? GFX_RIGHT : GFX_LEFT, NULL, NULL);
+        u8 *fb = fbs[eye];
         const int sign = eye ? -1 : 1;
 
-        // status bar: the parts first, then the dark blue bar on top of them (it is the nearest)
+        // status bar: the whole bar (blue and teal together) moves as one picture, one plane
         for (int ry = 0; ry < statRows && ry < 64; ry++)
         {
             const byte *srow = base + (statusY + ry) * bp;
             byte *row = stat + ry * W;
-            // the whole bar (blue and teal together) moves as one picture: one plane
             for (int x = 0; x < W; x++)
             {
                 int sx = x - sign * dteal;
@@ -1653,47 +1672,94 @@ static void StereoPresent (float s)
             }
         }
 
-        // 16 columns at a time: the pictures are stored row by row, so reading a row piece of 16
-        // pixels stays in the cache, instead of jumping a whole row for every single pixel
-        for (int xb = 0; xb < W; xb += 16)
+        // builds one rectangle of this eye. 16 columns at a time: the pictures are stored row by row, so reading
+        // a row piece of 16 pixels stays in the cache, instead of jumping a whole row for every single pixel
+        auto compose = [&] (int rx0, int rx1, int ry0, int ry1)
         {
-            const int xe = xb + 16 < W ? xb + 16 : W;
-            for (int y = 0; y < H; y++)
+            if (rx0 < 0) rx0 = 0;
+            if (rx1 > W) rx1 = W;
+            if (ry0 < 0) ry0 = 0;
+            if (ry1 > H) ry1 = H;
+            for (int xb = rx0; xb < rx1; xb += 16)
             {
-                const byte *brow = y >= statusY ? stat + (y - statusY) * W : base + y * bp;
-                const byte *garow = ga + y * gp, *gbrow = gb + y * gp;
-                u8 *prow = fb + (239 - y) * bpp;
-                for (int x = xb; x < xe; x++)
+                const int xe = xb + 16 < rx1 ? xb + 16 : rx1;
+                for (int y = ry0; y < ry1; y++)
                 {
-                    int idx = brow[x];
-                    if (hasBorder && y < statusY && !(x >= vx0 && x < vx1 && y >= vy0 && y < vy1))
+                    const byte *brow = y >= statusY ? stat + (y - statusY) * W : base + y * bp;
+                    const byte *garow = ga + y * gp, *gbrow = gb + y * gp;
+                    u8 *prow = fb + (239 - y) * bpp;
+                    const bool gunRow = y >= gy0 && y < gy1 && xe + dg > gx0 && xb - dg < gx1;
+                    const bool frameRow = hasBorder && y < statusY;
+                    const bool overRow = ovSurf && y >= ovY && y < ovY + ovSurf->h;
+                    if (!gunRow && !frameRow && !overRow)      // most of the picture: nothing to check per pixel
                     {
-                        // the teal frame around the view is in the same layer as the status bar: it moves the same way
-                        int sx = x - sign * dteal;
-                        if (sx < 0) sx = 0;
-                        if (sx >= W) sx = W - 1;
-                        idx = (sx >= vx0 && sx < vx1 && y >= vy0 && y < vy1) ? bordercol : brow[sx];
+                        u8 *p = prow + xb * 240 * bpp;
+                        if (bpp == 4)
+                            for (int x = xb; x < xe; x++, p += 240 * 4)
+                                *(u32 *) p = map[brow[x]];
+                        else if (bpp == 3)
+                            for (int x = xb; x < xe; x++, p += 240 * 3)
+                            {
+                                const u32 v = map[brow[x]];
+                                p[0] = v; p[1] = v >> 8; p[2] = v >> 16;
+                            }
+                        else
+                            for (int x = xb; x < xe; x++, p += 240 * 2)
+                                *(u16 *) p = (u16) map[brow[x]];
+                        continue;
                     }
-                    const int gx = x - sign * dg;
-                    if (gx >= 0 && gx < W)
+                    for (int x = xb; x < xe; x++)
                     {
-                        const byte a = garow[gx];
-                        if (a == gbrow[gx]) idx = a;
+                        int idx = brow[x];
+                        if (frameRow && !(x >= vx0 && x < vx1 && y >= vy0 && y < vy1))
+                        {
+                            // the teal frame around the view is in the same layer as the status bar: it moves the same way
+                            int sx = x - sign * dteal;
+                            if (sx < 0) sx = 0;
+                            if (sx >= W) sx = W - 1;
+                            idx = (sx >= vx0 && sx < vx1 && y >= vy0 && y < vy1) ? bordercol : brow[sx];
+                        }
+                        const int gx = x - sign * dg;
+                        if (gunRow && gx >= 0 && gx < W)
+                        {
+                            const byte a = garow[gx];
+                            if (a == gbrow[gx]) idx = a;
+                        }
+                        if (overRow)    // the pause picture floats above everything, even the gun
+                        {
+                            const int ox = x - sign * dov - ovX, oy = y - ovY;
+                            if (ox >= 0 && ox < ovSurf->w)
+                                idx = ((const byte *) ovSurf->pixels)[oy * ovSurf->pitch + ox];
+                        }
+                        u8 *p = prow + x * 240 * bpp;
+                        const u32 v = map[idx];
+                        if (bpp == 4)      *(u32 *) p = v;
+                        else if (bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
+                        else               *(u16 *) p = (u16) v;
                     }
-                    if (ovSurf)         // the pause picture floats above everything, even the gun
-                    {
-                        const int ox = x - sign * dov - ovX, oy = y - ovY;
-                        if (ox >= 0 && oy >= 0 && ox < ovSurf->w && oy < ovSurf->h)
-                            idx = ((const byte *) ovSurf->pixels)[oy * ovSurf->pitch + ox];
-                    }
-                    u8 *p = prow + x * 240 * bpp;
-                    const u32 v = map[idx];
-                    if (bpp == 4)      *(u32 *) p = v;
-                    else if (bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
-                    else               *(u16 *) p = (u16) v;
                 }
             }
+        };
+
+        if (!eye)
+        {
+            compose (0, W, 0, H);
+            memcpy (fbs[1], fbs[0], 240 * W * bpp);
+            continue;
         }
+        if (gy1 > gy0)
+            compose (gx0 - dg, gx1 + dg, gy0, gy1);                 // the gun
+        if (statusY < H)
+            compose (0, W, statusY, H);                             // the status bar
+        if (hasBorder)
+        {
+            compose (0, W, 0, vy0);                                 // the frame around a smaller view
+            compose (0, W, vy1, statusY);
+            compose (0, vx0 + dteal, vy0, vy1);
+            compose (vx1 - dteal, W, vy0, vy1);
+        }
+        if (ovSurf)
+            compose (ovX - dov, ovX + ovSurf->w + dov, ovY, ovY + ovSurf->h);   // the pause picture
     }
     gfxFlushBuffers ();
     gfxSwapBuffers ();
