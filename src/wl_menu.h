@@ -77,11 +77,17 @@ void DrawMenuPrompts (int wx, int wy, int ww, int wh);
 #define CTL_W   284
 #define CTL_H   60
 
-#define LSM_X   (CENTERX - 146)
+#define LSM_X   (CENTERX - 148)
 #define LSM_Y   lsmY
 extern int lsmY;            // top row of the Load/Save list (set when the screen is drawn)
-#define LSM_W   312
-#define LSM_H   10*13+10
+#define LSM_W   316
+#define LS_SLOTS 6                  // save slots on the screen at once
+#define LS_MAX   12                 // save slots in all (the list scrolls)
+#define LS_ARROWW 20                // room at the right of the list for the scroll arrows
+#define LS_PITCH 30                 // from one slot to the next
+#define LS_RECT  24                 // height of a slot's rectangle (the rest is the space between them)
+#define LS_TOP(w) (LSM_Y - 5 + (w) * LS_PITCH)      // top of slot w's rectangle
+#define LSM_H   ((LS_SLOTS - 1) * LS_PITCH + LS_RECT + 5)
 
 #define LP_PAD  8                       // extra space between the rows of the list screens (difficulty, hints, map)
 #define LP_PITCH (13 + LP_PAD)

@@ -231,10 +231,6 @@ CP_itemtype LSMenu[] = {
     {1, "", 0},
     {1, "", 0},
     {1, "", 0},
-    {1, "", 0},
-    {1, "", 0},
-    {1, "", 0},
-    {1, "", 0},
     {1, "", 0}
 };
 
@@ -354,13 +350,20 @@ int color_norml[] = {
 int EpisodeSelect[6] = { 1 };
 
 
-static int SaveGamesAvail[10];
+static int SaveGamesAvail[LS_MAX];
 static int StartGame;
 static int SoundStatus = 1;
 static int pickquick;
-static char SaveGameNames[10][32];
-static uint32_t SaveGameWhen[10];           // when it was saved (0 = not known: saved by an older version)
-static int SaveGameEp[10], SaveGameMap[10]; // episode and floor, -1 = not known
+static char SaveGameNames[LS_MAX][32];
+// the list shows the newest save first: lsOrder[position] is the slot (file) shown there; lsScroll is the top row
+static int lsOrder[LS_MAX], lsScroll = 0;
+static void LSSort (void);
+static void LSRedrawRows (int lit);
+static void DrawLSArrows (void);
+static char SlotChar (int slot) { return (char) (slot < 10 ? '0' + slot : 'A' + slot - 10); }  // SAVEGAM0 ... 9, A, B
+static void ClearLSEntry (int w);
+static uint32_t SaveGameWhen[LS_MAX];           // when it was saved (0 = not known: saved by an older version)
+static int SaveGameEp[LS_MAX], SaveGameMap[LS_MAX]; // episode and floor, -1 = not known
 static char activeGameName[32] = "";       // name of the save slot the running game came from / was saved to
 static char SaveName[13] = "savegam?.";
 
@@ -953,7 +956,7 @@ CP_CheckQuick (ScanCode scancode)
         // QUICKSAVE
         //
         case sc_F8:
-            if (SaveGamesAvail[LSItems.curpos] && pickquick)
+            if (SaveGamesAvail[lsOrder[lsScroll + LSItems.curpos]] && pickquick)
             {
                 CA_CacheGrChunk (STARTFONT + 1);
                 fontnumber = 1;
@@ -1017,7 +1020,7 @@ CP_CheckQuick (ScanCode scancode)
         // QUICKLOAD
         //
         case sc_F9:
-            if (SaveGamesAvail[LSItems.curpos] && pickquick)
+            if (SaveGamesAvail[lsOrder[lsScroll + LSItems.curpos]] && pickquick)
             {
                 char string[100] = STR_LGC;
 
@@ -1025,7 +1028,7 @@ CP_CheckQuick (ScanCode scancode)
                 CA_CacheGrChunk (STARTFONT + 1);
                 fontnumber = 1;
 
-                strcat (string, SaveGameNames[LSItems.curpos]);
+                strcat (string, SaveGameNames[lsOrder[lsScroll + LSItems.curpos]]);
                 strcat (string, "\"?");
 
                 if (Confirm (string))
@@ -2507,7 +2510,7 @@ static void RunCustomHints (void)
 #define SLOT_Y  (GBOX + 5)
 
 static CP_iteminfo GameItems = { GLX + 2, GBOX + 3, 2, 0, 24 };
-static CP_iteminfo SlotItems = { GRX + 4, SLOT_Y, 10, 0, 24 };
+static CP_iteminfo SlotItems = { GRX + 4, SLOT_Y, 6, 0, 24 };
 static CP_itemtype GameMenuRows[2] = {
     {1, "Load Game", 0},
     {1, "New Game", 0}
@@ -2570,7 +2573,7 @@ static void DrawGameMenu (int slotMode)
                 if (d < best) { best = d; mid = j; }
             }
         }
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < LS_SLOTS; i++)
             PrintSlot (i, slotMode ? TEXTCOLOR : (SaveGamesAvail[i] ? mid : DEACTIVE));
     }
 
@@ -2601,7 +2604,7 @@ static int RunLoadSlots (void)
         {
             ShootSnd ();
             strcpy (name, SaveName);
-            name[7] = which + '0';
+            name[7] = SlotChar (which);
             if (configdir[0])
                 snprintf (loadpath, sizeof (loadpath), "%s/%s", configdir, name);
             else
@@ -2814,11 +2817,11 @@ CP_LoadGame (int quick)
     //
     if (quick)
     {
-        which = LSItems.curpos;
+        which = lsOrder[lsScroll + LSItems.curpos];
 
         if (SaveGamesAvail[which])
         {
-            name[7] = which + '0';
+            name[7] = SlotChar (which);
 
 #ifdef _arch_dreamcast
             DC_LoadFromVMU(name);
@@ -2856,15 +2859,20 @@ CP_LoadGame (int quick)
     CacheLump (LOADSAVE_LUMP_START, LOADSAVE_LUMP_END);
 #endif
 
+    LSSort ();
+    lsScroll = 0;
+    LSItems.curpos = 0;
     DrawLoadSaveScreen (0);
 
     do
     {
         which = HandleMenu (&LSItems, &LSMenu[0], TrackWhichGame);
+        if (which >= 0)
+            which = lsOrder[lsScroll + which];      // screen row -> save slot
         if (which >= 0 && SaveGamesAvail[which])
         {
             ShootSnd ();
-            name[7] = which + '0';
+            name[7] = SlotChar (which);
 
 #ifdef _arch_dreamcast
             DC_LoadFromVMU(name);
@@ -3059,20 +3067,22 @@ DrawLoadSaveScreen (int loadsave)
 
 
     ClearMScreen ();
+    rowPadNow = LS_PITCH - 13;              // tall slots, set apart
+    rowFontNow = 0;
     fontnumber = 1;
-    lsmY = BoxTopUnder (C_LOADGAMEPIC) + 5;
+    lsmY = 54;
     LSItems.y = lsmY;
-    DrawMenuPrompts (LSM_X - 10, LSM_Y - 5, LSM_W, LSM_H);
-    DrawWindow (LSM_X - 10, LSM_Y - 5, LSM_W, LSM_H, BKGDCOLOR);
     DrawStripes (10);
-
     if (!loadsave)
         VWB_DrawPic (PicCenterX (C_LOADGAMEPIC), 0, C_LOADGAMEPIC);
     else
         VWB_DrawPic (PicCenterX (C_SAVEGAMEPIC), 0, C_SAVEGAMEPIC);
+    DrawMenuPrompts (LSM_X - 10, LSM_Y - 8, LSM_W, LSM_H);
+    DrawWindow (LSM_X - 10, LSM_Y - 8, LSM_W, LSM_H, BKGDCOLOR);      // (over the foot of the title picture)
 
-    for (i = 0; i < 10; i++)
+    for (i = 0; i < LS_SLOTS; i++)
         PrintLSEntry (i, TEXTCOLOR);
+    DrawLSArrows ();
 
     DrawMenu (&LSItems, &LSMenu[0]);
     VW_UpdateScreen ();
@@ -3088,45 +3098,126 @@ DrawLoadSaveScreen (int loadsave)
 void
 PrintLSEntry (int w, int color)
 {
+    const int left = LSM_X + LSItems.indent, wide = LSM_W - LSItems.indent - 12 - LS_ARROWW;
+    const int slot = lsOrder[lsScroll + w];             // w is the row on the screen
+    const int top = LS_TOP (w), line = top + (LS_RECT - 10) / 2;
     SETFONTCOLOR (color, BKGDCOLOR);
-    DrawOutline (LSM_X + LSItems.indent, LSM_Y + w * 13, LSM_W - LSItems.indent - 15, 11, color,
-                 color);
-    PrintX = LSM_X + LSItems.indent + 2;
-    PrintY = LSM_Y + w * 13 + 1;
+    DrawOutline (left, top, wide, LS_RECT, color, color);
     fontnumber = 0;
 
-    if (SaveGamesAvail[w])
+    if (!SaveGamesAvail[slot])
     {
-        const int right = LSM_X + LSM_W - 17;               // the time ends here
-        word tw, lw, th;
-        VW_MeasurePropString ("12.46PM 30 Sep 26", &tw, &th);
-        VW_MeasurePropString ("E6 - L10", &lw, &th);
-        const int levelX = right - tw - 8 - lw;
-        char text[32];
-
-        FitText (SaveGameNames[w], levelX - 6 - PrintX, text, sizeof (text));
-        US_Print (text);
-        if (SaveGameEp[w] >= 0)
-        {
-            snprintf (text, sizeof (text), "E%d - L%d", SaveGameEp[w] + 1, SaveGameMap[w] + 1);
-            PrintX = levelX;
-            PrintY = LSM_Y + w * 13 + 1;
-            US_Print (text);
-        }
-        MakeStamp (SaveGameWhen[w], text);
-        if (text[0])
-        {
-            word sw;
-            VW_MeasurePropString (text, &sw, &th);
-            PrintX = right - sw;
-            PrintY = LSM_Y + w * 13 + 1;
-            US_Print (text);
-        }
-    }
-    else
+        PrintX = left + 8;
+        PrintY = line;
         US_Print ("      - " STR_EMPTY " -");
+        fontnumber = 1;
+        return;
+    }
+
+    // name, episode picture, episode and floor, then the time over the date
+    word sw, lw, th;
+    VW_MeasurePropString ("30 Sep 26", &sw, &th);
+    VW_MeasurePropString ("E6 - L10", &lw, &th);
+    const int right = left + wide - 8;
+    const int levelX = right - sw - 10 - lw, picX = levelX - 6 - 40;
+    char text[32];
+
+    FitText (SaveGameNames[slot], picX - 8 - (left + 8), text, sizeof (text));
+    PrintX = left + 8;
+    PrintY = line;
+    US_Print (text);
+
+    if (SaveGameEp[slot] >= 0)
+    {
+        // the episode thumbnail, a little smaller (40 x 20) so it has room inside the slot
+        const int chunk = C_EPISODE1PIC + SaveGameEp[slot];
+        CA_CacheGrChunk (chunk);
+        const byte *src = grsegs[chunk];
+        const int pw = pictable[chunk - STARTPICS].width, ph = pictable[chunk - STARTPICS].height;
+        byte *buf = VL_LockSurface (curSurface);
+        if (buf && src)
+            for (int y = 0; y < 20; y++)
+                for (int x = 0; x < 40; x++)
+                {
+                    const int sx = x * pw / 40, sy = y * ph / 20;
+                    buf[(top + 2 + y) * curPitch + picX + x] =
+                        src[sy * (pw >> 2) + (sx >> 2) + (sx & 3) * (pw >> 2) * ph];
+                }
+        if (buf)
+            VL_UnlockSurface (curSurface);
+
+        snprintf (text, sizeof (text), "E%d - L%d", SaveGameEp[slot] + 1, SaveGameMap[slot] + 1);
+        PrintX = levelX;
+        PrintY = line;
+        US_Print (text);
+    }
+
+    MakeStamp (SaveGameWhen[slot], text);
+    char *date = strchr (text, ' ');
+    if (date)
+    {
+        *date++ = 0;
+        word dw;
+        VW_MeasurePropString (text, &dw, &th);
+        PrintX = right - dw;
+        PrintY = top + 2;
+        US_Print (text);
+        VW_MeasurePropString (date, &dw, &th);
+        PrintX = right - dw;
+        PrintY = top + LS_RECT - 11;
+        US_Print (date);
+    }
 
     fontnumber = 1;
+}
+
+// empty a slot's rectangle before its text changes
+static void ClearLSEntry (int w)
+{
+    VWB_Bar (LSM_X + LSItems.indent + 1, LS_TOP (w) + 1, LSM_W - LSItems.indent - 13 - LS_ARROWW, LS_RECT - 1, BKGDCOLOR);
+}
+
+// newest save first, then the older ones, then the empty slots
+static void LSSort (void)
+{
+    int n = 0;
+    for (int i = 0; i < LS_MAX; i++)
+        if (SaveGamesAvail[i])
+        {
+            int at = n++;
+            while (at > 0 && SaveGameWhen[lsOrder[at - 1]] < SaveGameWhen[i])
+            {
+                lsOrder[at] = lsOrder[at - 1];
+                at--;
+            }
+            lsOrder[at] = i;
+        }
+    for (int i = 0; i < LS_MAX; i++)
+        if (!SaveGamesAvail[i])
+            lsOrder[n++] = i;
+}
+
+// the up and down arrows beside the list (greyed when there is nothing more that way)
+static void DrawLSArrows (void)
+{
+    const int cx = LSM_X - 10 + LSM_W - 14;
+    const int upY = LS_TOP (0) + 6, downY = LS_TOP (LS_SLOTS - 1) + LS_RECT - 7;
+    for (int i = 0; i < 8; i++)
+    {
+        VWB_Hlin (cx - i, cx + i, upY + i, lsScroll > 0 ? HIGHLIGHT : DEACTIVE);
+        VWB_Hlin (cx - i, cx + i, downY - i, lsScroll < LS_MAX - LS_SLOTS ? HIGHLIGHT : DEACTIVE);
+    }
+}
+
+static void LSRedrawRows (int lit)
+{
+    for (int r = 0; r < LS_SLOTS; r++)
+    {
+        ClearLSEntry (r);
+        PrintLSEntry (r, r == lit ? HIGHLIGHT : TEXTCOLOR);
+    }
+    DrawLSArrows ();
+    VW_UpdateScreen ();
 }
 
 ////////////////////////////////////////////////////////////////////
@@ -3150,11 +3241,11 @@ CP_SaveGame (int quick)
     //
     if (quick)
     {
-        which = LSItems.curpos;
+        which = lsOrder[lsScroll + LSItems.curpos];
 
         if (SaveGamesAvail[which])
         {
-            name[7] = which + '0';
+            name[7] = SlotChar (which);
 
             if(configdir[0])
                 snprintf(savepath, sizeof(savepath), "%s/%s", configdir, name);
@@ -3188,6 +3279,9 @@ CP_SaveGame (int quick)
     CacheLump (LOADSAVE_LUMP_START, LOADSAVE_LUMP_END);
 #endif
 
+    LSSort ();
+    lsScroll = 0;
+    LSItems.curpos = 0;
     DrawLoadSaveScreen (1);
 
     do
@@ -3195,6 +3289,8 @@ CP_SaveGame (int quick)
         which = HandleMenu (&LSItems, &LSMenu[0], TrackWhichGame);
         if (which >= 0)
         {
+            const int row = which;                  // where it is on the screen
+            which = lsOrder[lsScroll + row];        // the save slot shown there
             //
             // OVERWRITE EXISTING SAVEGAME?
             //
@@ -3212,25 +3308,24 @@ CP_SaveGame (int quick)
                 else
                 {
                     DrawLoadSaveScreen (1);
-                    PrintLSEntry (which, HIGHLIGHT);
+                    PrintLSEntry (row, HIGHLIGHT);
                     VW_UpdateScreen ();
                 }
             }
 
             ShootSnd ();
 
-            name[7] = which + '0';
+            name[7] = SlotChar (which);
 
             // the automatic name ("<3DS owner name> <day> <month> <hh:mm>"), then the keyboard to change it
             MakeSaveName (input);
             const bool named = AskName (input, "Name this save");
             DrawLoadSaveScreen (1);
-            PrintLSEntry (which, HIGHLIGHT);
+            PrintLSEntry (row, HIGHLIGHT);
 
             fontnumber = 0;
             if (!SaveGamesAvail[which])
-                VWB_Bar (LSM_X + LSItems.indent + 1, LSM_Y + which * 13 + 1,
-                         LSM_W - LSItems.indent - 16, 10, BKGDCOLOR);
+                ClearLSEntry (row);
             VW_UpdateScreen ();
 
             if (named)
@@ -3265,9 +3360,8 @@ CP_SaveGame (int quick)
             }
             else
             {
-                VWB_Bar (LSM_X + LSItems.indent + 1, LSM_Y + which * 13 + 1,
-                         LSM_W - LSItems.indent - 16, 10, BKGDCOLOR);
-                PrintLSEntry (which, HIGHLIGHT);
+                ClearLSEntry (row);
+                PrintLSEntry (row, HIGHLIGHT);
                 VW_UpdateScreen ();
                 SD_PlaySound (ESCPRESSEDSND);
                 continue;
@@ -5233,9 +5327,10 @@ void SetupSaveGames()
     char savepath[300];
 
     strcpy(name, SaveName);
-    for(int i = 0; i < 10; i++)
+
+    for(int i = 0; i < LS_MAX; i++)
     {
-        name[7] = '0' + i;
+        name[7] = SlotChar (i);
 #ifdef _arch_dreamcast
         // Try to unpack file
         if(DC_LoadFromVMU(name))
@@ -5281,6 +5376,7 @@ void SetupSaveGames()
         }
 #endif
     }
+    LSSort ();
 }
 
 ////////////////////////////////////////////////////////////////////
@@ -5425,6 +5521,21 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
         // GET INPUT
         //
         ReadAnyControl (&ci);
+        if (item_i == &LSItems && (ci.dir == dir_North || ci.dir == dir_South))
+        {
+            // the save list: one long list of which six rows show
+            const int at = (lsScroll + which + (ci.dir == dir_South ? 1 : LS_MAX - 1)) % LS_MAX;
+            const int was = lsScroll;
+            if (at < lsScroll) lsScroll = at;
+            if (at > lsScroll + LS_SLOTS - 1) lsScroll = at - (LS_SLOTS - 1);
+            EraseGun (item_i, items, x, y, which);
+            which = at - lsScroll;
+            if (lsScroll != was)
+                LSRedrawRows (which);
+            DrawGun (item_i, items, x, &y, which, basey, routine);
+            TicDelay (20);
+            ci.dir = dir_None;
+        }
         switch (ci.dir)
         {
                 ////////////////////////////////////////////////
@@ -5512,8 +5623,21 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
                 int my = (int) tp.py - 14;                  // (the menu is drawn 14 pixels lower on the touch screen)
                 if (item_i == &EpItems)
                     my += 6;                                // a thumbnail starts a little above its row
+                if (item_i == &LSItems)
+                    my += 5;                                // so does a save slot's rectangle
                 int hit = -1;
-                for (i = 0; i < item_i->amount; i++)
+                const bool onArrows = item_i == &LSItems && (int) tp.px + 40 >= LSM_X - 10 + LSM_W - LS_ARROWW - 4;
+                if (onArrows && !tWas)                  // one row per tap on an arrow
+                {
+                    const int to = lsScroll + (my < LS_TOP (3) ? -1 : 1);
+                    if (to >= 0 && to <= LS_MAX - LS_SLOTS)
+                    {
+                        lsScroll = to;
+                        LSRedrawRows (which);
+                        SD_PlaySound (MOVEGUN2SND);
+                    }
+                }
+                for (i = 0; !onArrows && i < item_i->amount; i++)
                 {
                     const int ry = basey + i * 13 + RowGap (item_i, i);
                     if (my >= ry && my < ry + 13 + rowPadNow)
