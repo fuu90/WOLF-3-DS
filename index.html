@@ -41,6 +41,8 @@
   .qr { background: #fff; border: 6px ridge #c0c0c0; width: 270px; }
   hr { border: 0; height: 6px; background: repeating-linear-gradient(90deg, #ffe000 0 14px, #000 14px 28px); }
   small { color: #e8b0b0; }
+  .needed { display: block; margin: 10px 0 10px 36px; padding: 10px 16px; width: max-content; max-width: calc(100% - 36px); box-sizing: border-box;
+    background: #000; border: 3px inset #888; color: #0f0; font: bold 19px/1.6 "Courier New", monospace; }
   .github { display: block; margin: 0; padding: 16px; font-size: 24px; background: #ffe000; border-width: 6px; }
   .github:hover { background: #fff; }
   /* feature list: the menu gun points at the line under the mouse, the others fade */
@@ -126,8 +128,8 @@
     <table class="data" style="text-align:left">
       <tr><th>1</th><td>You need a 3DS with custom firmware and FBI.</td></tr>
       <tr><th>2</th><td>Install <b>Wolf3D.cia</b> with FBI.</td></tr>
-      <tr><th>3</th><td>Copy these <b>8 files</b> from your own copy of Wolfenstein 3D (the GOG or Steam version has them in its install folder):<br>
-          <code>AUDIOHED.WL6<br>AUDIOT.WL6<br>GAMEMAPS.WL6<br>MAPHEAD.WL6<br>VGADICT.WL6<br>VGAGRAPH.WL6<br>VGAHEAD.WL6<br>VSWAP.WL6</code><br>
+      <tr><th>3</th><td>Copy these <b>8 files</b> from your own copy of Wolfenstein 3D (the GOG or Steam version has them in its install folder):
+          <code class="needed">AUDIOHED.WL6<br>AUDIOT.WL6<br>GAMEMAPS.WL6<br>MAPHEAD.WL6<br>VGADICT.WL6<br>VGAGRAPH.WL6<br>VGAHEAD.WL6<br>VSWAP.WL6</code>
           Using the free shareware? Copy the same 8 names ending in <b>.WL1</b>. The game is <b>not</b> included.</td></tr>
       <tr><th>4</th><td>Put them on your SD card in <code>sdmc:/3ds/wolf4sdl/wolf3d/</code><br>
           (open the SD card, then the folders <b>3ds</b> &rarr; <b>wolf4sdl</b> &rarr; <b>wolf3d</b>; create any that are missing). No other files are needed.</td></tr>
