@@ -1253,6 +1253,17 @@ static const char *const presetDesc[8] = {
     "Your own mix.\nOnly for those who dare.",
     "Spot the slightly different\ntile. One late, faint ping\nin the area. Recommended."
 };
+// a row's value, ending just inside the right edge of its dark red box (edge = that box's right side)
+#define VAL_PAD 10
+static void PrintEnd (const char *txt, int edge, int y)
+{
+    word w = 0, h = 0;
+    VW_MeasurePropString (txt, &w, &h);
+    PrintX = edge - VAL_PAD - w;
+    PrintY = y;
+    US_Print (txt);
+}
+
 // the top screen of the new game screens: a face in the middle and its title below it (the menu itself is on the touch screen)
 SDL_Surface *topSurf = NULL;
 static SDL_Surface *faceTmp = NULL;
@@ -1461,9 +1472,7 @@ static void DrawHPScreen (void)
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     if (hpRows == 6)                        // the map switch
     {
-        PrintX = HPX + HPW - 50;
-        PrintY = HP_BY + 5 * LP_PITCH;
-        US_Print (autoMapOn ? (mapZoom ? "Zoomed" : "Full") : "Off");
+        PrintEnd (autoMapOn ? (mapZoom ? "Zoomed" : "Full") : "Off", HPX + HPW, HP_BY + 5 * LP_PITCH);
     }
 
     HPRoutine (HPItems.curpos);             // the face and the description for the row the cursor is on
@@ -2506,12 +2515,8 @@ static void DrawCust (void)
 
     static const char *const soundN[4] = { "Off", "Same Room", "Wide Radius", "Very Wide Radius" };
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-    PrintX = SM_X + 170;
-    PrintY = CustItems.y;
-    US_Print (cVisual ? "On" : "Off");
-    PrintX = SM_X + 170;
-    PrintY = CustItems.y + 13;
-    US_Print (soundN[CustSound ()]);
+    PrintEnd (cVisual ? "On" : "Off", SM_X - 8 + SM_W, CustItems.y);
+    PrintEnd (soundN[CustSound ()], SM_X - 8 + SM_W, CustItems.y + 13);
 
     DrawMenuGun (&CustItems);
     VW_UpdateScreen ();
@@ -3537,9 +3542,11 @@ CP_itemtype CtlMenu2[] = {
     {1, "Strafe", 0},
     {1, "Turn", 0},
     {1, "Gyro (Hold)", 0},
-    {1, "Gyro (On/Off)", 0}
+    {1, "Gyro (On/Off)", 0},
+    {1, "180 Turn (Tap x2)", 0},
+    {1, "180 Tap Speed", 0}
 };
-CP_iteminfo CtlItems2 = { CTL_X, CTL_Y, 7, 0, 24 };
+CP_iteminfo CtlItems2 = { CTL_X, CTL_Y, 9, 0, 24 };
 
 // top Controls list: Bindings sub menu, the sensitivities and speeds, and the two toggles
 CP_itemtype CtlMenuT[] = {
@@ -3547,20 +3554,20 @@ CP_itemtype CtlMenuT[] = {
     {1, "Gyro", 0},
     {1, "C-Stick Sensitivity", 0},
     {1, "Circle Pad", 0},
+    {1, "Circle Pad Run", 0},
     {1, "Strafe Speed", 0},
-    {1, "Turn Speed", 0},
-    {1, "L/R Double-tap 180", 0}
+    {1, "Turn Speed", 0}
 };
 CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 7, 0, 24 };
-static CP_itemtype CtlShown[7];             // the rows on screen (an Old 3DS without a Circle Pad Pro has no C-Stick row)
+static CP_itemtype CtlShown[8];             // the rows on screen (an Old 3DS without a Circle Pad Pro has no C-Stick row)
 static bool ctlStick = true;                // the list has its stick row (decided each time it is drawn)
 static int CtlReal (int row) { return (!ctlStick && row >= 2) ? row + 1 : row; }    // screen row -> row of CtlMenuT
 static int CtlRows (void) { return ctlStick ? 7 : 6; }
 #define CTL_PAD     4                       // extra space between the rows of the Controls list
 #define CTLT_H      (7 * (13 + CTL_PAD) + 10)
 
-#define CTL2_VALX   (CTL_X + 150)
-#define CTL2_H      (7 * 13 + 10)
+#define CTL_EDGE    (CTL_X - 8 + CTL_W)      // right side of the Controls boxes
+#define CTL2_H      (9 * 13 + 10)
 
 static const struct { unsigned int key; const char *name; } padKeys[] = {
     { KEY_A, "A" }, { KEY_B, "B" }, { KEY_X, "X" }, { KEY_Y, "Y" },
@@ -3606,8 +3613,8 @@ static void DrawCtl2 (void)
 {
     ClearMScreen ();
     int top = BoxTopUnder (C_CONTROLPIC);
-    if (top + CTL2_H + 36 > (int) screenHeight - 2)
-        top = (int) screenHeight - 2 - CTL2_H - 36;
+    if (top + CTL2_H + 36 > (int) screenHeight - 16)       // (the touch screen shows it 14 pixels lower)
+        top = (int) screenHeight - 16 - CTL2_H - 36;
     CtlItems2.x = CTL_X;
     CtlItems2.y = top + 5;
     DrawStripes (10);
@@ -3618,24 +3625,28 @@ static void DrawCtl2 (void)
     fontnumber = 0;
     DrawMenu (&CtlItems2, &CtlMenu2[0]);
 
-    static const char *const bd[7] = {
+    static const char *const bd[9] = {
         "Put every button back to its default.",
         "Opens doors and pushes walls.",
         "Fires your weapon.",
         "Slides you left and right.",
         "Turns you left and right.",
         "Gyro aiming works while this is held.",
-        "Press to switch gyro aiming on or off."
+        "Press to switch gyro aiming on or off.",
+        "Double-tap to turn around. A changes\nit. Down = D-Pad or Circle Pad.",
+        "Time allowed between the two taps.\nA changes it."
     };
-    SetDescs (bd, 7, CTL_X - 8, top + CTL2_H + 4, CTL_W);
+    SetDescs (bd, 9, CTL_X - 8, top + CTL2_H + 4, CTL_W);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     for (int act = 0; act < 6; act++)
     {
-        PrintX = CTL2_VALX;
-        PrintY = CtlItems2.y + (act + 1) * 13;
-        US_Print (BindingName (bindings[act][0], bindings[act][1]));
+        PrintEnd (BindingName (bindings[act][0], bindings[act][1]), CTL_EDGE, CtlItems2.y + (act + 1) * 13);
     }
+    static const char *const tn[4] = { "Down", "Open Button", "L / R", "ZL / ZR" };
+    PrintEnd (tn[turn180Choice], CTL_EDGE, CtlItems2.y + 7 * 13);
+    static const char *const sp[3] = { "Fast", "Normal", "Slow" };
+    PrintEnd (turn180 ? sp[turn180Speed] : "Off", CTL_EDGE, CtlItems2.y + 8 * 13);
     DrawMenuGun (&CtlItems2);
     VW_UpdateScreen ();
 }
@@ -3665,23 +3676,23 @@ static void DrawCtlTop (void)
         CtlShown[i] = CtlMenuT[CtlReal (i)];
     DrawMenu (&CtlItemsT, &CtlShown[0]);
 
-    const char *const td[8] = {
+    const char *const td[8] = {      // (one per row of CtlMenuT)
         "Choose the button for each action.",
         "Sensitivity, standing still only,\nand Calibrate.",
         isNew3DS ? "How fast the C-Stick turns you." : "How fast the Circle Pad Pro's\nstick turns you.",
         "Circle pad left / right turns you\nor slides you sideways.",
+        "Immediate: run sooner.\nEdge: run only when pushed far.",
         "How fast you slide sideways.",
-        "How fast you turn.",
-        "Double-tap L or R to turn around\ninstantly."
+        "How fast you turn."
     };
-    static const char *tdShown[7];
+    static const char *tdShown[8];
     for (int i = 0; i < CtlRows (); i++)
         tdShown[i] = td[CtlReal (i)];
     SetDescs (tdShown, CtlRows (), CTL_X - 8, top + CTLT_H + 4, CTL_W);
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
     char sp[16];
-    const char *vals[7];
+    const char *vals[8];
     snprintf (sp, sizeof (sp), "%d%%", gyroPct[gyroSensIdx]);
     char v1[16], v2[16], v4[16], v5[16];
     snprintf (v1, sizeof (v1), "%s", sp);
@@ -3693,22 +3704,13 @@ static void DrawCtlTop (void)
     (void) v1;
     vals[2] = v2;
     vals[3] = circleTurn ? "Move + Turn" : "Move + Strafe";
-    vals[4] = v4;
-    vals[5] = v5;
-    vals[6] = ">";
+    vals[4] = runEdge ? "Edge" : "Immediate";
+    vals[5] = v4;
+    vals[6] = v5;
     for (int r = 0; r < CtlRows (); r++)
     {
         const int i = CtlReal (r);
-        if (i == 6)                         // the switch: grey = Off, yellow = On
-        {
-            const int pic = turn180 ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
-            const int ph = pictable[pic - STARTPICS].height, pw = pictable[pic - STARTPICS].width;
-            VWB_DrawPic (CTL_X - 8 + CTL_W - pw - 16, CtlItemsT.y + r * (13 + CTL_PAD) + (13 - ph) / 2, pic);
-            continue;
-        }
-        PrintX = CTL2_VALX;
-        PrintY = CtlItemsT.y + r * (13 + CTL_PAD);
-        US_Print (vals[i]);
+        PrintEnd (vals[i], CTL_EDGE, CtlItemsT.y + r * (13 + CTL_PAD));
     }
     DrawMenuGun (&CtlItemsT);
     VW_UpdateScreen ();
@@ -3834,7 +3836,7 @@ static void RunGyroMenu (void)
 // wait for a button press while a "?" pulses; false = cancelled with START
 static bool CaptureBinding (int act, unsigned int *nA, unsigned int *nB)
 {
-    const int px = CTL2_VALX, py = CtlItems2.y + (act + 1) * 13;
+    const int px = CTL_EDGE - VAL_PAD - 90, py = CtlItems2.y + (act + 1) * 13;
     const unsigned int watch = KEY_A | KEY_B | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_ZL | KEY_ZR
                              | KEY_DLEFT | KEY_DRIGHT | KEY_START;
 
@@ -3886,9 +3888,7 @@ static bool CaptureBinding (int act, unsigned int *nA, unsigned int *nB)
             if (shown)
             {
                 SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
-                PrintX = px;
-                PrintY = py;
-                US_Print ("?");
+                PrintEnd ("?", CTL_EDGE, py);
             }
             VW_UpdateScreen ();
         }
@@ -3976,6 +3976,26 @@ CP_Bindings (int)
             Rebind (which - 1);
             DrawCtl2 ();
         }
+        else if (which == 7)            // Down -> Open Button -> L / R -> ZL / ZR (only where there are ZL and ZR)
+        {
+            CppPoll ();
+            turn180Choice = (turn180Choice + 1) % (isNew3DS || cppConnected ? 4 : 3);
+            ShootSnd ();
+            WaitPadRelease ();
+            DrawCtl2 ();
+        }
+        else if (which == 8)            // Fast -> Normal -> Slow -> Off
+        {
+            if (!turn180)
+                turn180 = true, turn180Speed = 0;       // (after Off comes Fast)
+            else if (turn180Speed < 2)
+                turn180Speed++;
+            else
+                turn180 = false;
+            ShootSnd ();
+            WaitPadRelease ();
+            DrawCtl2 ();
+        }
     }
     while (which >= 0);
 
@@ -4009,6 +4029,12 @@ CP_Control (int)
             WaitPadRelease ();
             DrawCtlTop ();
         }
+        else if (which == 4)
+        {
+            runEdge = !runEdge;
+            WaitPadRelease ();
+            DrawCtlTop ();
+        }
         else if (which == 1)
         {
             WaitPadRelease ();
@@ -4016,16 +4042,9 @@ CP_Control (int)
             WaitPadRelease ();
             DrawCtlTop ();
         }
-        else if (which == 6)
+        else if (which == 2 || which == 5 || which == 6)      // A steps through the speeds
         {
-            turn180 = !turn180;
-            ShootSnd ();
-            WaitPadRelease ();
-            DrawCtlTop ();
-        }
-        else if (which == 2 || which == 4 || which == 5)      // A steps through the speeds
-        {
-            int &idx = which == 2 ? cstickIdx : which == 4 ? strafeSpeedIdx : turnSpeedIdx;
+            int &idx = which == 2 ? cstickIdx : which == 5 ? strafeSpeedIdx : turnSpeedIdx;
             idx = (idx + 1) % NUMSPEEDS;
             WaitPadRelease ();
             DrawCtlTop ();

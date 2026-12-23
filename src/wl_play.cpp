@@ -399,7 +399,10 @@ const int speedPct[NUMSPEEDS] = { 50, 75, 100, 125, 150, 200 };    // Controls m
 int strafeSpeedIdx = 2;     // Controls menu: strafe speed (100%)
 int turnSpeedIdx = 2;       // Controls menu: turn speed (100%)
 bool turn180 = true;        // More Options: double tap L or R = instant 180 degree turn
+int turn180Choice = 2;      // Bindings: double tap to turn around: 0 down (pad or stick), 1 Open button, 2 L/R, 3 ZL/ZR
+int turn180Speed = 1;       // Bindings: time allowed between the taps: 0 fast, 1 normal, 2 slow
 bool circleTurn = false;   // Controls menu: circle pad moves + turns (true) or only moves (false)
+bool runEdge = false;      // Controls menu: run only when the circle pad is pushed far out
 // rows 4 and 5 are the gyro buttons: 4 = gyro while held, 5 = gyro on / off switch
 unsigned int bindings[6][2] = { { KEY_B, 0 }, { KEY_A, 0 }, { KEY_DLEFT, KEY_DRIGHT }, { KEY_L, KEY_R },
                                 { KEY_X, 0 }, { KEY_Y, 0 } };
@@ -502,6 +505,10 @@ bool GyroCalibrate (void)
 void ResetBindings (void)
 {
     circleTurn = false;
+    turn180 = true;
+    turn180Choice = 2;
+    turn180Speed = 1;
+    runEdge = false;
     strafeSpeedIdx = turnSpeedIdx = gyroSensIdx = cstickIdx = 2;
     gyroSwitched = false;
     bindings[4][0] = KEY_X;  bindings[4][1] = 0;
@@ -646,14 +653,31 @@ void PollControls (void)
     {
         static u32 prevHeld = 0;
         static unsigned lastTap[2] = { 0, 0 };
-        const u32 pressed = kDown & ~prevHeld;
-        prevHeld = kDown;
-        const u32 keys[2] = { KEY_L, KEY_R };
+        static bool stickDown = false;      // (pushed well down; let go only near the middle, so it cannot flutter)
+        circlePosition pad;
+        hidCircleRead (&pad);
+        if (pad.dy < -100)
+            stickDown = true;
+        else if (pad.dy > -40)
+            stickDown = false;
+        u32 held = 0;                       // bit 0 and bit 1: the two things that can be tapped twice
+        if (turn180Choice == 0)
+            held = (stickDown || (kDown & KEY_DDOWN)) ? 1 : 0;
+        else if (turn180Choice == 1)
+            held = (kDown & bindings[0][0]) ? 1 : 0;
+        else
+        {
+            if (kDown & (turn180Choice == 2 ? KEY_L : KEY_ZL)) held |= 1;
+            if (kDown & (turn180Choice == 2 ? KEY_R : KEY_ZR)) held |= 2;
+        }
+        const u32 pressed = held & ~prevHeld;
+        prevHeld = held;
+        static const unsigned gap[3] = { 180, 280, 400 };
         const unsigned now = SDL_GetTicks ();
         for (int k = 0; k < 2; k++)
-            if (pressed & keys[k])
+            if (pressed & (1u << k))
             {
-                if (turn180 && lastTap[k] && now - lastTap[k] < 180)
+                if (turn180 && lastTap[k] && now - lastTap[k] < gap[turn180Speed])
                 {
                     player->angle += ANGLES / 2;
                     if (player->angle >= ANGLES)
@@ -769,13 +793,22 @@ void PollControls (void)
     controlx += cx * 10/(13-mouseadjustment);
 
     // Circle Pad pushed all the way (in any direction): run, both forward / back and sideways
-    if (cpos.dx * cpos.dx + cpos.dy * cpos.dy > 135 * 135)
+    const int runAt = runEdge ? 115 : 135;    // "Edge": about three quarters of the way out
+    if (cpos.dx * cpos.dx + cpos.dy * cpos.dy > runAt * runAt)
     {
         buttonstate[bt_run] = true;
         if (cy)
         {
             const int push = (int) sqrtf ((float) (cpos.dx * cpos.dx + cpos.dy * cpos.dy));
             controly -= RUNMOVE * (int) tics * cpos.dy / push;
+        }
+    }
+    else if (runEdge)
+    {
+        if (cy)     // "Edge": before that point it is always the walking pace
+        {
+            const int push = (int) sqrtf ((float) (cpos.dx * cpos.dx + cpos.dy * cpos.dy));
+            controly -= BASEMOVE * (int) tics * cpos.dy / push;
         }
     }
     else

@@ -1091,6 +1091,9 @@ bool    StereoPausePresent (SDL_Surface *pic, int px, int py);
 extern  bool            barRedirect;        // true while the status bar is being drawn for the touch screen
 void    DrawBottomPrompts (SDL_Surface *ps);   // menu button prompts, drawn for the touch screen
 extern  bool            circleTurn;
+extern  int             turn180Choice;
+extern  int             turn180Speed;
+extern  bool            runEdge;            // Circle Pad Run: Edge
 extern  bool            bottomRed;
 extern  bool            showFps, dynRes;
 // More Options > Performance (experimental, all off by default)
