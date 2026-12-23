@@ -1032,6 +1032,9 @@ extern  unsigned int    bindings[6][2];     // button choices: 0 Open, 1 Fire, 2
 extern  int             gyroSensIdx, cstickIdx;
 extern  bool            isNew3DS;
 // face and ammo while the map is on the touch screen (fullscreen view)
+extern  bool    checkOnBoot;        // More Options: look for a new version when the app starts
+extern  volatile bool updateAvailable;
+void    UpdateBootCheck (void);
 extern  bool    faceOnTop;          // true: on the top screen, false: in the top corners of the map
 bool TouchShowsMap (void);
 const byte *HudPicture (int *pitch, byte *faceBg, byte *numBg);     // face at 0,0 (24x32), ammo at 32,0 (16x16)
@@ -1077,6 +1080,7 @@ void    AutoMapFrame (void);                // once per frame, after the 3D view
 void    AutoMapChecked (int x, int y);      // the player pressed "use" on this plain wall
 void    AutoMapSecretFound (int x, int y);  // a secret wall was pushed
 bool    AutoMapDraw (u8 *fb, int bpp, bool force);
+void    AutoMapInvalidate (void);   // something else drew on the touch screen
 int     SecretWallAt (int x, int y);        // 0 = not a secret wall (or hint off), else a number for this wall
 byte    HintPixel (byte col, int code, int tcol, int trow);
 const byte *AltWallPage (int page);   // hand made alt picture of a wall picture page (64x64, column by column), or NULL

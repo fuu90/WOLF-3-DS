@@ -242,6 +242,7 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1 && ct <= 1) cReach = ct;
                         if (read(file,&ct,1) == 1 && ct <= 4) hintDelay = ct;
                         if (read(file,&ct,1) == 1 && ct >= 2) faceOnTop = ct == 3;
+                        if (read(file,&ct,1) == 1) checkOnBoot = ct != 0;
                     }
                 }
                 else if (oldAudio >= 0)
@@ -465,6 +466,8 @@ void WriteConfig(void)
         ct = hintDelay;
         write(file,&ct,1);
         ct = faceOnTop ? 3 : 2;     // (3.0.1 wrote 0 / 1 here, when the top screen was the default)
+        write(file,&ct,1);
+        ct = checkOnBoot;
         write(file,&ct,1);
 
         close(file);
@@ -2167,6 +2170,7 @@ int main (int argc, char *argv[])
 #endif
     CheckForEpisodes();
     InitGame();
+    UpdateBootCheck();
     DemoLoop();
     Quit("Demo loop exited???");
     return 1;

@@ -338,6 +338,7 @@ static void MenuBottomScreen (SDL_Surface *src)
         return;
     }
     u8 *fb = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    AutoMapInvalidate ();
     if(!fb || !src->format->palette) return;
 
     const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat(GFX_BOTTOM);
@@ -393,6 +394,7 @@ void VL_PresentBuffer (SDL_Surface *src)
     {
         VL_BottomSingleBuffer();
         u8 *bfb = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+        AutoMapInvalidate ();
         if(bfb)
         {
             const GSPGPU_FramebufferFormat bf = gfxGetScreenFormat(GFX_BOTTOM);

@@ -324,10 +324,55 @@ static void ShowError (const char *first)
     ShowAndWait (msg);
 }
 
+// ---------------------------------------------------------------------------
+// the quiet check when the app starts (More Options). It runs beside the game, so starting is not slowed down,
+// and only notes that there is a newer version: the main menu then says so.
+// ---------------------------------------------------------------------------
+bool checkOnBoot = false;
+volatile bool updateAvailable = false;
+static Thread bootThread = NULL;
+
+static void BootCheck (void *)
+{
+    if (!NetUp ())
+        return;
+    u32 size = 0;
+    u8 *json = HttpGet (UPDATE_API_URL, &size, 1024 * 1024, 12);
+    if (json)
+    {
+        char tag[64];
+        if (JsonString ((char *) json, "tag_name", tag, sizeof (tag), NULL)
+            && VersionNumber (tag) > VersionNumber (APP_VERSION))
+            updateAvailable = true;
+        free (json);
+    }
+    NetDown ();
+}
+
+static void UpdateBootWait (void)       // before using the network again, and before the app closes
+{
+    if (!bootThread) return;
+    threadJoin (bootThread, U64_MAX);
+    threadFree (bootThread);
+    bootThread = NULL;
+}
+
+void UpdateBootCheck (void)
+{
+    if (!checkOnBoot || bootThread) return;
+    s32 prio = 0x30;
+    svcGetThreadPriority (&prio, CUR_THREAD_HANDLE);
+    bootThread = threadCreate (BootCheck, NULL, 128 * 1024, prio + 1, -2, false);
+    if (bootThread)
+        atexit (UpdateBootWait);
+}
+
 int
 CP_Update (int)
 {
     char msg[200];
+
+    UpdateBootWait ();
 
     // the menu has faded out when this item was chosen: bring the screen back so messages can be seen
     DrawMainMenu ();

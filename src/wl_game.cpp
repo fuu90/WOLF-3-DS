@@ -997,6 +997,7 @@ void DrawBottomBar (void)
             memset (fb, 0, 240 * 320 * bpp);
             gfxFlushBuffers ();
             bottomDirty = false;
+            AutoMapInvalidate ();
         }
         return;
     }
@@ -1019,6 +1020,7 @@ void DrawBottomBar (void)
     // the player died: the whole touch screen turns red (same red as the fade on the top screen)
     if (bottomRed)
     {
+        AutoMapInvalidate ();
         SDL_Color rc = screenBuffer->format->palette->colors[4];
         rc.r = rc.r * TouchDimNow () / 100;
         rc.g = rc.g * TouchDimNow () / 100;
@@ -1042,9 +1044,11 @@ void DrawBottomBar (void)
     if (mapView)
     {
         if (AutoMapDraw (fb, bpp, freshScreen))
-            gfxFlushBuffers ();
+            GSPGPU_FlushDataCache (fb, 240 * 320 * bpp);    // (only the touch screen: the top one is flushed already)
         return;
     }
+
+    AutoMapInvalidate ();           // the status bar is going on the touch screen
 
     // tapping a weapon in the right-hand column switches to it
     if (hidKeysHeld () & KEY_TOUCH)

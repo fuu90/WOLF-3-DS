@@ -11,6 +11,7 @@ void DrawBottomLogo (void)
 {
     VL_BottomSingleBuffer ();
     u8 *fb = gfxGetFramebuffer (GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    AutoMapInvalidate ();
     if (!fb) return;
 
     const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_BOTTOM);
@@ -87,6 +88,7 @@ void ClearBottomScreen (void)
     menuMapPreviewOn = false;
     VL_BottomSingleBuffer ();
     u8 *fb = gfxGetFramebuffer (GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    AutoMapInvalidate ();
     if (!fb) return;
     const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_BOTTOM);
     const int bpp = fmt == GSP_RGBA8_OES ? 4 : fmt == GSP_BGR8_OES ? 3 : 2;
@@ -252,6 +254,7 @@ void MenuSplitPresent (SDL_Surface *src)
     // ---- touch screen: the menu
     VL_BottomSingleBuffer ();
     u8 *fb = gfxGetFramebuffer (GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    AutoMapInvalidate ();
     if (fb && src->format->palette)
     {
         const GSPGPU_FramebufferFormat fmt = gfxGetScreenFormat (GFX_BOTTOM);

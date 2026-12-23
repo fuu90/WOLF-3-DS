@@ -11,7 +11,7 @@ Wolfenstein 3D on your 3DS, with a few extra comforts. Based on [Wolf4SDL-3DS by
 1. Install **`Wolf3D.cia`** from the [latest release](https://github.com/fuu90/wolf4sdl-3ds/releases/latest) with FBI.
 2. Copy your own game files (`.WL6` or shareware `.WL1`) to `sdmc:/3ds/wolf4sdl/wolf3d/`. The game is not included.
 
-To update, choose **Check for Updates** in the main menu.
+To update, choose **Check for Updates** in the main menu. In **More Options** you can also have it check each time the app starts.
 
 ## ✨ What's new in this edition
 

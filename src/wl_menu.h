@@ -77,10 +77,10 @@ void DrawMenuPrompts (int wx, int wy, int ww, int wh);
 #define CTL_W   284
 #define CTL_H   60
 
-#define LSM_X   (CENTERX - 77)
+#define LSM_X   (CENTERX - 146)
 #define LSM_Y   lsmY
 extern int lsmY;            // top row of the Load/Save list (set when the screen is drawn)
-#define LSM_W   175
+#define LSM_W   312
 #define LSM_H   10*13+10
 
 #define LP_PAD  8                       // extra space between the rows of the list screens (difficulty, hints, map)
@@ -200,6 +200,11 @@ int CP_GameMenu(int);
 int CP_Hints(int);
 int CP_MapMenu(int);
 void MakeSaveName(char *out);
+// the time of a save or high score, kept in the unused end of its name field
+void MakeStamp (uint32_t when, char *out);              // "9.46PM 12 Dec 26" ("" for 0)
+void SetScoreStamp (char *name);                        // name: a HighScore name, stamped with now
+uint32_t GetScoreStamp (const char *name);
+void FitText (const char *in, int maxW, char *out, int size);   // cut to fit a column (small font set)
 bool AskName(char *name, const char *title);   // on-screen keyboard; false = cancelled
 void DrawWallMenu(void);
 int  CP_LoadGame(int quick);

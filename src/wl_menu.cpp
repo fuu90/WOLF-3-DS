@@ -254,14 +254,17 @@ CP_itemtype CusMenu[] = {
 CP_itemtype WallMenu[] = {
     {1, "LED Options", 0},
     {1, "Touch Screen Dimming", 0},
-    {1, "Change View", 0}
+    {1, "Change View", 0},
+    {1, "Check Updates on Boot", 0}
 };
 
 int mainGapIdx = 999, mainGapPx = 0;       // main menu in a game: a gap between "this game" rows and the rest
 int rowPadNow = 0, rowFontNow = 0;          // list screens with big, padded rows: extra space per row, and the font
+#define SPLIT_GAP 22                        // the Map menu's Face switch sits in its own box under the three maps
+static CP_iteminfo *splitList = NULL;       // the list whose 4th row is set apart like that
 static int RowGap (CP_iteminfo *it, int i)
 {
-    return ((it == &MainItems && i >= mainGapIdx) ? mainGapPx : 0) + i * rowPadNow;
+    return (it == splitList && i >= 3 ? SPLIT_GAP : 0) + ((it == &MainItems && i >= mainGapIdx) ? mainGapPx : 0) + i * rowPadNow;
 }
 int MainMenuFirst = 3;     // first menu row shown: 0 = "Back to Game" is visible (game running), 3 = the three game rows are hidden
 static CP_itemtype MainShown[16];    // the rows that are shown right now (a copy of MainMenu without the hidden rows)
@@ -280,6 +283,26 @@ static void BuildMainList (void)
         n++;
     }
     MainItems.amount = n;
+}
+
+// the check at app start can finish while the main menu is already up: then change that row to "Update Available"
+static void MainUpdateRoutine (int w)
+{
+    if (!updateAvailable)
+        return;
+    for (int i = 0; i < MainItems.amount; i++)
+    {
+        if (MainShown[i].routine != CP_Update || !strcmp (MainShown[i].string, "Update Available"))
+            continue;
+        strcpy (MainShown[i].string, "Update Available");
+        strcpy (MainMenu[updatemenu].string, "Update Available");
+        PrintX = MainItems.x + MainItems.indent;
+        PrintY = MainItems.y + i * 13 + RowGap (&MainItems, i);
+        VWB_Bar (PrintX, PrintY, 150, 13, BKGDCOLOR);
+        SetTextColor (MainShown + i, i == w);
+        US_Print (MainShown[i].string);
+        VW_UpdateScreen ();
+    }
 }
 int lsmY = 55;              // top row of the Load/Save list
 static unsigned int menuEnterTime = 0;   // when the control panel was last opened
@@ -336,6 +359,8 @@ static int StartGame;
 static int SoundStatus = 1;
 static int pickquick;
 static char SaveGameNames[10][32];
+static uint32_t SaveGameWhen[10];           // when it was saved (0 = not known: saved by an older version)
+static int SaveGameEp[10], SaveGameMap[10]; // episode and floor, -1 = not known
 static char activeGameName[32] = "";       // name of the save slot the running game came from / was saved to
 static char SaveName[13] = "savegam?.";
 
@@ -540,7 +565,7 @@ US_ControlPanel (ScanCode scancode)
     do
     {
         fontnumber = 0;                     // the main list is always the small font
-        which = HandleMenu (&MainItems, MainShown, NULL);
+        which = HandleMenu (&MainItems, MainShown, MainUpdateRoutine);
         if (which >= 0)
             which = mainMap[which];         // back to the full-list numbering
 
@@ -673,6 +698,7 @@ DrawMainMenu (void)
     // in a game: the game's name (yellow), then a box with this game's rows (Back to Game, Hints, Map, Save Game, End Game), a gap, then the box with the rest
     const int NAMEH = 28, GAP = 10, GAMEROWS = 5;
     const int extra = ingame ? NAMEH : 0;
+    strcpy (MainMenu[updatemenu].string, updateAvailable ? "Update Available" : "Check for Updates");
     BuildMainList ();                                       // (also sets how many rows there are)
     int totalH = 13 * MainItems.amount + 6 + extra;
     if (ingame)
@@ -1492,7 +1518,7 @@ static int NearPal (int r, int g, int b)
     return best;
 }
 
-#define MC_H (LP_PITCH * MapChoiceItems.amount + 15)     // 3 rows for a new game, 4 with the Face switch in settings
+#define MC_H (LP_PITCH * 3 + 15)            // the three maps; the Face switch (settings only) has its own box
 static CP_iteminfo MapChoiceItems = { NM_X + 7, MC_BY, 3, 0, 30 };
 static CP_itemtype MapChoiceMenu[4] = {
     {1, "Full Map", 0},
@@ -1551,6 +1577,9 @@ static void DrawMapChoiceScreen (void)
     US_CPrint ("Map");
 
     DrawWindow ((NM_X) - 5, MC_BY - 10, NM_W, MC_H, BKGDCOLOR);
+    splitList = &MapChoiceItems;
+    if (MapChoiceItems.amount > 3)          // not one of the maps: a separate box for it
+        DrawWindow ((NM_X) - 5, MC_BY + 3 * LP_PITCH + SPLIT_GAP - 10, NM_W, LP_PITCH + 15, BKGDCOLOR);
     MapChoiceItems.x = NM_X + 7;
     MapChoiceItems.y = MC_BY;
     strcpy (MapChoiceMenu[3].string, faceOnTop ? "Face: Top Screen" : "Face: On Map");
@@ -1616,7 +1645,8 @@ CP_Hints (int)
 }
 
 // The episode list: same look as the other new game screens (thumbnail and name on the top screen)
-static CP_iteminfo EpItems = { NM_X + 7, NM_Y, 6, 0, 30 };
+#define EP_PITCH 26                 // two-line high rows: room for the thumbnails
+static CP_iteminfo EpItems = { NM_X + 7, NM_Y, 6, 0, 80 };     // (the indent leaves room for a thumbnail)
 static CP_itemtype EpMenu[6] = {
     {1, "Escape from Wolfenstein", 0},
     {1, "Operation: Eisenfaust", 0},
@@ -1626,11 +1656,50 @@ static CP_itemtype EpMenu[6] = {
     {1, "Confrontation", 0}
 };
 static int epLast = -1;
+// the thumbnails in front of the names: the chosen one is lit, the others are darkened
+static void DrawEpisodeThumbs (int lit)
+{
+    static byte dark[256];
+    static bool darkReady = false;
+    if (!darkReady)
+    {
+        darkReady = true;
+        for (int c = 0; c < 256; c++)
+        {
+            int best = 1 << 30;
+            for (int j = 0; j < 256; j++)
+            {
+                const int dr = gamepal[c].r * 45 / 100 - gamepal[j].r;
+                const int dg = gamepal[c].g * 45 / 100 - gamepal[j].g;
+                const int db = gamepal[c].b * 45 / 100 - gamepal[j].b;
+                const int d = dr * dr + dg * dg + db * db;
+                if (d < best) { best = d; dark[c] = (byte) j; }
+            }
+        }
+    }
+
+    const int x = NM_X + 33;
+    for (int i = 0; i < 6; i++)
+    {
+        const int y = EpItems.y + i * EP_PITCH - 6;     // centred on the name
+        VWB_DrawPic (x, y, C_EPISODE1PIC + i);
+        if (i == lit) continue;
+        const int pw = pictable[C_EPISODE1PIC + i - STARTPICS].width;
+        const int ph = pictable[C_EPISODE1PIC + i - STARTPICS].height;
+        byte *buf = VL_LockSurface (curSurface);
+        if (!buf) continue;
+        for (int py = y; py < y + ph; py++)
+            for (int px = x; px < x + pw; px++)
+                buf[py * curPitch + px] = dark[buf[py * curPitch + px]];
+        VL_UnlockSurface (curSurface);
+    }
+}
 static void DrawEpisodeTop (int w)
 {
     if (w < 0 || w > 5 || w == epLast)
         return;                             // (the menu calls this on every blink: draw only when the row changes)
     epLast = w;
+    DrawEpisodeThumbs (w);
     TopFace (C_EPISODE1PIC + w, EpMenu[w].string, true);
 }
 
@@ -1781,18 +1850,17 @@ void
 DrawNewEpisode (void)
 {
     ClearMScreen ();
-    rowPadNow = LP_PAD;
-    rowFontNow = 1;
+    rowPadNow = EP_PITCH - 13;
+    rowFontNow = 0;
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
     WindowX = 0;
     WindowW = screenWidth;
     PrintY = NM_Y - 23;
     US_CPrint ("Episode");
-    fontnumber = 1;
     epLast = -1;
-    DrawMenuPrompts (NM_X - 5, NM_Y - 10, NM_W, LP_PITCH * 6 + 15);
-    DrawWindow (NM_X - 5, NM_Y - 10, NM_W, LP_PITCH * 6 + 15, BKGDCOLOR);
+    DrawMenuPrompts (NM_X - 5, NM_Y - 10, NM_W, EP_PITCH * 6 + 10);
+    DrawWindow (NM_X - 5, NM_Y - 10, NM_W, EP_PITCH * 6 + 10, BKGDCOLOR);
 
     DrawMenu (&EpItems, &EpMenu[0]);
     DrawEpisodeTop (EpItems.curpos);
@@ -2632,6 +2700,13 @@ CP_WallPress (int)
             MenuFadeIn ();
             WaitPadRelease ();
         }
+        else if (which == 3)            // the switch
+        {
+            checkOnBoot = !checkOnBoot;
+            ShootSnd ();
+            WaitPadRelease ();
+            DrawWallMenu ();
+        }
     }
     while (which >= 0);
 
@@ -2651,7 +2726,7 @@ DrawWallMenu (void)
     WallItems.indent = 28;
     WallItems.y = box1 + 3;
 
-    DrawWindow (SM_X - 8, box1, SM_W, 3 * LP_PITCH + 6, BKGDCOLOR);
+    DrawWindow (SM_X - 8, box1, SM_W, 4 * LP_PITCH + 6, BKGDCOLOR);
 
     fontnumber = 0;
     SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
@@ -2663,12 +2738,13 @@ DrawWallMenu (void)
     DrawMenu (&WallItems, &WallMenu[0]);
 
     {
-        const char *wd[3] = {
+        const char *wd[4] = {
             "Choose which events light the\nnotification LED.",
             "Dim the touch screen, and choose\nwhen the dimming starts.",
-            "Make the game screen bigger\nor smaller."
+            "Make the game screen bigger\nor smaller.",
+            "Look for a new version each time\nthe app starts (needs Wi-Fi)."
         };
-        SetDescs (wd, 3, SM_X - 8, box1 + 3 * LP_PITCH + 10, SM_W);
+        SetDescs (wd, 4, SM_X - 8, box1 + 4 * LP_PITCH + 10, SM_W);
     }
 
     SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
@@ -2678,6 +2754,11 @@ DrawWallMenu (void)
     for (int i = 0; i < 3; i++)
     {
         PrintRight (vals[i], WallItems.y + i * LP_PITCH);
+    }
+    {                                       // the switch: grey = Off, yellow = On
+        const int pic = checkOnBoot ? C_SELECTEDPIC : C_NOTSELECTEDPIC;
+        const int ph = pictable[pic - STARTPICS].height, pw = pictable[pic - STARTPICS].width;
+        VWB_DrawPic (SM_X - 8 + SM_W - pw - 10, WallItems.y + 3 * LP_PITCH + (13 - ph) / 2, pic);
     }
 
     DrawMenuGun (&WallItems);
@@ -2850,7 +2931,63 @@ TrackWhichGame (int w)
 }
 
 
-// Name for a new save slot: the 3DS owner's name, then the date and time
+// A save's 32 byte name field: the name (at most 22 letters), then A5 5A, the time, episode and floor.
+// A high score's name field has A5 5A and the time in its last 6 bytes. The files stay the same size.
+static void PutStamp (char *at, uint32_t when)
+{
+    at[0] = (char) 0xA5;
+    at[1] = 0x5A;
+    memcpy (at + 2, &when, 4);
+}
+static uint32_t TakeStamp (const char *at)
+{
+    uint32_t when = 0;
+    if ((byte) at[0] == 0xA5 && at[1] == 0x5A)
+        memcpy (&when, at + 2, 4);
+    return when;
+}
+void SetScoreStamp (char *name) { PutStamp (name + MaxHighName + 1 - 6, (uint32_t) time (NULL)); }
+uint32_t GetScoreStamp (const char *name) { return TakeStamp (name + MaxHighName + 1 - 6); }
+
+static const char *const stampMonths[12] = { "Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec" };
+
+void MakeStamp (uint32_t when, char *out)       // out: 24 bytes
+{
+    out[0] = 0;
+    if (!when) return;
+    const time_t t = (time_t) when;
+    const struct tm *tm = localtime (&t);
+    const int hour = tm->tm_hour % 12 ? tm->tm_hour % 12 : 12;
+    snprintf (out, 24, "%d.%02d%s %d %s %02d", hour, tm->tm_min, tm->tm_hour < 12 ? "AM" : "PM",
+              tm->tm_mday, stampMonths[tm->tm_mon % 12], tm->tm_year % 100);
+}
+
+void FitText (const char *in, int maxW, char *out, int size)
+{
+    snprintf (out, size, "%s", in);
+    word w, h;
+    for (int n = (int) strlen (out); n > 0; n--)
+    {
+        VW_MeasurePropString (out, &w, &h);
+        if ((int) w <= maxW) break;
+        out[n - 1] = 0;
+    }
+}
+
+// the 32 byte name field written at the start of a save, and the same details remembered for the list
+static void StampSave (int which, const char *name, char field[32])
+{
+    memset (field, 0, 32);
+    strncpy (field, name, 22);
+    SaveGameWhen[which] = (uint32_t) time (NULL);
+    SaveGameEp[which] = gamestate.episode;
+    SaveGameMap[which] = gamestate.mapon;
+    PutStamp (field + 23, SaveGameWhen[which]);
+    field[29] = (char) gamestate.episode;
+    field[30] = (char) gamestate.mapon;
+}
+
+// Name for a new save slot or high score: the 3DS owner's name (the time is kept separately)
 void MakeSaveName (char *out)
 {
     static char owner[16] = "";
@@ -2864,7 +3001,7 @@ void MakeSaveName (char *out)
             if (R_SUCCEEDED (CFGU_GetConfigInfoBlk2 (0x1C, 0xA0000, raw)))
             {
                 int n = 0;
-                for (int i = 0; i < 10 && raw[i] && n < 7; i++)
+                for (int i = 0; i < 10 && raw[i]; i++)
                     owner[n++] = raw[i] < 128 ? (char) raw[i] : '?';
                 owner[n] = 0;
             }
@@ -2872,13 +3009,7 @@ void MakeSaveName (char *out)
         }
     }
 
-    static const char *months[12] = { "Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec" };
-    time_t t = time (NULL);
-    struct tm *tm = localtime (&t);
-    if (owner[0])
-        snprintf (out, 32, "%s %d %s %02d:%02d", owner, tm->tm_mday, months[tm->tm_mon % 12], tm->tm_hour, tm->tm_min);
-    else
-        snprintf (out, 32, "%d %s %02d:%02d", tm->tm_mday, months[tm->tm_mon % 12], tm->tm_hour, tm->tm_min);
+    snprintf (out, 32, "%s", owner[0] ? owner : "Player");
 }
 
 // The 3DS keyboard, with the automatic name already typed in (it can be deleted and replaced).
@@ -2965,13 +3096,38 @@ PrintLSEntry (int w, int color)
     fontnumber = 0;
 
     if (SaveGamesAvail[w])
-        US_Print (SaveGameNames[w]);
+    {
+        const int right = LSM_X + LSM_W - 17;               // the time ends here
+        word tw, lw, th;
+        VW_MeasurePropString ("12.46PM 30 Sep 26", &tw, &th);
+        VW_MeasurePropString ("E6 - L10", &lw, &th);
+        const int levelX = right - tw - 8 - lw;
+        char text[32];
+
+        FitText (SaveGameNames[w], levelX - 6 - PrintX, text, sizeof (text));
+        US_Print (text);
+        if (SaveGameEp[w] >= 0)
+        {
+            snprintf (text, sizeof (text), "E%d - L%d", SaveGameEp[w] + 1, SaveGameMap[w] + 1);
+            PrintX = levelX;
+            PrintY = LSM_Y + w * 13 + 1;
+            US_Print (text);
+        }
+        MakeStamp (SaveGameWhen[w], text);
+        if (text[0])
+        {
+            word sw;
+            VW_MeasurePropString (text, &sw, &th);
+            PrintX = right - sw;
+            PrintY = LSM_Y + w * 13 + 1;
+            US_Print (text);
+        }
+    }
     else
         US_Print ("      - " STR_EMPTY " -");
 
     fontnumber = 1;
 }
-
 
 ////////////////////////////////////////////////////////////////////
 //
@@ -3011,7 +3167,9 @@ CP_SaveGame (int quick)
             strcpy (input, &SaveGameNames[which][0]);
             strcpy (activeGameName, input);
 
-            fwrite (input, 1, 32, file);
+            char field[32];
+            StampSave (which, input, field);
+            fwrite (field, 1, 32, file);
             fseek (file, 32, SEEK_SET);
             SaveTheGame (file, 0, 0);
             fclose (file);
@@ -3088,7 +3246,9 @@ CP_SaveGame (int quick)
 
                 unlink (savepath);
                 file = fopen (savepath, "wb");
-                fwrite (input, 32, 1, file);
+                char field[32];
+                StampSave (which, input, field);
+                fwrite (field, 32, 1, file);
                 fseek (file, 32, SEEK_SET);
 
                 DrawLSAction (1);
@@ -5092,9 +5252,28 @@ void SetupSaveGames()
                 char temp[32];
 
                 SaveGamesAvail[i] = 1;
+                memset(temp, 0, sizeof(temp));
                 read(handle, temp, 32);
+                snprintf(SaveGameNames[i], sizeof(SaveGameNames[i]), "%.31s", temp);
+                SaveGameWhen[i] = TakeStamp(temp + 23);
+                SaveGameEp[i] = SaveGameMap[i] = -1;
+                if (SaveGameWhen[i])
+                {
+                    SaveGameEp[i] = temp[29];
+                    SaveGameMap[i] = temp[30];
+                }
+                else
+                {
+                    // an older save: the episode and floor are in the game state that follows the name
+                    gametype gs;
+                    if (read(handle, &gs, sizeof(gs)) == (int) sizeof(gs)
+                        && gs.episode >= 0 && gs.episode < 6 && gs.mapon >= 0 && gs.mapon < 10)
+                    {
+                        SaveGameEp[i] = gs.episode;
+                        SaveGameMap[i] = gs.mapon;
+                    }
+                }
                 close(handle);
-                strcpy(&SaveGameNames[i][0], temp);
             }
 #ifdef _arch_dreamcast
             // Remove unpacked version of file
@@ -5330,7 +5509,9 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
             {
                 touchPosition tp;
                 hidTouchRead (&tp);
-                const int my = (int) tp.py - 14;            // (the menu is drawn 14 pixels lower on the touch screen)
+                int my = (int) tp.py - 14;                  // (the menu is drawn 14 pixels lower on the touch screen)
+                if (item_i == &EpItems)
+                    my += 6;                                // a thumbnail starts a little above its row
                 int hit = -1;
                 for (i = 0; i < item_i->amount; i++)
                 {
@@ -5538,7 +5719,8 @@ void
 SetTextColor (CP_itemtype * items, int hlight)
 {
     // in a game the top rows of the main menu (Back to Game, Hints, Map, Save Game, End Game) are tinted yellow, full yellow when highlighted
-    if (ingame && items >= MainShown && items < MainShown + 5 && items->active)
+    const bool newVersion = items->routine == CP_Update && updateAvailable;    // "Update Available" is yellow too
+    if (newVersion || (ingame && items >= MainShown && items < MainShown + 5 && items->active))
     {
         static int tint = -1;
         if (tint < 0)

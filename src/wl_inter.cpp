@@ -1027,157 +1027,70 @@ PreloadGraphics (void)
 void
 DrawHighScores (void)
 {
-    char buffer[16];
-#ifndef SPEAR
-    char *str;
-#ifndef UPLOAD
-    char buffer1[5];
-#endif
-#endif
     word i, w, h;
     HighScore *s;
 
-#ifndef SPEAR
     CA_CacheGrChunk (HIGHSCORESPIC);
     CA_CacheGrChunk (STARTFONT);
-#ifndef APOGEE_1_0
-    CA_CacheGrChunk (C_LEVELPIC);
-    CA_CacheGrChunk (C_SCOREPIC);
-    CA_CacheGrChunk (C_NAMEPIC);
-#else
-    CA_CacheGrChunk (C_CODEPIC);
-#endif
-
     ClearMScreen ();
     DrawStripes (10);
 
-    const int hx = ((int) screenWidth - 320) / 2;      // centre the 320 wide table on the screen
+    const int hx = ((int) screenWidth - 320) / 2;      // centre the table on the screen
     VWB_DrawPic (48 + hx, 0, HIGHSCORESPIC);
     UNCACHEGRCHUNK (HIGHSCORESPIC);
-
-#ifndef APOGEE_1_0
-    VWB_DrawPic (4 * 8 + hx, 68, C_NAMEPIC);
-    VWB_DrawPic (20 * 8 + hx, 68, C_LEVELPIC);
-    VWB_DrawPic (28 * 8 + hx, 68, C_SCOREPIC);
-#else
-    VWB_DrawPic(35*8,68,C_CODEPIC);
-#endif
     fontnumber = 0;
 
-#else
-    CacheLump (BACKDROP_LUMP_START, BACKDROP_LUMP_END);
-    ClearMScreen ();
-    DrawStripes (10);
-    UnCacheLump (BACKDROP_LUMP_START, BACKDROP_LUMP_END);
-
-    CacheLump (HIGHSCORES_LUMP_START, HIGHSCORES_LUMP_END);
-    CA_CacheGrChunk (STARTFONT + 1);
-    VWB_DrawPic (0, 0, HIGHSCORESPIC);
-
-    fontnumber = 1;
-#endif
-
-
-#ifndef SPEAR
-    SETFONTCOLOR (15, 0x29);
-#else
+    // columns: name, episode and floor, score, time
+    const int nameX = hx + 6, levelX = hx + 116, scoreR = hx + 210, timeR = hx + 314;
     SETFONTCOLOR (HIGHLIGHT, 0x29);
-#endif
+    PrintY = 66;
+    PrintX = nameX;
+    US_Print ("Name");
+    PrintY = 66;
+    PrintX = levelX;
+    US_Print ("Level");
+    VW_MeasurePropString ("Score", &w, &h);
+    PrintY = 66;
+    PrintX = scoreR - w;
+    US_Print ("Score");
+    VW_MeasurePropString ("Time", &w, &h);
+    PrintY = 66;
+    PrintX = timeR - w;
+    US_Print ("Time");
 
+    SETFONTCOLOR (15, 0x29);
     for (i = 0, s = Scores; i < MaxScores; i++, s++)
     {
-        PrintY = 76 + (16 * i);
+        const int y = 80 + 16 * i;
+        char text[MaxHighName + 1];
 
-        //
-        // name
-        //
-#ifndef SPEAR
-        PrintX = 4 * 8 + hx;
-#else
-        PrintX = 16;
-#endif
-        US_Print (s->name);
+        FitText (s->name, levelX - 6 - nameX, text, sizeof (text));
+        PrintY = y;
+        PrintX = nameX;
+        US_Print (text);
 
-        //
-        // level
-        //
-        itoa (s->completed, buffer, 10);
-#ifndef SPEAR
-        for (str = buffer; *str; str++)
-            *str = *str + (129 - '0');  // Used fixed-width numbers (129...)
-        USL_MeasureString (buffer, &w, &h);
-        PrintX = (22 * 8) - w + hx;
-#else
-        USL_MeasureString (buffer, &w, &h);
-        PrintX = 194 - w;
-#endif
+        snprintf (text, sizeof (text), "E%d - L%d", s->episode + 1, s->completed);
+        PrintY = y;
+        PrintX = levelX;
+        US_Print (text);
 
-#ifndef UPLOAD
-#ifndef SPEAR
-        PrintX -= 6;
-        itoa (s->episode + 1, buffer1, 10);
-        US_Print ("E");
-        US_Print (buffer1);
-        US_Print ("/L");
-#endif
-#endif
+        snprintf (text, sizeof (text), "%ld", (long) s->score);
+        VW_MeasurePropString (text, &w, &h);
+        PrintY = y;
+        PrintX = scoreR - w;
+        US_Print (text);
 
-#ifdef SPEAR
-        if (s->completed == 21)
-            VWB_DrawPic (PrintX + 8, PrintY - 1, C_WONSPEARPIC);
-        else
-#endif
-            US_Print (buffer);
-
-        //
-        // score
-        //
-        itoa (s->score, buffer, 10);
-#ifndef SPEAR
-        for (str = buffer; *str; str++)
-            *str = *str + (129 - '0');  // Used fixed-width numbers (129...)
-        USL_MeasureString (buffer, &w, &h);
-        PrintX = (34 * 8) - 8 - w + hx;
-#else
-        USL_MeasureString (buffer, &w, &h);
-        PrintX = 292 - w;
-#endif
-        US_Print (buffer);
-
-#ifdef APOGEE_1_0
-//#ifndef UPLOAD
-#ifndef SPEAR
-        //
-        // verification #
-        //
-        if (!i)
+        MakeStamp (GetScoreStamp (s->name), text);     // (blank for the scores that came with the game)
+        if (text[0])
         {
-            char temp = (((s->score >> 28) & 0xf) ^ ((s->score >> 24) & 0xf)) + 'A';
-            char temp1 = (((s->score >> 20) & 0xf) ^ ((s->score >> 16) & 0xf)) + 'A';
-            char temp2 = (((s->score >> 12) & 0xf) ^ ((s->score >> 8) & 0xf)) + 'A';
-            char temp3 = (((s->score >> 4) & 0xf) ^ ((s->score >> 0) & 0xf)) + 'A';
-
-            SETFONTCOLOR (0x49, 0x29);
-            PrintX = 35 * 8;
-            buffer[0] = temp;
-            buffer[1] = temp1;
-            buffer[2] = temp2;
-            buffer[3] = temp3;
-            buffer[4] = 0;
-            US_Print (buffer);
-            SETFONTCOLOR (15, 0x29);
+            VW_MeasurePropString (text, &w, &h);
+            PrintY = y;
+            PrintX = timeR - w;
+            US_Print (text);
         }
-#endif
-//#endif
-#endif
     }
 
     VW_UpdateScreen ();
-
-#ifdef SPEAR
-    UnCacheLump (HIGHSCORES_LUMP_START, HIGHSCORES_LUMP_END);
-    fontnumber = 0;
-#endif
 }
 
 //===========================================================================
@@ -1198,7 +1111,7 @@ CheckHighScore (int32_t score, word other)
     int n;
     HighScore myscore;
 
-    strcpy (myscore.name, "");
+    memset (myscore.name, 0, sizeof (myscore.name));
     myscore.score = score;
     myscore.episode = gamestate.episode;
     myscore.completed = other;
@@ -1225,6 +1138,7 @@ CheckHighScore (int32_t score, word other)
     {
         MakeSaveName (Scores[n].name);      // automatic name (3DS owner, date, time)...
         AskName (Scores[n].name, "Enter your name");     // ...that can be changed on the keyboard
+        SetScoreStamp (Scores[n].name);
     }
     DrawHighScores ();
 

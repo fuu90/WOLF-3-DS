@@ -705,7 +705,7 @@ static Icon iconGun   = { "XXXXX", "XXXXX", "XXXXX", ".XXX.", ".XX.." };
 static Icon iconFound = { "XX.XX", "XXXXX", ".XXX.", "XXXXX", "XX.XX" };
 static Icon iconCheck = { "XX.XX", ".XXX.", "..X..", ".XXX.", "XX.XX" };
 
-static u8 canvas[240][320];
+static u8 canvas[240][320] __attribute__((aligned(4)));
 
 static void PutIcon (int x, int y, Icon icon, u8 col)
 {
@@ -737,7 +737,15 @@ static inline u32 ScreenPixel (int r, int g, int b, int bpp)
     return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
 }
 
-static void CanvasToScreen (u8 *fb, int bpp)
+// what the touch screen shows now: only the pixels that changed are written again
+static u8 shown[240][320];
+static bool shownValid = false;
+void AutoMapInvalidate (void)               // something else drew on the touch screen
+{
+    shownValid = false;
+}
+
+static void CanvasToScreen (u8 *fb, int bpp, bool force)
 {
     // to the touch screen (it is turned sideways: 240 wide x 320 tall)
     u8 pal[M_COUNT][3];
@@ -758,33 +766,21 @@ static void CanvasToScreen (u8 *fb, int bpp)
         hud = HudPicture (&hp, &fbg, &nbg);
     const SDL_Color *gp = screenBuffer->format->palette->colors;
     const int dim = TouchDimNow ();
+    // everything is written again when the screen holds something else, or the brightness changed (and every
+    // two seconds, in case the system drew over it)
+    static int lastDim = -1;
+    static unsigned lastFull = 0;
+    const bool full = force || !shownValid || dim != lastDim || SDL_GetTicks () - lastFull > 2000;
+    if (full)
+        lastFull = SDL_GetTicks ();
+    lastDim = dim;
+    shownValid = true;
+
     // the touch screen is stored column by column, bottom pixel first: filling it in that order is much faster
     for (int x = 0; x < 320; x++)
     {
         u8 *p = fb + bpp * 240 * x;
         const bool faceCol = hud && x >= 4 && x < 52, ammoCol = hud && x >= 320 - 36 && x < 320 - 4;
-        if (!faceCol && !ammoCol)           // nearly every column: just the map
-        {
-            if (bpp == 4)
-            {
-                u32 *q = (u32 *) p;
-                for (int y = 239; y >= 0; y--)
-                    *q++ = pix[canvas[y][x]];
-            }
-            else if (bpp == 3)
-                for (int y = 239; y >= 0; y--, p += 3)
-                {
-                    const u32 v = pix[canvas[y][x]];
-                    p[0] = v; p[1] = v >> 8; p[2] = v >> 16;
-                }
-            else
-            {
-                u16 *q = (u16 *) p;
-                for (int y = 239; y >= 0; y--)
-                    *q++ = (u16) pix[canvas[y][x]];
-            }
-            continue;
-        }
         for (int y = 239; y >= 0; y--, p += bpp)
         {
             int c = -1;                             // a colour of the face or ammo here, if any
@@ -798,8 +794,20 @@ static void CanvasToScreen (u8 *fb, int bpp)
                 c = hud[((y - 4) / 2) * hp + 32 + (x - (320 - 36)) / 2];
                 if (c == nbg) c = -1;
             }
-            const u32 v = c < 0 ? pix[canvas[y][x]]
-                                : ScreenPixel (gp[c].r * dim / 100, gp[c].g * dim / 100, gp[c].b * dim / 100, bpp);
+            u32 v;
+            if (c < 0)
+            {
+                const u8 m = canvas[y][x];
+                if (!full && shown[y][x] == m)
+                    continue;                       // (nearly every pixel: nothing to do)
+                shown[y][x] = m;
+                v = pix[m];
+            }
+            else
+            {
+                shown[y][x] = 255;                  // the face is here: write the map again once it has gone
+                v = ScreenPixel (gp[c].r * dim / 100, gp[c].g * dim / 100, gp[c].b * dim / 100, bpp);
+            }
             if (bpp == 4)      *(u32 *) p = v;
             else if (bpp == 3) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; }
             else               *(u16 *) p = (u16) v;
@@ -861,21 +869,23 @@ static void DrawZoomedCanvas (bool flashOn, bool zoneOn)
 
     // every pixel looks up the tile it shows (the picture is turned so the player looks up).
     // Positions are in 1/65536 of a tile: whole-number steps are much quicker than decimals on the Old 3DS
-    const int stepX = (int) (sa / Z * 65536.0f), stepY = (int) (ca / Z * 65536.0f);
-    for (int y = 0; y < 240; y++)
+    // Each 2x2 block of pixels is worked out once: a quarter of the work, and hard to tell apart
+    const int stepX = (int) (2 * sa / Z * 65536.0f), stepY = (int) (2 * ca / Z * 65536.0f);
+    for (int y = 0; y < 240; y += 2)
     {
-        const float dyp = (y + 0.5f - 120.0f) / Z;
-        const float dx0 = (0.5f - 160.0f) / Z;
+        const float dyp = (y + 1.0f - 120.0f) / Z;
+        const float dx0 = (1.0f - 160.0f) / Z;
         int wx = (int) ((px + dx0 * sa - dyp * ca) * 65536.0f);
         int wy = (int) ((py + dx0 * ca + dyp * sa) * 65536.0f);
-        u8 *out = canvas[y];
-        for (int x = 0; x < 320; x++)
+        u16 *out = (u16 *) canvas[y];
+        for (int x = 0; x < 160; x++)
         {
             const unsigned ix = (unsigned) (wx >> 16), iy = (unsigned) (wy >> 16);   // (off the map = huge)
-            out[x] = ix < MAPSIZE && iy < MAPSIZE ? col[ix][iy] : M_BLACK;
+            out[x] = (u16) ((ix < MAPSIZE && iy < MAPSIZE ? col[ix][iy] : M_BLACK) * 0x0101);
             wx += stepX;
             wy += stepY;
         }
+        memcpy (canvas[y + 1], canvas[y], 320);
     }
 
     // items the player has seen, and dead enemies
@@ -929,7 +939,7 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
     static unsigned lastDrawn = 0;
 
     // drawing the map costs time the game needs: at most 10 pictures a second (Old 3DS), 20 (New 3DS)
-    if (!force && SDL_GetTicks () - lastDrawn < (isNew3DS ? 50u : 100u))
+    if (!force && SDL_GetTicks () - lastDrawn < (isNew3DS ? 66u : 100u))
         return false;
 
     const bool flashOn = ((SDL_GetTicks () / 250) & 1) != 0;       // the player triangle flashes
@@ -946,7 +956,7 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
     if (mapZoom)
     {
         DrawZoomedCanvas (flashOn, ZoneOn ());
-        CanvasToScreen (fb, bpp);
+        CanvasToScreen (fb, bpp, force);
         return true;
     }
 
@@ -1071,7 +1081,7 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
             }
     }
 
-    CanvasToScreen (fb, bpp);
+    CanvasToScreen (fb, bpp, force);
     return true;
 }
 
