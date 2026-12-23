@@ -1,6 +1,7 @@
 // WL_PLAY.C
 
 #include "wl_def.h"
+#include "cpp_pad.h"
 #pragma hdrstop
 
 #include "wl_cloudsky.h"
@@ -573,8 +574,9 @@ void PollControls (void)
 //
     //PollKeyboardButtons ();
     hidScanInput();
+    CppPoll ();
 
-    u32 kDown = hidKeysHeld();
+    u32 kDown = PadHeld();
 
     //u32 kToggle = hidKeysDown(CONTROLLER_P1_AUTO);
 
@@ -759,6 +761,9 @@ void PollControls (void)
             if (abs (cs.dx) > 24)
                 cx += ((cs.dx) >> 1) * speedPct[cstickIdx] / 100;
         }
+        // Old 3DS: the stick of a Circle Pad Pro does the same
+        if (cppConnected && abs (cppStickX) > 24)
+            cx += (cppStickX >> 1) * speedPct[cstickIdx] / 100;
     }
 
     controlx += cx * 10/(13-mouseadjustment);

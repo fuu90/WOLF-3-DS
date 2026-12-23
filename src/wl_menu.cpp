@@ -15,6 +15,7 @@
 #endif
 
 #include "wl_def.h"
+#include "cpp_pad.h"
 #pragma hdrstop
 
 extern int lastgamemusicoffset;
@@ -3159,9 +3160,10 @@ CP_itemtype CtlMenuT[] = {
     {1, "L/R Double-tap 180", 0}
 };
 CP_iteminfo CtlItemsT = { CTL_X, CTL_Y, 7, 0, 24 };
-static CP_itemtype CtlShown[7];             // the rows on screen (the Old 3DS has no C-Stick row)
-static int CtlReal (int row) { return (!isNew3DS && row >= 2) ? row + 1 : row; }    // screen row -> row of CtlMenuT
-static int CtlRows (void) { return isNew3DS ? 7 : 6; }
+static CP_itemtype CtlShown[7];             // the rows on screen (an Old 3DS without a Circle Pad Pro has no C-Stick row)
+static bool ctlStick = true;                // the list has its stick row (decided each time it is drawn)
+static int CtlReal (int row) { return (!ctlStick && row >= 2) ? row + 1 : row; }    // screen row -> row of CtlMenuT
+static int CtlRows (void) { return ctlStick ? 7 : 6; }
 #define CTL_PAD     4                       // extra space between the rows of the Controls list
 #define CTLT_H      (7 * (13 + CTL_PAD) + 10)
 
@@ -3261,6 +3263,9 @@ static void DrawCtlTop (void)
     DrawWindow (CTL_X - 8, top, CTL_W, CTLT_H, BKGDCOLOR);
 
     fontnumber = 0;
+    CppPoll ();
+    ctlStick = isNew3DS || cppConnected;
+    strcpy (CtlMenuT[2].string, isNew3DS ? "C-Stick Sensitivity" : "Pad Pro Sensitivity");
     CtlItemsT.amount = CtlRows ();
     if (CtlItemsT.curpos >= CtlItemsT.amount)
         CtlItemsT.curpos = 0;
@@ -3268,10 +3273,10 @@ static void DrawCtlTop (void)
         CtlShown[i] = CtlMenuT[CtlReal (i)];
     DrawMenu (&CtlItemsT, &CtlShown[0]);
 
-    static const char *const td[8] = {
+    const char *const td[8] = {
         "Choose the button for each action.",
         "Sensitivity, standing still only,\nand Calibrate.",
-        "How fast the C-Stick turns you.",
+        isNew3DS ? "How fast the C-Stick turns you." : "How fast the Circle Pad Pro's\nstick turns you.",
         "Circle pad left / right turns you\nor slides you sideways.",
         "How fast you slide sideways.",
         "How fast you turn.",
@@ -3442,7 +3447,7 @@ static bool CaptureBinding (int act, unsigned int *nA, unsigned int *nB)
                              | KEY_DLEFT | KEY_DRIGHT | KEY_START;
 
     // wait until every button has been let go
-    do { SDL_Delay (10); hidScanInput (); } while (hidKeysHeld () & watch);
+    do { SDL_Delay (10); hidScanInput (); CppPoll (); } while (PadHeld () & watch);
     SDL_JoystickUpdate ();      // the game's own button reader must see the release too
 
     unsigned int lastToggle = 0, prevHeld = 0;
@@ -3451,7 +3456,8 @@ static bool CaptureBinding (int act, unsigned int *nA, unsigned int *nB)
     {
         // read the buttons ourselves (a new press = held now but not on the previous check)
         hidScanInput ();
-        const unsigned int held = hidKeysHeld ();
+        CppPoll ();
+        const unsigned int held = PadHeld ();
         const unsigned int down = held & ~prevHeld;
         prevHeld = held;
 
@@ -3503,7 +3509,7 @@ static void WaitPadRelease (void)
 {
     const unsigned int watch = KEY_A | KEY_B | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_ZL | KEY_ZR
                              | KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN | KEY_START;
-    do { CheckSystemClose (); SDL_Delay (10); hidScanInput (); } while (hidKeysHeld () & watch);
+    do { CheckSystemClose (); SDL_Delay (10); hidScanInput (); CppPoll (); } while (PadHeld () & watch);
     // let the game's own button reader see the "released" now, before anything else scans the buttons
     // (otherwise it can think the button is still held down and repeat the action forever)
     SDL_JoystickUpdate ();
@@ -5648,6 +5654,7 @@ ReadAnyControl (ControlInfo * ci)
     // A / B / X / Y as they are held right now, straight from the 3DS. The other button reader can miss a release and
     // keep a button "held" (B from a sub menu then also answered the next menu, after the next press of anything).
     {
+        CppPoll ();                     // (keeps the Circle Pad Pro connected in the menus too)
         const u32 held = hidKeysHeld ();
         ci->button0 = (held & KEY_A) != 0;
         ci->button1 = (held & KEY_B) != 0;

@@ -15,18 +15,17 @@ To update, choose **Check for Updates** in the main menu.
 
 ## ✨ What's new in this edition
 
-- 🧭 **Gyro aiming:** turn your 3DS to turn in the game.
-- 🕹️ **Your controls:** remap buttons, set movement speeds, double-tap L or R to turn around, and use the C-Stick on New 3DS.
-- 👓 **Stereo 3D** and an optional fullscreen view, with the status bar on the touch screen.
-- 🗺️ **Touch screen map:** full map, zoomed in, or off.
-- 🕵️ **Secret hints:** choose how much help you get.
-- 💡 **Notification LED:** flashes for hits, shots, secrets, health, ammo and treasure.
-- 🔫 **Touch weapon selection:** tap a weapon on the touch screen to switch to it.
-- 👆 **Touch menus**, and your own names for saves and high scores.
+- 🧭 **Gyro aiming:** turn your 3DS to turn in the game, for finer aim. Hold X, or switch it on with Y, and set how strong it feels.
+- 🕹️ **Your controls:** remap buttons, set movement speeds and double-tap L or R to turn around. The C-Stick works on New 3DS, and a Circle Pad Pro does the same job on the older 3DS.
+- 👓 **Stereo 3D:** the weapon and status bar stand out in depth. An optional fullscreen view moves the status bar to the touch screen.
+- 🗺️ **Touch screen map:** the floor fills in as you explore. Choose the full map, a zoomed-in view or no map, with your face and ammo in its corners.
+- 🕵️ **Secret hints:** secret walls are easy to miss, so choose how much help you get finding them, from clear marks and pings to none at all.
+- 💡 **Notification LED:** flashes for hits, shots, secrets, health, ammo and treasure, with three long flashes when you reach 100%.
+- 🔫 **Touch weapon selection:** tap a weapon on the touch screen to switch to it at once.
 
 ## 🕵️ Secret hints
 
-Picked when you start a new game, and changeable any time under **Hints**. Picture hints mark secret walls with a slightly different picture. Sound hints are quiet pings when a secret is nearby.
+Picked when you start a new game, and changeable any time under **Hints**. Picture hints mark secret walls with a slightly different picture. Sound hints are quiet pings when a secret is nearby. Pick the strongest help to see every secret, or OG to play like the original.
 
 | Preset | Picture | Sound |
 | :-- | :-: | :-- |
@@ -48,7 +47,7 @@ Picked when you start a new game, and changeable any time under **Hints**. Pictu
 | L / R | Turn (double-tap to turn around) |
 | D-Pad | Move and strafe |
 | Circle Pad | Move and strafe (push all the way to run) |
-| C-Stick, ZL | Turn, run (New 3DS) |
+| C-Stick, ZL | Turn, run (New 3DS or Circle Pad Pro) |
 | START | Menu (hold 4 seconds to quit) |
 | SELECT | Pause |
 
