@@ -1188,13 +1188,13 @@ static void RunCustomHints (void) __attribute__((unused));
 
 static const char *const presetDesc[8] = {
     "You see it and you hear it.\nBarely a challenge.",
-    "Picture on. In the room a ping\nshows the way. It repeats.",
+    "Secret walls look different.\nIn the room, a repeating\nping shows the way.",
     "No picture. A faint sound from\nall around, with no direction.",
     "No picture. Very faint ping,\nno direction. Repeats rarely.",
     "Picture only.\nNo sounds.",
     "No picture. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
-    "Picture on. In the area, ONE\nfaint ping comes late.\nRecommended."
+    "Secret walls look different.\nIn the area, ONE faint\nping comes late. Recommended."
 };
 // the top screen of the new game screens: a face in the middle and its title below it (the menu itself is on the touch screen)
 SDL_Surface *topSurf = NULL;
@@ -2289,11 +2289,13 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
             case dir_North:
                 cur = (cur + n - 1) % n;
                 redraw = true;
+                SD_PlaySound (MOVEGUN2SND);     // the gun sound, as in the other menus
                 TicDelay (20);
                 break;
             case dir_South:
                 cur = (cur + 1) % n;
                 redraw = true;
+                SD_PlaySound (MOVEGUN2SND);
                 TicDelay (20);
                 break;
             case dir_West:
