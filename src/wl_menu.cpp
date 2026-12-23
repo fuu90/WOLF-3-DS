@@ -326,7 +326,7 @@ static int PicCenterX (int pic)
 CP_iteminfo MainItems = { MENU_X, MENU_Y, lengthof(MainMenu), STARTITEM, 24 },
             SndItems  = { SM_X, SM_Y1, lengthof(SndMenu), 0, 52 },
             WallItems = { SM_X, SM_Y1, lengthof(WallMenu), 0, 52 },
-            LSItems   = { LSM_X, LSM_Y, lengthof(LSMenu), 0, 24 },
+            LSItems   = { LSM_X, LSM_Y, LS_SLOTS, 0, 24 },
             CtlItems  = { CTL_X, CTL_Y, lengthof(CtlMenu), -1, 56 },
             CusItems  = { 8, CST_Y + 13 * 2, lengthof(CusMenu), -1, 0},
 #ifndef SPEAR
@@ -1757,9 +1757,12 @@ CP_NewGame (int)
                 if (!EpisodeSelect[which])
                 {
                     SD_PlaySound (NOWAYSND);
-                    Message ("This episode needs the\n"
-                             ".WL6 files from a bought\n"
-                             "copy (Steam or GOG).");
+                    Message ("Free version: Episode 1.\n"
+                             "For all 6, buy the game\n"
+                             "(Steam or GOG) and copy\n"
+                             "its 8 .WL6 files to the\n"
+                             "SD card, in the folder\n"
+                             "3ds/wolf4sdl/wolf3d");
                     IN_ClearKeysDown ();
                     IN_Ack ();
                     DrawNewEpisode ();
@@ -2598,7 +2601,7 @@ static void DrawGameMenu (int slotMode)
                 if (d < best) { best = d; mid = j; }
             }
         }
-        for (int i = 0; i < LS_SLOTS; i++)
+        for (int i = 0; i < SlotItems.amount; i++)
             PrintSlot (i, slotMode ? TEXTCOLOR : (SaveGamesAvail[i] ? mid : DEACTIVE));
     }
 
@@ -3170,15 +3173,15 @@ DrawLoadSaveScreen (int loadsave)
     rowPadNow = LS_PITCH - 13;              // tall slots, set apart
     rowFontNow = 0;
     fontnumber = 1;
-    lsmY = 54;
+    lsmY = 68;
     LSItems.y = lsmY;
     DrawStripes (10);
     if (!loadsave)
         VWB_DrawPic (PicCenterX (C_LOADGAMEPIC), 0, C_LOADGAMEPIC);
     else
         VWB_DrawPic (PicCenterX (C_SAVEGAMEPIC), 0, C_SAVEGAMEPIC);
-    DrawMenuPrompts (LSM_X - 10, LSM_Y - 8, LSM_W, LSM_H);
-    DrawWindow (LSM_X - 10, LSM_Y - 8, LSM_W, LSM_H, BKGDCOLOR);      // (over the foot of the title picture)
+    DrawMenuPrompts (LSM_X - 10, LSM_TOP, LSM_W, LSM_H);
+    DrawWindow (LSM_X - 10, LSM_TOP, LSM_W, LSM_H, BKGDCOLOR);      // (over the foot of the title picture)
 
     for (i = 0; i < LS_SLOTS; i++)
         PrintLSEntry (i, TEXTCOLOR);
@@ -3300,7 +3303,7 @@ static void LSSort (void)
 // the up and down arrows beside the list (greyed when there is nothing more that way)
 static void DrawLSArrows (void)
 {
-    const int cx = LSM_X - 10 + LSM_W - 14;
+    const int cx = LSM_X - 10 + LSM_W - 15;
     const int upY = LS_TOP (0) + 6, downY = LS_TOP (LS_SLOTS - 1) + LS_RECT - 7;
     for (int i = 0; i < 8; i++)
     {
@@ -5623,7 +5626,7 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
         ReadAnyControl (&ci);
         if (item_i == &LSItems && (ci.dir == dir_North || ci.dir == dir_South))
         {
-            // the save list: one long list of which six rows show
+            // the save list: one long list of which four rows show
             const int at = (lsScroll + which + (ci.dir == dir_South ? 1 : LS_MAX - 1)) % LS_MAX;
             const int was = lsScroll;
             if (at < lsScroll) lsScroll = at;
@@ -5724,12 +5727,12 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
                 if (item_i == &EpItems)
                     my += 6;                                // a thumbnail starts a little above its row
                 if (item_i == &LSItems)
-                    my += 5;                                // so does a save slot's rectangle
+                    my += 6;                                // so does a save slot's rectangle
                 int hit = -1;
-                const bool onArrows = item_i == &LSItems && (int) tp.px + 40 >= LSM_X - 10 + LSM_W - LS_ARROWW - 4;
+                const bool onArrows = item_i == &LSItems && (int) tp.px + 40 >= LSM_X - 10 + LSM_W - LS_ARROWW;
                 if (onArrows && !tWas)                  // one row per tap on an arrow
                 {
-                    const int to = lsScroll + (my < LS_TOP (3) ? -1 : 1);
+                    const int to = lsScroll + (my < LS_TOP (LS_SLOTS / 2) ? -1 : 1);
                     if (to >= 0 && to <= LS_MAX - LS_SLOTS)
                     {
                         lsScroll = to;
@@ -6439,55 +6442,78 @@ ShootSnd (void)
 // GAME FILES MISSING: a plain, friendly message on the top screen
 //
 ///////////////////////////////////////////////////////////////////////////
-extern bool DownloadShareware (void);      // wl_update.cpp
+// the app carries the free shareware (Episode 1) inside it: copy those files to the SD card, unchanged
+static bool CopyShareware (void)
+{
+    // VSWAP is last: it is the file the game looks for, so it only appears when everything else is there
+    static const char *names[8] = { "AUDIOHED", "AUDIOT", "GAMEMAPS", "MAPHEAD", "VGADICT", "VGAGRAPH", "VGAHEAD", "VSWAP" };
+    static byte chunk[0x8000];
 
-// returns only when the free Episode 1 has been downloaded; otherwise the app closes
+    mkdir ("/3ds", 0755);
+    mkdir ("/3ds/wolf4sdl", 0755);
+    mkdir ("/3ds/wolf4sdl/wolf3d", 0755);
+    if (R_FAILED (romfsInit ()))
+        return false;
+
+    bool ok = true;
+    for (int i = 0; i < 8 && ok; i++)
+    {
+        char from[64], tmp[96], to[96];
+        snprintf (from, sizeof (from), "romfs:/%s.WL1", names[i]);
+        snprintf (tmp, sizeof (tmp), DATADIR "%s.tmp", names[i]);
+        snprintf (to, sizeof (to), DATADIR "%s.wl1", names[i]);
+
+        FILE *in = fopen (from, "rb");
+        FILE *out = in ? fopen (tmp, "wb") : NULL;
+        ok = out != NULL;
+        size_t n;
+        while (ok && (n = fread (chunk, 1, sizeof (chunk), in)) > 0)
+            ok = fwrite (chunk, 1, n, out) == n;
+        if (in)
+        {
+            ok = ok && !ferror (in);
+            fclose (in);
+        }
+        if (out && fclose (out) != 0)
+            ok = false;
+        if (ok)
+        {
+            remove (to);
+            ok = rename (tmp, to) == 0;
+        }
+        if (!ok)
+            remove (tmp);
+    }
+    romfsExit ();
+    return ok;
+}
+
+// only if the copy fails (SD card full or locked): say so, then close
 static void
-MissingFilesScreen (void)
+CannotCopyScreen (void)
 {
     gfxInitDefault ();
     hidInit ();
     static PrintConsole top;
     consoleInit (GFX_TOP, &top);
 
-    printf ("\n");
-    printf ("   WOLF 3D  -  GAME FILES NOT FOUND\n");
-    printf ("   --------------------------------\n\n");
-    printf ("   FREE: EPISODE 1\n");
-    printf ("   Press Y to download the free\n");
-    printf ("   shareware version (needs Wi-Fi).\n\n");
-    printf ("   ALL 6 EPISODES\n");
-    printf ("   You need the .WL6 files from a bought\n");
-    printf ("   copy (Steam or GOG). Copy these to\n");
-    printf ("   3ds / wolf4sdl / wolf3d on the SD card:\n");
-    printf ("      VSWAP.WL6  MAPHEAD.WL6\n");
-    printf ("      GAMEMAPS.WL6  AUDIOHED.WL6\n");
-    printf ("      AUDIOT.WL6  VGAHEAD.WL6\n");
-    printf ("      VGAGRAPH.WL6  VGADICT.WL6\n\n");
-    printf ("   Y: download Episode 1    A: close\n");
+    printf ("\n   WOLF 3D could not write to the SD card.\n\n");
+    printf ("   Make some free space and check that the\n");
+    printf ("   card is not locked, then start again.\n\n");
+    printf ("   Press A to close this message.\n");
 
-    bool downloaded = false;
-    while (aptMainLoop () && !downloaded)
+    while (aptMainLoop ())
     {
         hidScanInput ();
-        const u32 keys = hidKeysDown ();
-        if (keys & (KEY_A | KEY_START))
+        if (hidKeysDown () & (KEY_A | KEY_START))
             break;
-        if (keys & KEY_Y)
-        {
-            consoleClear ();
-            downloaded = DownloadShareware ();
-            if (!downloaded)
-                printf ("\n   Y: try again    A: close\n");
-        }
         gfxFlushBuffers ();
         gfxSwapBuffers ();
         gspWaitForVBlank ();
     }
     hidExit ();
     gfxExit ();
-    if (!downloaded)
-        exit (0);
+    exit (0);
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -6604,7 +6630,8 @@ CheckForEpisodes (void)
             }
             else
             {
-                MissingFilesScreen ();
+                if (!CopyShareware ())      // no game files at all: set up the free Episode 1
+                    CannotCopyScreen ();
                 strcpy (extension, "wl1");
                 numEpisodesMissing = 5;
             }
