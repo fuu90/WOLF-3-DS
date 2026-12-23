@@ -20,7 +20,7 @@ To update, choose **Check for Updates** in the main menu. In **More Options** yo
 
 - 🧭 **Gyro aiming:** turn your 3DS to turn in the game, for finer aim. Hold X, or switch it on with Y, and set how strong it feels.
 - 🕹️ **Your controls:** remap buttons, set movement speeds and double-tap L or R to turn around. The C-Stick works on New 3DS, and a Circle Pad Pro does the same job on the older 3DS.
-- 👓 **Stereo 3D:** the weapon and status bar stand out in depth. An experimental Full Depth setting (More Options) gives walls and enemies depth too. An optional fullscreen view moves the status bar to the touch screen.
+- 👓 **Stereo 3D:** the weapon and status bar stand out in depth. An experimental Layered setting (More Options) gives nearby walls and enemies depth too. An optional fullscreen view moves the status bar to the touch screen.
 - 🗺️ **Touch screen map:** the floor fills in as you explore. Choose the full map, a zoomed-in view or no map, with your face and ammo in its corners.
 - 🕵️ **Secret hints:** secret walls are easy to miss, so choose how much help you get finding them, from clear marks and pings to none at all.
 - 💡 **Notification LED:** flashes for hits, shots, secrets, health, ammo and treasure, with three long flashes when you reach 100%.

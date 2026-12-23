@@ -2886,7 +2886,7 @@ DrawWallMenu (void)
             "Make the game screen bigger\nor smaller.",
             "Look for a new version each time\nthe app starts (needs Wi-Fi).",
             "Experimental switches to make the\ngame faster (for the Old 3DS).",
-            "Full: walls and enemies get depth\n(experimental, may run slower)."
+            "Layered: nearby walls and enemies\nget depth (experimental)."
         };
         SetDescs (wd, 6, SM_X - 8, box1 + 6 * LP_PITCH + 10, SM_W);
     }
@@ -2906,7 +2906,7 @@ DrawWallMenu (void)
     }
 
     PrintRight (">", WallItems.y + 4 * LP_PITCH);
-    PrintRight (stereoFull ? "Full" : "Simple", WallItems.y + 5 * LP_PITCH);
+    PrintRight (stereoFull ? "Layered" : "Simple", WallItems.y + 5 * LP_PITCH);
     DrawMenuGun (&WallItems);
     VW_UpdateScreen ();
 }
