@@ -1107,6 +1107,7 @@ void    LedSecret (void);
 void    LedShoot (void);
 void    LedOff (void);                     // red notification light
 void    LedTick (void);
+void    LedNewLevel (void);
 extern  bool            bottomDirty;
 extern  bool            menuBottomPreview;
 extern  bool            gyroStartOn;

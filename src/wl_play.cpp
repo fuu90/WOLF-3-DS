@@ -1609,7 +1609,7 @@ void PlayLoop (void)
     InitLevelShadeTable();
 #endif
 
-    LedOff ();
+    LedNewLevel ();
     bottomRed = false;              // a new life or level: the touch screen is normal again
     playstate = ex_stillplaying;
     lasttimecount = GetTimeCount();

@@ -1268,6 +1268,10 @@ static void TopFace (int pic, const char *title, bool big = false)
                         break;
                     memset (wp + y * faceTmp->pitch, picBg, fw);
                 }
+            // the status bar faces also carry the bar's blue strip in their top 4 rows (not one plain colour): cut it off
+            if (pic >= FACE1APIC && pic <= FACE8APIC)
+                for (int y = 0; y < 4 && y < fh; y++)
+                    memset (wp + y * faceTmp->pitch, picBg, fw);
         }
     }
     const bool icon = pic <= ICON_FULLMAP;

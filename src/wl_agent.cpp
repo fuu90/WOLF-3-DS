@@ -514,17 +514,24 @@ static void LedPulse (MCU_InfoLedPattern &p, int r, int g, int b)
     }
 }
 
-// 100%: a long flash, a short pause, and a long flash again
-static void LedDouble (MCU_InfoLedPattern &p, int r, int g, int b)
+// 100% (health, ammo, treasure, secrets): three long flashes. They always play to the end, on top of every other
+// flash (only death cuts them off), and several of them play one after the other.
+static void LedTriple (MCU_InfoLedPattern &p, int r, int g, int b)
 {
-    for (int j = 0; j < 26; j++)
+    p.animation.ticksPerFrame = mcuTicksFromMs (100);
+    for (int j = 0; j < 27; j++)
     {
-        if (j == 12 || j == 13) continue;               // the short pause
+        if (j % 10 >= 7) continue;                      // 0.7 s on, 0.3 s off
         p.redPattern[j] = r;
         p.greenPattern[j] = g;
         p.bluePattern[j] = b;
     }
 }
+#define LED_FULL_MS 3300                // the three flashes and a short gap before the next one
+static unsigned fullUntil = 0;          // the running 100% animation ends then (0 = none)
+static ledkind fullNow = WLED_OFF;
+static ledkind fullNext[4];             // the ones waiting their turn
+static int fullWaiting = 0;
 
 // Plays a small colour animation on the notification light (it ends on "off", except when dead)
 static void LedPlay (ledkind kind)
@@ -536,6 +543,31 @@ static void LedPlay (ledkind kind)
     }
     if (!ledReady) return;
     if (ledDead && kind != WLED_OFF) return;     // once dead the light stays red
+
+    const bool full = kind == WLED_HEALTHFULL || kind == WLED_AMMOFULL
+                   || kind == WLED_TREASUREFULL || kind == WLED_SECRETFULL;
+    if (kind == WLED_DEAD)
+    {
+        fullUntil = 0;
+        fullWaiting = 0;
+    }
+    else if (fullUntil)                         // nothing interrupts a 100% animation
+    {
+        if (full && kind != fullNow)
+        {
+            for (int i = 0; i < fullWaiting; i++)
+                if (fullNext[i] == kind)
+                    return;
+            if (fullWaiting < 4)
+                fullNext[fullWaiting++] = kind;
+        }
+        return;
+    }
+    if (full)
+    {
+        fullNow = kind;
+        fullUntil = SDL_GetTicks () + LED_FULL_MS;
+    }
 
     MCU_InfoLedPattern p;
     memset (&p, 0, sizeof (p));
@@ -563,25 +595,25 @@ static void LedPlay (ledkind kind)
             p.animation.frameTransitionDelay = p.animation.ticksPerFrame;
             LedPulse (p, 0, 255, 0);
             break;
-        case WLED_HEALTHFULL:                    // green, quick double flash
-            LedDouble (p, 0, 255, 0);
+        case WLED_HEALTHFULL:                    // green, three flashes
+            LedTriple (p, 0, 255, 0);
             break;
         case WLED_AMMO:                          // blue pulse
             p.animation.frameTransitionDelay = p.animation.ticksPerFrame;
             LedPulse (p, 0, 0, 255);
             break;
-        case WLED_AMMOFULL:                      // blue, quick double flash
-            LedDouble (p, 0, 0, 255);
+        case WLED_AMMOFULL:                      // blue, three flashes
+            LedTriple (p, 0, 0, 255);
             break;
         case WLED_TREASURE:                      // white pulse
             p.animation.frameTransitionDelay = p.animation.ticksPerFrame;
             LedPulse (p, 255, 255, 255);
             break;
-        case WLED_TREASUREFULL:                  // white, quick double flash
-            LedDouble (p, 255, 255, 255);
+        case WLED_TREASUREFULL:                  // white, three flashes
+            LedTriple (p, 255, 255, 255);
             break;
-        case WLED_SECRETFULL:                    // purple, quick double flash
-            LedDouble (p, 200, 0, 255);
+        case WLED_SECRETFULL:                    // purple, three flashes
+            LedTriple (p, 200, 0, 255);
             break;
         default:
             break;
@@ -596,10 +628,6 @@ static void LedPlay (ledkind kind)
         case WLED_HEALTH:
         case WLED_TREASURE:
         case WLED_AMMO:       ledOffAt = SDL_GetTicks () + 800; break;
-        case WLED_HEALTHFULL:
-        case WLED_TREASUREFULL:
-        case WLED_SECRETFULL:
-        case WLED_AMMOFULL:   ledOffAt = SDL_GetTicks () + 1400; break;
         default:              ledOffAt = 0; break;
     }
 }
@@ -608,11 +636,37 @@ void LedOff (void)
 {
     ledDead = false;
     secretActive = false;
+    fullUntil = 0;
+    fullWaiting = 0;
+    LedPlay (WLED_OFF);
+}
+
+void LedNewLevel (void)                 // a new life or level: a 100% animation still gets to finish
+{
+    ledDead = false;
+    secretActive = false;
     LedPlay (WLED_OFF);
 }
 
 void LedTick (void)                     // called every frame while playing
 {
+    if (fullUntil && SDL_GetTicks () >= fullUntil)
+    {
+        fullUntil = 0;
+        fullNow = WLED_OFF;
+        if (fullWaiting)                // the next 100% animation
+        {
+            const ledkind next = fullNext[0];
+            for (int i = 1; i < fullWaiting; i++)
+                fullNext[i - 1] = fullNext[i];
+            fullWaiting--;
+            LedPlay (next);
+            return;
+        }
+        if (!ledDead && !secretActive)
+            LedPlay (WLED_OFF);
+    }
+
     if (ledOffAt && SDL_GetTicks () >= ledOffAt)
     {
         ledOffAt = 0;
