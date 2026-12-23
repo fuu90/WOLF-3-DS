@@ -116,6 +116,8 @@ boolean param_ignorenumchunks = false;
 */
 
 
+static bool perfChosen = false;     // the config file already holds the performance choices
+
 /*
 ====================
 =
@@ -246,6 +248,7 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1) perfNoVsync = ct != 0;
                         if (read(file,&ct,1) == 1) SD_SetLightMusic (ct != 0);
                         if (read(file,&ct,1) == 1) perfSlowMap = ct != 0;
+                        if (read(file,&ct,1) == 1) perfChosen = true;
                     }
                 }
                 else if (oldAudio >= 0)
@@ -331,6 +334,13 @@ noconfig:
 
         viewsize = 21;                          // start in fullscreen view
         mouseadjustment=5;
+    }
+
+    // Old 3DS: the three performance options start on (once; after that the player's own choice is kept)
+    if (!perfChosen && !isNew3DS)
+    {
+        perfNoVsync = perfSlowMap = true;
+        SD_SetLightMusic (true);
     }
 
     // Simplified sound: effects and music are just On or Off, always at the best quality
@@ -477,6 +487,8 @@ void WriteConfig(void)
         ct = perfLightMusic;
         write(file,&ct,1);
         ct = perfSlowMap;
+        write(file,&ct,1);
+        ct = 1;                     // the Old 3DS performance defaults have been applied
         write(file,&ct,1);
 
         close(file);

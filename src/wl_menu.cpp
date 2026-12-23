@@ -1166,6 +1166,12 @@ static int CP_EndGameRow (int)
 {
     const bool saved = savedAt >= 0 && savedMap == gamestate.mapon
                        && gamestate.TimeCount >= savedAt && gamestate.TimeCount - savedAt <= 210;    // 3 seconds of play
+    if (!saved)
+    {
+        DrawMainMenu ();        // the menu has already faded out here: bring it back, or the question is invisible
+        VW_UpdateScreen ();
+        MenuFadeIn ();
+    }
     if (!saved && !Confirm ("The game is not saved.\nEnd it anyway? (A or B)"))
     {
         DrawMainMenu ();

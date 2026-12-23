@@ -708,7 +708,7 @@ enum
 {
     M_BLACK, M_FLOOR, M_WALL, M_DOOR, M_GOLD, M_SILVER, M_ELEV, M_PLAYER, M_NOSE,
     M_DEAD, M_AMMO, M_FOOD, M_TREASURE, M_GUN, M_SECRET, M_ONEUP, M_CHECK, M_ZONE, M_PLAYERDIM,
-    M_DOORHALF, M_GOLDHALF, M_SILVERHALF, M_ELEVHALF, M_COUNT
+    M_DOORHALF, M_GOLDHALF, M_SILVERHALF, M_ELEVHALF, M_KEY2, M_AID, M_CROWN, M_COUNT
 };
 
 static const u8 mapRgb[M_COUNT][3] =
@@ -723,12 +723,12 @@ static const u8 mapRgb[M_COUNT][3] =
     { 255, 255, 255 },      // player
     { 255,  90,  60 },      // player: the way he looks
     { 235,  45,  45 },      // dead enemy
-    { 255, 225,  70 },      // ammo
-    { 110, 240, 130 },      // food, medkit
-    { 255, 150,  30 },      // treasure
-    { 255, 140,  40 },      // weapon
+    {   0, 134, 134 },      // ammo (teal)
+    { 190, 121,  73 },      // food (brown)
+    { 255, 235,  40 },      // treasure (yellow)
+    { 170, 170, 170 },      // weapon (grey)
     { 200,  90, 255 },      // secret that was found
-    { 130, 150, 255 },      // extra life
+    {   0, 150, 255 },      // extra life (blue)
     { 255,  70, 170 },      // wall that was checked
     { 150, 100,  30 },      // ping: tiles the secret could be near
     { 110, 110, 140 },      // player triangle, dim half of the flash
@@ -736,6 +736,9 @@ static const u8 mapRgb[M_COUNT][3] =
     { 156, 140,  52 },      // gold door
     { 132, 139, 164 },      // silver door
     {  29, 145, 147 },      // elevator door
+    {  32, 178, 178 },      // second key (teal, like the game's picture)
+    { 239, 239, 239 },      // first aid kit (white)
+    { 190,  20,  20 },      // crown (red)
 };
 
 typedef const char *const Icon[5];
@@ -780,7 +783,8 @@ static bool DoorMoving (const doorobj_t &d)
 // the colour of a door on the map; while it opens or closes it flashes between full and 50%
 static u8 DoorColour (const doorobj_t &d, bool half)
 {
-    half = half && DoorMoving (d);
+    // flashes while moving; an open door stays faded until it has closed again
+    half = d.action == dr_open || (half && DoorMoving (d));
     switch (d.lock)
     {
         case dr_lock1: case dr_lock3: return half ? M_GOLDHALF   : M_GOLD;
@@ -973,13 +977,15 @@ static void DrawZoomedCanvas (bool flashOn, bool zoneOn)
         u8 c;
         switch (s->itemnumber)
         {
-            case bo_firstaid: case bo_food: case bo_alpo:  c = M_FOOD; break;
+            case bo_food: case bo_alpo:                    c = M_FOOD; break;
+            case bo_firstaid:                              c = M_AID; break;
+            case bo_crown:                                 c = M_CROWN; break;
             case bo_fullheal:                              c = M_ONEUP; break;
             case bo_clip: case bo_clip2: case bo_25clip:   c = M_AMMO; break;
             case bo_machinegun: case bo_chaingun:          c = M_GUN; break;
-            case bo_cross: case bo_chalice: case bo_bible: case bo_crown: case bo_spear: c = M_TREASURE; break;
+            case bo_cross: case bo_chalice: case bo_bible: case bo_spear: c = M_TREASURE; break;
             case bo_key1: case bo_key3:                    c = M_GOLD; break;
-            case bo_key2: case bo_key4:                    c = M_SILVER; break;
+            case bo_key2: case bo_key4:                    c = M_KEY2; break;
             default: continue;
         }
         const float u = s->tilex + 0.5f - px, v = s->tiley + 0.5f - py;
@@ -1087,8 +1093,14 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
         const int x = s->tilex * 5, y = ty * 5;
         switch (s->itemnumber)
         {
-            case bo_firstaid: case bo_food: case bo_alpo:
+            case bo_food: case bo_alpo:
                 PutIcon (x, y, iconFood, M_FOOD);
+                break;
+            case bo_firstaid:
+                PutIcon (x, y, iconFood, M_AID);
+                break;
+            case bo_crown:
+                PutIcon (x, y, iconTreas, M_CROWN);
                 break;
             case bo_fullheal:
                 PutIcon (x, y, iconFood, M_ONEUP);
@@ -1099,14 +1111,14 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
             case bo_machinegun: case bo_chaingun:
                 PutIcon (x, y, iconGun, M_GUN);
                 break;
-            case bo_cross: case bo_chalice: case bo_bible: case bo_crown: case bo_spear:
+            case bo_cross: case bo_chalice: case bo_bible: case bo_spear:
                 PutIcon (x, y, iconTreas, M_TREASURE);
                 break;
             case bo_key1: case bo_key3:
                 PutIcon (x, y, iconKey, M_GOLD);
                 break;
             case bo_key2: case bo_key4:
-                PutIcon (x, y, iconKey, M_SILVER);
+                PutIcon (x, y, iconKey, M_KEY2);
                 break;
             default:
                 break;
