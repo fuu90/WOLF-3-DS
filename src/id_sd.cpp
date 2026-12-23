@@ -535,6 +535,12 @@ SD_SetDigiDevice(SDSMode mode)
     }
 }
 
+// is the recording for this digitised sound really in the data file?
+bool SD_HasDigi (int which)
+{
+    return which < NumDigi && PM_GetPageSize (PMSoundStart + DigiList[which].startpage) != 0;
+}
+
 void
 SDL_SetupDigi(void)
 {

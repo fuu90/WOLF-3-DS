@@ -130,11 +130,13 @@ int ParseNumber (void)
 =====================
 */
 
+extern int FullGamePicNum (int pic);        // id_ca.cpp: story texts hold the data files' own picture numbers
+
 void ParsePicCommand (void)
 {
     picy=ParseNumber();
     picx=ParseNumber();
-    picnum=ParseNumber();
+    picnum=FullGamePicNum(ParseNumber());
     RipToEOL ();
 }
 
@@ -143,7 +145,7 @@ void ParseTimedCommand (void)
 {
     picy=ParseNumber();
     picx=ParseNumber();
-    picnum=ParseNumber();
+    picnum=FullGamePicNum(ParseNumber());
     picdelay=ParseNumber();
     RipToEOL ();
 }

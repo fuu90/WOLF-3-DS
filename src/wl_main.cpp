@@ -1220,12 +1220,17 @@ static int wolfdigimap[] =
     };
 
 
+extern bool SD_HasDigi (int which);        // id_sd.cpp
+
 void InitDigiMap (void)
 {
     int *map;
 
     for (map = wolfdigimap; *map != LASTSOUND; map += 3)
     {
+        // the shareware has no recordings for the other episodes' enemies: leave those out
+        if (!SD_HasDigi (map[1]))
+            continue;
         DigiMap[map[0]] = map[1];
         DigiChannel[map[1]] = map[2];
         SD_PrepareSound(map[1]);

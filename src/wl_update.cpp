@@ -10,6 +10,7 @@
 #include <3ds.h>
 #include <curl/curl.h>
 #include <malloc.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -322,6 +323,74 @@ static void ShowError (const char *first)
     char msg[220];
     snprintf (msg, sizeof (msg), "%s\n%s", first, lastError[0] ? lastError : "Unknown problem");
     ShowAndWait (msg);
+}
+
+// ---------------------------------------------------------------------------
+// the free shareware (Episode 1), offered on the "game files not found" screen. The files are kept, unchanged,
+// in the "shareware" release on GitHub. Each is saved as a .tmp first, so a broken download leaves nothing
+// behind that looks like a game file.
+// ---------------------------------------------------------------------------
+#define SHAREWARE_URL   "https://github.com/fuu90/wolf4sdl-3ds/releases/download/shareware/"
+
+bool DownloadShareware (void)          // prints what it is doing on the text screen
+{
+    // VSWAP is last: it is the file the game looks for, so it only appears when everything else is there
+    static const char *names[8] = { "AUDIOHED", "AUDIOT", "GAMEMAPS", "MAPHEAD", "VGADICT", "VGAGRAPH", "VGAHEAD", "VSWAP" };
+
+    mkdir ("/3ds", 0755);
+    mkdir ("/3ds/wolf4sdl", 0755);
+    mkdir ("/3ds/wolf4sdl/wolf3d", 0755);
+
+    printf ("\n   Connecting...\n");
+    gfxFlushBuffers ();
+    if (!NetUp ())
+    {
+        printf ("   %s\n", lastError);
+        return false;
+    }
+
+    bool ok = true;
+    for (int i = 0; i < 8 && ok; i++)
+    {
+        printf ("   Downloading file %d of 8...\n", i + 1);
+        gfxFlushBuffers ();
+        gfxSwapBuffers ();
+
+        char url[160], path[96];
+        snprintf (url, sizeof (url), SHAREWARE_URL "%s.WL1", names[i]);
+        snprintf (path, sizeof (path), DATADIR "%s.tmp", names[i]);
+        u32 size = 0;
+        u8 *data = HttpGet (url, &size, 4 * 1024 * 1024, 600);
+        if (!data)
+        {
+            printf ("   %s\n", lastError);
+            ok = false;
+            break;
+        }
+        FILE *f = fopen (path, "wb");
+        ok = f && fwrite (data, 1, size, f) == size;
+        if (f && fclose (f) != 0)
+            ok = false;
+        free (data);
+        if (!ok)
+            printf ("   Could not write to the SD card.\n");
+    }
+    NetDown ();
+
+    for (int i = 0; i < 8; i++)
+    {
+        char from[96], to[96];
+        snprintf (from, sizeof (from), DATADIR "%s.tmp", names[i]);
+        snprintf (to, sizeof (to), DATADIR "%s.wl1", names[i]);
+        if (ok)
+        {
+            remove (to);
+            ok = rename (from, to) == 0;
+        }
+        else
+            remove (from);
+    }
+    return ok;
 }
 
 // ---------------------------------------------------------------------------

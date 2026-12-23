@@ -115,6 +115,32 @@ int32_t   chunkcomplen,chunkexplen;
 SDMode oldsoundmode;
 
 
+static int32_t grcomp[NUMCHUNKS];    // compressed size of each chunk in the graphics file
+
+// The free shareware (.WL1, v1.4) keeps the same pictures in other places than the full game this app was made
+// for: it has extra help and order pictures, and no end stories for episodes 2 to 6.
+bool grShareware = false;
+#define SHARE_CHUNKS 157             // entries in VGAHEAD.WL1
+#define SHARE_PICS   144
+
+static int ShareChunk (int chunk)    // where the shareware keeps a full-game chunk; -1 = it does not have it
+{
+    if (chunk <= 4) return chunk;
+    if (chunk == 5) return 11;
+    if (chunk <= 9) return chunk + 11;
+    if (chunk <= T_ENDART1) return chunk + 12;
+    return -1;
+}
+
+int FullGamePicNum (int pic)         // the other way round, for the picture numbers written inside story texts
+{
+    if (!grShareware || pic <= 4) return pic;
+    if (pic == 11) return 5;
+    if (pic >= 17 && pic <= 20) return pic - 11;
+    if (pic >= 22) return pic - 12;
+    return H_BJPIC;                  // a picture only the shareware has
+}
+
 static int32_t GRFILEPOS(const size_t idx)
 {
 	assert(idx < lengthof(grstarts));
@@ -144,7 +170,7 @@ void CAL_GetGrChunkLength (int chunk)
 {
     lseek(grhandle,GRFILEPOS(chunk),SEEK_SET);
     read(grhandle,&chunkexplen,sizeof(chunkexplen));
-    chunkcomplen = GRFILEPOS(chunk+1)-GRFILEPOS(chunk)-4;
+    chunkcomplen = grcomp[chunk]-4;
 }
 
 
@@ -491,24 +517,41 @@ void CAL_SetupGrFile (void)
 	int expectedsize = lengthof(grstarts);
 #endif
 
-    if(!param_ignorenumchunks && headersize / 3 != (long) expectedsize)
+    grShareware = numEpisodesMissing == 5 && headersize / 3 == SHARE_CHUNKS;
+
+    if(!grShareware && !param_ignorenumchunks && headersize / 3 != (long) expectedsize)
         Quit("Wolf4SDL was not compiled for these data files:\n"
             "%s contains a wrong number of offsets (%i instead of %i)!\n\n"
             "Please check whether you are using the right executable!\n"
             "(For mod developers: perhaps you forgot to update NUMCHUNKS?)",
             fname, headersize / 3, expectedsize);
 
-    byte data[lengthof(grstarts) * 3];
+    byte data[SHARE_CHUNKS * 3];
+    memset (data, 0xFF, sizeof(data));
     read(handle, data, sizeof(data));
     close(handle);
 
-    const byte* d = data;
-    for (int32_t* i = grstarts; i != endof(grstarts); ++i)
+    int32_t filepos[SHARE_CHUNKS];
+    for (int i = 0; i < SHARE_CHUNKS; i++)
     {
+        const byte *d = data + i * 3;
         const int32_t val = d[0] | d[1] << 8 | d[2] << 16;
-        *i = (val == 0x00FFFFFF ? -1 : val);
-        d += 3;
+        filepos[i] = (val == 0x00FFFFFF ? -1 : val);
     }
+
+    for (int chunk = 0; chunk < NUMCHUNKS; chunk++)
+    {
+        const int at = grShareware ? ShareChunk (chunk) : chunk;
+        grstarts[chunk] = at < 0 ? -1 : filepos[at];
+        grcomp[chunk] = 0;
+        if (grstarts[chunk] < 0)
+            continue;
+        int next = at + 1;
+        while (next < SHARE_CHUNKS - 1 && filepos[next] == -1)     // skip past any sparse tiles
+            next++;
+        grcomp[chunk] = filepos[next] - filepos[at];
+    }
+    grstarts[NUMCHUNKS] = filepos[grShareware ? SHARE_CHUNKS - 1 : NUMCHUNKS];
 #endif
 
 //
@@ -531,7 +574,15 @@ void CAL_SetupGrFile (void)
     compseg=(byte *) malloc(chunkcomplen);
     CHECKMALLOCRESULT(compseg);
     read (grhandle,compseg,chunkcomplen);
-    CAL_HuffExpand(compseg, (byte*)pictable, NUMPICS * sizeof(pictabletype), grhuffman);
+    if (grShareware)
+    {
+        static pictabletype sharepics[SHARE_PICS];
+        CAL_HuffExpand(compseg, (byte*)sharepics, sizeof(sharepics), grhuffman);
+        for (int i = 0; i < NUMPICS; i++)
+            pictable[i] = sharepics[ShareChunk (i + STARTPICS) - STARTPICS];
+    }
+    else
+        CAL_HuffExpand(compseg, (byte*)pictable, NUMPICS * sizeof(pictabletype), grhuffman);
     free(compseg);
 }
 
@@ -925,7 +976,6 @@ void CA_CacheGrChunk (int chunk)
 {
     int32_t pos,compressed;
     int32_t *source;
-    int  next;
 
     if (grsegs[chunk])
         return;                             // already in memory
@@ -938,11 +988,7 @@ void CA_CacheGrChunk (int chunk)
     if (pos<0)                              // $FFFFFFFF start is a sparse tile
         return;
 
-    next = chunk +1;
-    while (GRFILEPOS(next) == -1)           // skip past any sparse tiles
-        next++;
-
-    compressed = GRFILEPOS(next)-pos;
+    compressed = grcomp[chunk];
 
     lseek(grhandle,pos,SEEK_SET);
 
@@ -983,7 +1029,6 @@ void CA_CacheScreen (int chunk)
     int32_t    pos,compressed,expanded;
     memptr  bigbufferseg;
     int32_t    *source;
-    int             next;
     byte *pic, *vbuf;
     int x, y, scx, scy;
     unsigned i, j;
@@ -992,10 +1037,7 @@ void CA_CacheScreen (int chunk)
 // load the chunk into a buffer
 //
     pos = GRFILEPOS(chunk);
-    next = chunk +1;
-    while (GRFILEPOS(next) == -1)           // skip past any sparse tiles
-        next++;
-    compressed = GRFILEPOS(next)-pos;
+    compressed = grcomp[chunk];
 
     lseek(grhandle,pos,SEEK_SET);
 
@@ -1047,7 +1089,6 @@ void CA_CacheScreenxy (int chunk, int sx, int sy)
     int32_t    pos,compressed,expanded;
     memptr  bigbufferseg;
     int32_t    *source;
-    int             next;
     byte *pic, *vbuf;
     int x, y, scy, scx;
     unsigned i, j;
@@ -1056,10 +1097,7 @@ void CA_CacheScreenxy (int chunk, int sx, int sy)
 // load the chunk into a buffer
 //
     pos = GRFILEPOS(chunk);
-    next = chunk +1;
-    while (GRFILEPOS(next) == -1)           // skip past any sparse tiles
-        next++;
-    compressed = GRFILEPOS(next)-pos;
+    compressed = grcomp[chunk];
 
     lseek(grhandle,pos,SEEK_SET);
 

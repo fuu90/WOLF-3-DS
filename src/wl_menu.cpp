@@ -1757,9 +1757,9 @@ CP_NewGame (int)
                 if (!EpisodeSelect[which])
                 {
                     SD_PlaySound (NOWAYSND);
-                    Message ("Please select \"Read This!\"\n"
-                             "from the Options menu to\n"
-                             "find out how to order this\n" "episode from Apogee.");
+                    Message ("This episode needs the\n"
+                             ".WL6 files from a bought\n"
+                             "copy (Steam or GOG).");
                     IN_ClearKeysDown ();
                     IN_Ack ();
                     DrawNewEpisode ();
@@ -1884,6 +1884,13 @@ DrawNewEpisode (void)
     DrawWindow (NM_X - 5, NM_Y - 10, NM_W, EP_PITCH * 6 + 10, BKGDCOLOR);
 
     DrawMenu (&EpItems, &EpMenu[0]);
+    if (numEpisodesMissing)
+    {
+        fontnumber = 0;
+        SETFONTCOLOR (TEXTCOLOR, BORDCOLOR);
+        PrintY = NM_Y - 10 + EP_PITCH * 6 + 14;     // under the list
+        US_CPrint ("More episodes: .WL6 files from Steam or GOG");
+    }
     DrawEpisodeTop (EpItems.curpos);
     VW_UpdateScreen ();
     MenuFadeIn ();
@@ -6432,6 +6439,9 @@ ShootSnd (void)
 // GAME FILES MISSING: a plain, friendly message on the top screen
 //
 ///////////////////////////////////////////////////////////////////////////
+extern bool DownloadShareware (void);      // wl_update.cpp
+
+// returns only when the free Episode 1 has been downloaded; otherwise the app closes
 static void
 MissingFilesScreen (void)
 {
@@ -6443,36 +6453,41 @@ MissingFilesScreen (void)
     printf ("\n");
     printf ("   WOLF 3D  -  GAME FILES NOT FOUND\n");
     printf ("   --------------------------------\n\n");
-    printf ("   This app does not include the game\n");
-    printf ("   itself. You need the game files from\n");
-    printf ("   your own copy of Wolfenstein 3D.\n\n");
-    printf ("   HOW TO FIX IT\n\n");
-    printf ("   1. Take the SD card out of the 3DS and\n");
-    printf ("      put it in your computer (or use FTP).\n\n");
-    printf ("   2. On the SD card, open the folder:\n");
-    printf ("         3ds / wolf4sdl / wolf3d\n");
-    printf ("      (make the folders if they are missing)\n\n");
-    printf ("   3. Copy the game files in there. They\n");
-    printf ("      end in .WL6 (full game) or .WL1\n");
-    printf ("      (free shareware version), like:\n");
-    printf ("         VSWAP.WL6  MAPHEAD.WL6  GAMEMAPS.WL6\n");
-    printf ("         AUDIOHED.WL6  AUDIOT.WL6\n");
-    printf ("         VGAHEAD.WL6  VGAGRAPH.WL6  VGADICT.WL6\n\n");
-    printf ("   4. Put the card back and start again.\n\n");
-    printf ("   Press A to close this message.\n");
+    printf ("   FREE: EPISODE 1\n");
+    printf ("   Press Y to download the free\n");
+    printf ("   shareware version (needs Wi-Fi).\n\n");
+    printf ("   ALL 6 EPISODES\n");
+    printf ("   You need the .WL6 files from a bought\n");
+    printf ("   copy (Steam or GOG). Copy these to\n");
+    printf ("   3ds / wolf4sdl / wolf3d on the SD card:\n");
+    printf ("      VSWAP.WL6  MAPHEAD.WL6\n");
+    printf ("      GAMEMAPS.WL6  AUDIOHED.WL6\n");
+    printf ("      AUDIOT.WL6  VGAHEAD.WL6\n");
+    printf ("      VGAGRAPH.WL6  VGADICT.WL6\n\n");
+    printf ("   Y: download Episode 1    A: close\n");
 
-    while (aptMainLoop ())
+    bool downloaded = false;
+    while (aptMainLoop () && !downloaded)
     {
         hidScanInput ();
-        if (hidKeysDown () & (KEY_A | KEY_START))
+        const u32 keys = hidKeysDown ();
+        if (keys & (KEY_A | KEY_START))
             break;
+        if (keys & KEY_Y)
+        {
+            consoleClear ();
+            downloaded = DownloadShareware ();
+            if (!downloaded)
+                printf ("\n   Y: try again    A: close\n");
+        }
         gfxFlushBuffers ();
         gfxSwapBuffers ();
         gspWaitForVBlank ();
     }
     hidExit ();
     gfxExit ();
-    exit (0);
+    if (!downloaded)
+        exit (0);
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -6588,7 +6603,11 @@ CheckForEpisodes (void)
                 numEpisodesMissing = 5;
             }
             else
+            {
                 MissingFilesScreen ();
+                strcpy (extension, "wl1");
+                numEpisodesMissing = 5;
+            }
         }
     }
 #endif
