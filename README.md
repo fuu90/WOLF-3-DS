@@ -29,9 +29,9 @@ To update, choose **Check for Updates** in the main menu. In **More Options** yo
 
 ## 🕵️ Secret hints
 
-Picked when you start a new game, and changeable any time under **Hints**. Picture hints mark secret walls with a slightly different picture. Sound hints are quiet pings when a secret is nearby. Pick the strongest help to see every secret, or OG to play like the original.
+Picked when you start a new game, and changeable any time under **Hints**. Secret walls use **slightly different tile images: spot the difference.** Sound hints are quiet pings when a secret is nearby. Pick the strongest help to see every secret, or OG to play like the original.
 
-| Preset | Picture | Sound |
+| Preset | Different tiles | Sound |
 | :-- | :-: | :-- |
 | I'm a Moron | ✅ | Repeating pings that point towards the secret |
 | Look Closely, Listen Later (default) | ✅ | One faint ping |
@@ -39,7 +39,7 @@ Picked when you start a new game, and changeable any time under **Hints**. Pictu
 | Just Look | ✅ | |
 | OG | | |
 
-<p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Normal wall on the left, secret wall picture on the right"><br><em>Left: a normal wall. Right: the same wall hiding a secret.</em></p>
+<p align="center"><img src="screenshots/secret-tile-compare.png" width="460" alt="Normal wall on the left, secret wall on the right"><br><em>Left: a normal wall. Right: the same wall hiding a secret.</em></p>
 
 ## 🎮 Default controls
 

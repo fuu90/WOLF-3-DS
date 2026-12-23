@@ -1238,13 +1238,13 @@ static void RunCustomHints (void) __attribute__((unused));
 
 static const char *const presetDesc[8] = {
     "You see it and you hear it.\nBarely a challenge.",
-    "Secret walls look different.\nIn the room, a repeating\nping shows the way.",
-    "No picture. A faint sound from\nall around, with no direction.",
-    "No picture. Very faint ping,\nno direction. Repeats rarely.",
-    "Picture only.\nNo sounds.",
-    "No picture. No sounds.\nJust you and the walls.",
+    "Spot the slightly different\ntile. In the room, a ping\nshows the way.",
+    "No tile clues. A faint sound\nfrom all around.",
+    "No tile clues. Very faint,\nrare ping, no direction.",
+    "Slightly different tiles.\nSpot the difference.",
+    "No tile clues. No sounds.\nJust you and the walls.",
     "Your own mix.\nOnly for those who dare.",
-    "Secret walls look different.\nIn the area, ONE faint\nping comes late. Recommended."
+    "Spot the slightly different\ntile. One late, faint ping\nin the area. Recommended."
 };
 // the top screen of the new game screens: a face in the middle and its title below it (the menu itself is on the touch screen)
 SDL_Surface *topSurf = NULL;
@@ -1844,11 +1844,15 @@ CP_NewGame (int)
 
     ShootSnd ();
   hintspart:
+    MenuFadeOut ();                         // the same fade as from the episode to the difficulty
+    hpFadeIn = true;
     if (!NewGameHintsMenu ())               // choose the secret hints; B goes back to the difficulty
     {
         MenuFadeOut ();
         goto secondpart;
     }
+    MenuFadeOut ();
+    mcFadeIn = true;
     if (!NewGameMapMenu ())                 // choose the map; B goes back to the hints
         goto hintspart;
     activeGameName[0] = 0;
@@ -2452,7 +2456,7 @@ RunToggleMenu (const char *title, TogRow *rows, int n, bool fadeIn)
 // ---- Customise Hints: Picture Hint (On/Off) and Sound Hint (Off / Same Room / Vague / Very Vague)
 static CP_iteminfo CustItems = { SM_X, 50, 2, 0, 52 };
 static CP_itemtype CustMenu[2] = {
-    {1, "Picture Hint", 0},
+    {1, "Tile Hint", 0},
     {1, "Sound Hint", 0}
 };
 
