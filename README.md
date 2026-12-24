@@ -11,6 +11,10 @@ Wolfenstein 3D on your 3DS, with a few extra comforts. Based on [Wolf4SDL-3DS by
 ## 📥 Install
 
 1. Install **`Wolf3D.cia`** from the [latest release](https://github.com/fuu90/WOLF-3-DS/releases/latest) with FBI.
+
+   <img src="screenshots/qr.png" alt="QR code that downloads the newest Wolf3D.cia" width="180"><br>
+   Or scan this in FBI (Remote Install > Scan QR Code).
+
 2. **Free Episode 1:** it is included. Just start the app and play.
 3. **All 6 episodes:** you need the `.WL6` files from a bought copy (Steam or GOG). Copy them to `sdmc:/3ds/wolf4sdl/wolf3d/`. The full game is not included.
 
