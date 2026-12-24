@@ -16,7 +16,7 @@
 
 extern const char updateCaPem[];        // wl_updateca.cpp
 
-#define UPDATE_API_URL  "https://api.github.com/repos/fuu90/wolf4sdl-3ds/releases/latest"
+#define UPDATE_API_URL  "https://api.github.com/repos/fuu90/WOLF-3-DS/releases/latest"
 #define MAX_CIA_SIZE    (12 * 1024 * 1024)
 
 static char lastError[96];              // what went wrong, in words, for the message box

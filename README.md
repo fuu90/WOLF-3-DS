@@ -1,6 +1,6 @@
-# 🐺 Wolf 3D for Nintendo 3DS (NukularKoffee Edition)
+# 🐺 WOLF 3-DS by nukularkoffee
 
-<h2 align="center">🌐 <a href="https://fuu90.github.io/wolf4sdl-3ds/">VISIT THE WEBSITE</a> 🌐</h2>
+<h2 align="center">🌐 <a href="https://fuu90.github.io/WOLF-3-DS/">VISIT THE WEBSITE</a> 🌐</h2>
 
 <p align="center"><img src="screenshots/logo.png" alt="Wolfenstein 3D" width="320"></p>
 
@@ -10,7 +10,7 @@ Wolfenstein 3D on your 3DS, with a few extra comforts. Based on [Wolf4SDL-3DS by
 
 ## 📥 Install
 
-1. Install **`Wolf3D.cia`** from the [latest release](https://github.com/fuu90/wolf4sdl-3ds/releases/latest) with FBI.
+1. Install **`Wolf3D.cia`** from the [latest release](https://github.com/fuu90/WOLF-3-DS/releases/latest) with FBI.
 2. **Free Episode 1:** it is included. Just start the app and play.
 3. **All 6 episodes:** you need the `.WL6` files from a bought copy (Steam or GOG). Copy them to `sdmc:/3ds/wolf4sdl/wolf3d/`. The full game is not included.
 
