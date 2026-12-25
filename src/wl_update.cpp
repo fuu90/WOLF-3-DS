@@ -191,15 +191,21 @@ static int VersionNumber (const char *s)
     return p[0] * 10000 + p[1] * 100 + p[2];
 }
 
-// text between  "key":"  and the next quote
+// text between  "key": "  and the next quote (GitHub may or may not put spaces around the colon)
 static bool JsonString (const char *json, const char *key, char *out, int outSize, const char *mustEndWith)
 {
     char pat[64];
-    snprintf (pat, sizeof (pat), "\"%s\":\"", key);
+    snprintf (pat, sizeof (pat), "\"%s\"", key);
     const char *p = json;
     while ((p = strstr (p, pat)) != NULL)
     {
         p += strlen (pat);
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p != ':') continue;
+        p++;
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p != '"') continue;
+        p++;
         const char *e = strchr (p, '"');
         if (!e) return false;
         const int len = (int) (e - p);
