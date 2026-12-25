@@ -28,6 +28,7 @@ bool mapZoom      = true;                   // Touch Screen Map: only the area a
 bool mapShown     = false;
 
 static byte     seen[MAPSIZE][MAPSIZE];     // 1 = the player has seen this tile
+static byte     looked[MAPSIZE][MAPSIZE];   // 1 = seen by the player and the walls next to it noted: nothing left to do
 static byte     mark[MAPSIZE][MAPSIZE];     // 1 = wall the player tried to use, 2 = secret that was found
 static byte     hinted[MAPSIZE][MAPSIZE];   // how often the secret-wall sound played for this wall
 static byte     statSeen[MAXSTATS];         // 1 = the player has seen this item
@@ -35,6 +36,7 @@ static byte     scanZone[MAPSIZE][MAPSIZE]; // tiles the last sound scan could r
 static byte     pingZone[MAPSIZE][MAPSIZE]; // the same, kept for the map while a ping is shown
 static byte     beenIn[MAPSIZE][MAPSIZE];   // 1 = floor of a room the player has been inside
 static unsigned pingZoneUntil = 0;          // time when the ping highlight on the map ends (0 = none)
+static unsigned pingLength = 3600;          // how long that highlight stays (ms)
 static unsigned mapVersion = 1;             // goes up whenever the map picture has to be drawn again
 static unsigned frameNo = 0;
 bool AutoMapPinging (void)                  // a ping is being shown on the map right now
@@ -46,6 +48,8 @@ static bool ZoneOn (void)                   // the ping highlight flashes 3 time
 {
     if (!pingZoneUntil)
         return false;
+    if (pingLength > 3600)      // Slow Map: no blinking (a redraw could miss it), lit for three map pictures
+        return true;
     const int t = (int) (SDL_GetTicks () - (pingZoneUntil - 3600));
     const int phase = t / 600;
     return t >= 0 && phase < 6 && !(phase & 1);
@@ -65,6 +69,7 @@ static int secretHitsNow = 0;
 void AutoMapNewLevel (void)
 {
     memset (seen, 0, sizeof (seen));
+    memset (looked, 0, sizeof (looked));
     memset (beenIn, 0, sizeof (beenIn));
     memset (mark, 0, sizeof (mark));
     memset (hinted, 0, sizeof (hinted));
@@ -459,7 +464,8 @@ static void SecretAudio (void)
             for (int x = 0; x < MAPSIZE; x++)         // only rooms the player has been in
                 for (int y = 0; y < MAPSIZE; y++)
                     pingZone[x][y] = scanZone[x][y] && beenIn[x][y];
-            pingZoneUntil = now + 3600;
+            pingLength = perfSlowMap ? 9000 : 3600;     // Slow Map: three redraws, 3 s apart
+            pingZoneUntil = now + pingLength;
             if (!pingZoneUntil) pingZoneUntil = 1;
             mapVersion++;
         }
@@ -572,8 +578,10 @@ static void UpdateExplored (void)
         for (int x = 1; x < MAPSIZE - 1; x++)
             for (int y = 1; y < MAPSIZE - 1; y++)
             {
-                if (!spotvis[x][y] || !InSight (x, y))
+                // (checking the line of sight is slow: each tile needs it only until it has been seen once)
+                if (!spotvis[x][y] || looked[x][y] || !InSight (x, y))
                     continue;
+                looked[x][y] = 1;
                 if (!seen[x][y])
                 {
                     seen[x][y] = 1;
@@ -1021,7 +1029,7 @@ bool AutoMapDraw (u8 *fb, int bpp, bool force)
     static unsigned lastDrawn = 0;
 
     // drawing the map costs time the game needs: at most 10 pictures a second (Old 3DS), 20 (New 3DS)
-    if (!force && SDL_GetTicks () - lastDrawn < (perfSlowMap ? 200u : isNew3DS ? 66u : 100u))
+    if (!force && SDL_GetTicks () - lastDrawn < (perfSlowMap ? 3000u : isNew3DS ? 66u : 100u))
         return false;
 
     const bool flashOn = ((SDL_GetTicks () / 250) & 1) != 0;       // the player triangle flashes

@@ -1125,10 +1125,20 @@ void DrawBottomBar (void)
         memset (dst + y * dp, bg, 320);
 
     // nearest-neighbour enlarge of a piece of the status bar
+    // (the 3DS has no divide instruction: the source columns are worked out once per piece, not for every pixel)
     #define BLIT(sx, sy, sw, sh, dx, dy, dw, dh) \
-        for (int yy = 0; yy < (dh); yy++) \
+        { \
+            short xm[320]; \
             for (int xx = 0; xx < (dw); xx++) \
-                dst[((dy) + yy) * dp + (dx) + xx] = src[((sy) + yy * (sh) / (dh)) * sp + (sx) + xx * (sw) / (dw)];
+                xm[xx] = (short) ((sx) + xx * (sw) / (dw)); \
+            for (int yy = 0; yy < (dh); yy++) \
+            { \
+                const byte *from = src + ((sy) + yy * (sh) / (dh)) * sp; \
+                byte *to = dst + ((dy) + yy) * dp + (dx); \
+                for (int xx = 0; xx < (dw); xx++) \
+                    to[xx] = from[xm[xx]]; \
+            } \
+        }
 
     // one single bar at the top: floor, score, lives + health + keys joined together (no face, no ammo)
     // (the top and bottom edge rows of the status bar are left out: they hold thin light lines)

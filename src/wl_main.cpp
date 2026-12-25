@@ -116,7 +116,7 @@ boolean param_ignorenumchunks = false;
 */
 
 
-static bool perfChosen = false;     // the config file already holds the performance choices
+static int perfChosen = 0;          // which Old 3DS performance defaults the config file has already had
 
 /*
 ====================
@@ -248,7 +248,7 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1) perfNoVsync = ct != 0;
                         if (read(file,&ct,1) == 1) SD_SetLightMusic (ct != 0);
                         if (read(file,&ct,1) == 1) perfSlowMap = ct != 0;
-                        if (read(file,&ct,1) == 1) perfChosen = ct >= 2;
+                        if (read(file,&ct,1) == 1) perfChosen = ct;
                         if (read(file,&ct,1) == 1) stereo3d = ct <= 2 ? ct : 0;
                         if (read(file,&ct,1) == 1) runEdge = ct != 0;
                         if (read(file,&ct,1) == 1 && ct <= 2) turn180Speed = ct;
@@ -340,12 +340,17 @@ noconfig:
         mouseadjustment=5;
     }
 
-    // Old 3DS: earlier versions switched the three performance options on; they cost picture, map and sound
-    // quality, so switch them off once (after that the player's own choice is kept)
-    if (!perfChosen && !isNew3DS)
+    // Old 3DS defaults, each applied once (after that the player's own choice is kept):
+    // Slow Map on; No V-Sync and Light Music off (they cost picture and sound quality)
+    if (!isNew3DS)
     {
-        perfNoVsync = perfSlowMap = false;
-        SD_SetLightMusic (false);
+        if (perfChosen < 2)
+        {
+            perfNoVsync = false;
+            SD_SetLightMusic (false);
+        }
+        if (perfChosen < 3)
+            perfSlowMap = true;
     }
 
     // Simplified sound: effects and music are just On or Off, always at the best quality
@@ -493,7 +498,7 @@ void WriteConfig(void)
         write(file,&ct,1);
         ct = perfSlowMap;
         write(file,&ct,1);
-        ct = 2;                     // the Old 3DS performance defaults have been applied
+        ct = 3;                     // the Old 3DS performance defaults have been applied
         write(file,&ct,1);
         ct = stereo3d;
         write(file,&ct,1);
@@ -2276,6 +2281,7 @@ int main (int argc, char *argv[])
     CheckForEpisodes();
     InitGame();
     UpdateBootCheck();
+    ChangelogNotice();
     CrashNotice();
     DemoLoop();
     Quit("Demo loop exited???");

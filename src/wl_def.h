@@ -1099,6 +1099,7 @@ extern  bool            showFps, dynRes;
 // More Options > Performance (experimental, all off by default)
 extern  bool    perfNoVsync, perfLightMusic, perfSlowMap;
 void    CrashNotice (void);                 // wl_crash.cpp
+void    ChangelogNotice (void);             // wl_crash.cpp
 extern  int     stereo3d;                   // More Options > Stereo 3D: 0 simple, 1 layered, 2 full
 void    SD_SetLightMusic (bool light);
 #define NUMSPEEDS 6

@@ -2,6 +2,7 @@
 // Nothing is sent from the console: the player attaches the file on GitHub if they want to.
 #include <dirent.h>
 #include "wl_def.h"
+#include "version.h"
 
 #define DUMPDIR     "sdmc:/luma/dumps/arm11"
 #define QR_N        37
@@ -87,6 +88,66 @@ void CrashNotice (void)
     if (f)
     {
         fputs (newest, f);
+        fclose (f);
+    }
+}
+
+// Once after an update: what is new. (A first install has no settings file yet, and is told nothing.)
+void ChangelogNotice (void)
+{
+    char verPath[320], cfgPath[320], seen[32] = "";
+    snprintf (verPath, sizeof (verPath), "%s/version.txt", configdir);
+    snprintf (cfgPath, sizeof (cfgPath), "%s/%s", configdir, configname);
+    FILE *f = fopen (verPath, "r");
+    if (f)
+    {
+        if (!fgets (seen, sizeof (seen), f)) seen[0] = 0;
+        fclose (f);
+    }
+    if (!strcmp (seen, APP_VERSION))
+        return;
+
+    bool updated = seen[0] != 0;
+    if (!updated && (f = fopen (cfgPath, "rb")) != NULL)    // versions before this one left no note
+    {
+        updated = true;
+        fclose (f);
+    }
+
+    if (updated)
+    {
+        // (change these lines with every release)
+        static const char *const text[] = {
+            "Faster on the old 3DS.",
+            "Old 3DS: Slow Map is on, and redraws",
+            "the map every 3 seconds.",
+            "Slow Map: secret hints stay lit longer.",
+            "This popup, after every update." };
+        VW_FadeOut ();
+        VWB_Bar (0, 0, screenWidth, screenHeight, 0);
+        fontnumber = 0;
+        SETFONTCOLOR (15, 0);
+        PrintX = 24; PrintY = 30;
+        US_Print ("What's new in " APP_VERSION);
+        for (int i = 0; i < (int) (sizeof (text) / sizeof (text[0])); i++)
+        {
+            PrintX = 24;
+            PrintY = 60 + i * 16;
+            US_Print (text[i]);
+        }
+        PrintX = 24; PrintY = 200;
+        US_Print ("Press A.");
+        VW_UpdateScreen ();
+        VW_FadeIn ();
+        IN_ClearKeysDown ();
+        IN_Ack ();
+        VW_FadeOut ();
+    }
+
+    f = fopen (verPath, "w");
+    if (f)
+    {
+        fputs (APP_VERSION, f);
         fclose (f);
     }
 }

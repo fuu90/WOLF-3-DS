@@ -2275,8 +2275,11 @@ void    ThreeDRefresh (void)
         }
         byte *saveBuf = vbuf;
         unsigned savePitch = vbufPitch;
-        SDL_FillRect (gunA, NULL, 0);
-        SDL_FillRect (gunB, NULL, 1);
+        if (!lowOn || fullH != (int) screenHeight)      // (the enlarged small pictures would cover them completely)
+        {
+            SDL_FillRect (gunA, NULL, 0);
+            SDL_FillRect (gunB, NULL, 1);
+        }
         if (lowOn)
         {
             lowGA = MakeLow (lowGA, viewwidth, viewheight);
