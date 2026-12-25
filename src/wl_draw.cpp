@@ -2085,6 +2085,8 @@ static void UpdateFps (void)
         dynDiv = 1;
 }
 
+static bool viewDoubled = false;    // the whole picture is the small view enlarged exactly two times
+
 static void FlatPresent (void)
 {
     gfxSet3D (false);
@@ -2102,6 +2104,23 @@ static void FlatPresent (void)
 
     const int W = screenWidth, H = screenHeight, bp = screenBuffer->pitch;
     u8 *fb = gfxGetFramebuffer (GFX_TOP, GFX_LEFT, NULL, NULL);
+    if (viewDoubled && bpp == 4)
+    {
+        // every second pixel is enough: each one fills a block of four on the screen, two at a time
+        for (int xb = 0; xb < W; xb += 16)
+            for (int y = 0; y < H; y += 2)
+            {
+                const byte *row = (const byte *) screenBuffer->pixels + y * bp + xb;
+                u64 *p = (u64 *) (fb + ((238 - y) + xb * 240) * 4);
+                for (int x = 0; x < 16; x += 2, p += 240)
+                {
+                    const u64 v = map[row[x]] * 0x0000000100000001ULL;
+                    p[0] = v;               // this column
+                    p[120] = v;             // the one next to it
+                }
+            }
+    }
+    else
     for (int xb = 0; xb < W; xb += 16)          // 16 columns at a time: stays in the cache
         for (int y = 0; y < H; y++)
         {
@@ -2390,7 +2409,11 @@ void    ThreeDRefresh (void)
         if (stereo)
             StereoPresent (slider);
         else
+        {
+            viewDoubled = lowOn && fullH == (int) screenHeight && !showFps && !Keyboard[sc_Tab];
             FlatPresent ();
+            viewDoubled = false;
+        }
         DrawBottomBar ();       // fullscreen view: status bar on the touch screen
     }
 

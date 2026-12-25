@@ -248,7 +248,7 @@ void ReadConfig(void)
                         if (read(file,&ct,1) == 1) perfNoVsync = ct != 0;
                         if (read(file,&ct,1) == 1) SD_SetLightMusic (ct != 0);
                         if (read(file,&ct,1) == 1) perfSlowMap = ct != 0;
-                        if (read(file,&ct,1) == 1) perfChosen = true;
+                        if (read(file,&ct,1) == 1) perfChosen = ct >= 2;
                         if (read(file,&ct,1) == 1) stereo3d = ct <= 2 ? ct : 0;
                         if (read(file,&ct,1) == 1) runEdge = ct != 0;
                         if (read(file,&ct,1) == 1 && ct <= 2) turn180Speed = ct;
@@ -340,11 +340,12 @@ noconfig:
         mouseadjustment=5;
     }
 
-    // Old 3DS: the three performance options start on (once; after that the player's own choice is kept)
+    // Old 3DS: earlier versions switched the three performance options on; they cost picture, map and sound
+    // quality, so switch them off once (after that the player's own choice is kept)
     if (!perfChosen && !isNew3DS)
     {
-        perfNoVsync = perfSlowMap = true;
-        SD_SetLightMusic (true);
+        perfNoVsync = perfSlowMap = false;
+        SD_SetLightMusic (false);
     }
 
     // Simplified sound: effects and music are just On or Off, always at the best quality
@@ -492,7 +493,7 @@ void WriteConfig(void)
         write(file,&ct,1);
         ct = perfSlowMap;
         write(file,&ct,1);
-        ct = 1;                     // the Old 3DS performance defaults have been applied
+        ct = 2;                     // the Old 3DS performance defaults have been applied
         write(file,&ct,1);
         ct = stereo3d;
         write(file,&ct,1);
@@ -2264,10 +2265,18 @@ int main (int argc, char *argv[])
     DC_Init();
 #else
     CheckParameters(argc, argv);
+
+    // Old 3DS: making the sound at 44100 Hz takes a large share of its processor; half that is plenty
+    if (!isNew3DS && param_samplerate == 44100)
+    {
+        param_samplerate = 22050;
+        param_audiobuffer = 2048 / (44100 / param_samplerate);
+    }
 #endif
     CheckForEpisodes();
     InitGame();
     UpdateBootCheck();
+    CrashNotice();
     DemoLoop();
     Quit("Demo loop exited???");
     return 1;
